@@ -42,16 +42,10 @@ int main() {
         std::cout << "\n";
     }
 
-    // Use the node pointer API to print direct connections for each office
-    std::cout << "\nDirect connections using GraphNode pointers:\n";
-    const auto& nodes = g.nodes();
-    for (const auto& node : nodes) {
-        std::cout << "Office " << node.index << " is directly connected to: ";
-        for (const auto* neighbor : node.neighbors) {
-            std::cout << neighbor->index << " ";
-        }
-        std::cout << "\n";
-    }
+    // Traverse the network, and ask about its structure
+    std::cout << "\nReached from HQ, nearest first: ";
+    for (size_t office : g.bfs(hq)) std::cout << office << " ";
+    std::cout << "\nThe network is " << (g.is_tree() ? "" : "not ") << "a tree (connected, no redundant link).\n";
 
     // Simple business logic: check if HQ is directly connected to all branches
     bool hq_connected_to_all = true;

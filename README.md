@@ -38,6 +38,7 @@ g++ -std=c++17 -Iinclude -Iinclude/doctest/doctest -o test_graph tests/graph/tes
 - [PLAN.md](PLAN.md): goals, module index, cross-module priorities
 - [plans/](plans/): what to do in each module, e.g. [plans/core/plan.md](plans/core/plan.md)
 - [docs/architecture/core.md](docs/architecture/core.md): how the symbolic core is built
+- [docs/architecture/algebra.md](docs/architecture/algebra.md): polynomials
 - [CLAUDE.md](CLAUDE.md): repo conventions (layout, namespaces, SIMD and testing patterns)
 - [docs/architecture/abstract_algebra.md](docs/architecture/abstract_algebra.md): algebraic structure class hierarchy
 - [docs/architecture/sets.md](docs/architecture/sets.md): set class hierarchy

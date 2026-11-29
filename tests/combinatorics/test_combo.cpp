@@ -1,6 +1,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "doctest.h"
 #include "cppmath/combinatorics/combo.hpp"
+#include <stdexcept>
 #include <vector>
 
 TEST_CASE("Fibonacci numbers - fibonacci()") {
@@ -41,7 +42,7 @@ TEST_CASE("Fibonacci numbers - fibonacci()") {
 
 TEST_CASE("Fibonacci numbers - error handling") {
     // Test invalid input
-    CHECK_THROWS_AS(cppmath::combinatorics::fibonacci(0), std::runtime_error);
+    CHECK_THROWS_AS(cppmath::combinatorics::fibonacci(0), std::invalid_argument);
 }
 
 TEST_CASE("Factorial - factorial()") {
@@ -64,13 +65,6 @@ TEST_CASE("Factorial - factorial()") {
     CHECK(cppmath::combinatorics::factorial(12) == 479001600);
     CHECK(cppmath::combinatorics::factorial(15) == 1307674368000);
     CHECK(cppmath::combinatorics::factorial(20) == 2432902008176640000ULL);
-}
-
-TEST_CASE("Factorial - error handling") {
-    // Note: The current implementation doesn't throw for negative numbers
-    // but it should according to the header documentation
-    // This test documents the current behavior
-    // CHECK_THROWS_AS(cppmath::combinatorics::factorial(-1), std::runtime_error);
 }
 
 TEST_CASE("Fibonacci sequence - fibonacci_sequence()") {
@@ -118,7 +112,7 @@ TEST_CASE("Fibonacci sequence - fibonacci_sequence()") {
 
 TEST_CASE("Fibonacci sequence - error handling") {
     // Test invalid input
-    CHECK_THROWS_AS(cppmath::combinatorics::fibonacci_sequence(0), std::runtime_error);
+    CHECK_THROWS_AS(cppmath::combinatorics::fibonacci_sequence(0), std::invalid_argument);
 }
 
 TEST_CASE("Binomial coefficient - binomial_coefficient()") {
@@ -174,14 +168,6 @@ TEST_CASE("Binomial coefficient - edge cases") {
     CHECK(cppmath::combinatorics::binomial_coefficient(100, 100) == 1);
 }
 
-TEST_CASE("Binomial coefficient - error handling") {
-    // Note: The current implementation doesn't throw for negative numbers
-    // but it should according to the header documentation
-    // This test documents the current behavior
-    // CHECK_THROWS_AS(cppmath::combinatorics::binomial_coefficient(-1, 0), std::runtime_error);
-    // CHECK_THROWS_AS(cppmath::combinatorics::binomial_coefficient(5, -1), std::runtime_error);
-}
-
 TEST_CASE("Pascal's triangle verification") {
     // Verify that binomial coefficients follow Pascal's triangle
     for (unsigned int n = 0; n <= 10; ++n) {
@@ -194,4 +180,43 @@ TEST_CASE("Pascal's triangle verification") {
             CHECK(cppmath::combinatorics::binomial_coefficient(n, k) == expected);
         }
     }
-} 
+}
+
+TEST_CASE("Results that do not fit 64 bits throw instead of wrapping") {
+    using namespace cppmath::combinatorics;
+    CHECK_THROWS_AS(factorial(21), std::out_of_range);
+    CHECK(fibonacci(94) == 12200160415121876738ULL);
+    CHECK_THROWS_AS(fibonacci(95), std::out_of_range);
+    CHECK(fibonacci_sequence(94).back() == 12200160415121876738ULL);
+    CHECK_THROWS_AS(fibonacci_sequence(95), std::out_of_range);
+    CHECK_THROWS_AS(binomial_coefficient(68, 34), std::out_of_range);
+    CHECK_THROWS_AS(binomial_coefficient(4000000000u, 2000000000u), std::out_of_range);
+    CHECK_THROWS_AS(permutations(21, 21), std::out_of_range);
+    CHECK_THROWS_AS(catalan(37), std::out_of_range);
+}
+
+TEST_CASE("Binomial coefficients past 20! (used to overflow silently)") {
+    using namespace cppmath::combinatorics;
+    CHECK(binomial_coefficient(25, 2) == 300);                       // used to return 0
+    CHECK(binomial_coefficient(52, 5) == 2598960);
+    CHECK(binomial_coefficient(67, 33) == 14226520737620288370ULL);  // the largest central one that fits
+    CHECK(binomial_coefficient(4294967295u, 2) == 9223372030412324865ULL);
+    CHECK(binomial_coefficient(4294967295u, 4294967294u) == 4294967295ULL);
+    for (unsigned int n = 1; n <= 67; ++n)                           // Pascal's rule on every row that fits
+        for (unsigned int k = 1; k < n; ++k)
+            CHECK(binomial_coefficient(n, k) == binomial_coefficient(n - 1, k - 1) + binomial_coefficient(n - 1, k));
+}
+
+TEST_CASE("Permutations and Catalan numbers") {
+    using namespace cppmath::combinatorics;
+    CHECK(permutations(5, 0) == 1);
+    CHECK(permutations(5, 2) == 20);
+    CHECK(permutations(5, 5) == 120);
+    CHECK(permutations(5, 6) == 0);
+    for (unsigned int n = 0; n <= 20; ++n) CHECK(permutations(n, n) == factorial(n));
+    CHECK(catalan(0) == 1);
+    CHECK(catalan(3) == 5);
+    CHECK(catalan(10) == 16796);
+    CHECK(catalan(36) == 11959798385860453492ULL);
+    for (unsigned int n = 0; n <= 33; ++n) CHECK(catalan(n) == binomial_coefficient(2 * n, n) / (n + 1));
+}

@@ -12,12 +12,14 @@ endif
 BENCHMARKS := $(patsubst benchmarks/%.cpp,benchmarks/%,$(wildcard benchmarks/*/*.cpp))
 
 # Define groups - manually list tests for now (can be automated later)
-TESTS = test_matrix test_graph test_root test_vector test_combo test_prime test_finite_field test_structures test_sets test_field_interpretation test_diff \
+TESTS = test_matrix test_graph test_root test_vector test_combo test_prime test_finite_field test_structures test_sets test_field_interpretation test_diff test_modular test_polynomial \
 	test_signature test_expression test_traversal test_evaluate test_binders test_simplify test_setexpr test_parser
 # Source groups. core is linked as a whole: its pieces depend on each other (the
 # printer behind Expression::toString, the Signature behind the builders, ...).
 CORE_SRC = $(wildcard src/core/*.cpp) $(wildcard src/core/parse/*.cpp)
 SETS_SRC = src/sets/IntervalSet.cpp src/sets/FiniteSet.cpp src/sets/UnionSet.cpp src/sets/IntersectionSet.cpp src/sets/EmptySet.cpp src/sets/UniversalSet.cpp
+ALGEBRA_SRC = src/algebra/polynomial.cpp src/algebra/expression.cpp
+NUMBER_THEORY_SRC = src/number_theory/prime.cpp src/number_theory/modular.cpp
 
 EXAMPLES = field_demo vector_demo group_demo ring_demo vsp_demo lie_demo set_demo matrix_demo graph_demo ml_pipeline core_demo
 
@@ -72,10 +74,13 @@ test_root: tests/numerics/test_root.cpp src/numerics/root.cpp
 test_vector: tests/linalg/test_vector.cpp src/linalg/vector.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_combo: tests/combinatorics/test_combo.cpp src/combinatorics/combo.cpp
+test_combo: tests/combinatorics/test_combo.cpp src/combinatorics/combo.cpp $(NUMBER_THEORY_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_prime: tests/number_theory/test_prime.cpp src/number_theory/prime.cpp src/numerics/root.cpp
+test_prime: tests/number_theory/test_prime.cpp $(NUMBER_THEORY_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_modular: tests/number_theory/test_modular.cpp $(NUMBER_THEORY_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_finite_field: tests/abstract_algebra/field/test_finite_field.cpp src/abstract_algebra/field/Field.cpp
@@ -114,6 +119,9 @@ test_diff: tests/calculus/test_diff.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS
 test_setexpr: tests/core/test_setexpr.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
+test_polynomial: tests/algebra/test_polynomial.cpp $(ALGEBRA_SRC) src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
 test_parser: tests/core/test_parser.cpp $(CORE_SRC) $(SETS_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
@@ -126,6 +134,9 @@ benchmarks/linalg/bench_vector_simd: benchmarks/linalg/bench_vector_simd.cpp src
 	$(CXX) $(BENCH_CXXFLAGS) -o $@ $^
 
 benchmarks/numerics/bench_root_newton: benchmarks/numerics/bench_root_newton.cpp src/numerics/root.cpp
+	$(CXX) $(BENCH_CXXFLAGS) -o $@ $^
+
+benchmarks/algebra/bench_polynomial: benchmarks/algebra/bench_polynomial.cpp src/algebra/polynomial.cpp
 	$(CXX) $(BENCH_CXXFLAGS) -o $@ $^
 
 # Build all benchmarks

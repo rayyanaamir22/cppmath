@@ -2,7 +2,7 @@
 
 cppmath is a personal C++17 math library that grows with a math-major's coursework, and doubles as a project for learning low-level acceleration. This file states what the project is for and how the work fits together. What to do in each module lives in [`plans/<module>/plan.md`](plans/). Build instructions and conventions are in [CLAUDE.md](CLAUDE.md); an overview is in [README.md](README.md).
 
-_Last reviewed: 2026-11-20._
+_Last reviewed: 2026-11-29._
 
 ## Central goals
 
@@ -24,8 +24,8 @@ _Last reviewed: 2026-11-20._
 | `sets` | subsets of ℝ: intervals, finite sets, unions, intersections | active | [plan](plans/sets/plan.md) | [architecture](docs/architecture/sets.md) |
 | `abstract_algebra` | groups, rings, fields, vector spaces, Lie algebras | active | [plan](plans/abstract_algebra/plan.md) | [architecture](docs/architecture/abstract_algebra.md) |
 | `linalg` | vectors, matrices, decompositions; the SIMD reference module | active | [plan](plans/linalg/plan.md) | n/a |
-| `algebra` | concrete polynomials | stub | [plan](plans/algebra/plan.md) | n/a |
-| `number_theory` | primes, gcd, modular arithmetic | early | [plan](plans/number_theory/plan.md) | n/a |
+| `algebra` | concrete polynomials: arithmetic, roots, expression conversion | active | [plan](plans/algebra/plan.md) | [architecture](docs/architecture/algebra.md) |
+| `number_theory` | primes, gcd, modular arithmetic | active | [plan](plans/number_theory/plan.md) | n/a |
 | `combinatorics` | counting and enumeration | early | [plan](plans/combinatorics/plan.md) | n/a |
 | `numerics` | root finding, quadrature, ODEs | early | [plan](plans/numerics/plan.md) | n/a |
 | `graph` | graphs, traversal, paths, spectra | early | [plan](plans/graph/plan.md) | n/a |
@@ -43,7 +43,7 @@ Work that spans modules, in priority order. Each step names the plan that owns i
 1. **Overload resolution** in core: several operators per symbol, chosen by sort ([core](plans/core/plan.md) item 1).
 2. **A matrix interpretation:** matrices and vectors as expression values ([core](plans/core/plan.md) item 2, [linalg](plans/linalg/plan.md) item 7).
 3. **Calculus:** partial derivatives, Taylor polynomials, then integration with a numerical fallback ([calculus](plans/calculus/plan.md) items 1–5, [numerics](plans/numerics/plan.md) item 2).
-4. **Polynomials:** `Polynomial<T>` and conversion to and from expressions, which also gives `simplify` like-term collection ([algebra](plans/algebra/plan.md) items 2–5).
+4. **Polynomials** (done): `Polynomial<T>`, conversion to and from expressions, like-term collection (`algebra::collect`), real roots ([algebra](plans/algebra/plan.md) items 1–7).
 5. **Solving:** `solve(equation, x)` that dispatches by shape:
    - linear systems → [linalg](plans/linalg/plan.md) decompositions;
    - polynomial equations → [algebra](plans/algebra/plan.md) roots;
@@ -62,14 +62,9 @@ Work that spans modules, in priority order. Each step names the plan that owns i
 Clean-up → polynomial rings (needs [algebra](plans/algebra/plan.md)) → quotient structures and GF(pⁿ) → Sₙ → modules → Galois theory → representations (needs [linalg](plans/linalg/plan.md)). See [abstract_algebra](plans/abstract_algebra/plan.md). Category theory is exploratory and shared with core.
 
 ### 4. Correctness backlog
-Bugs found while writing the plans, each listed in its module's plan:
-- **number_theory:** `gcd`, `lcm` and `next_prime` are unimplemented, and the tests assert that they throw.
-- **graph:** dangling `GraphNode` pointers; `is_tree` is unimplemented.
-- **combinatorics:** `binomial_coefficient` overflows past 20!.
-- **Error types:** several modules use `std::runtime_error` against the convention.
-- **abstract_algebra:** relative includes and a header cycle.
-
-These are small, and worth clearing before building on those modules.
+Small fixes worth clearing before building on the modules, each listed in its module's plan:
+- **abstract_algebra:** relative includes and a header cycle; its private copies of primality and modular inverse.
+- **sets:** `FiniteSet::elements` is public and mutable.
 
 ### 5. Infrastructure
 - **Build system.** The Makefile is hand-maintained: every new test or `.cpp` needs a manual rule. Options: wildcard rules (`core` already uses `$(wildcard ...)`), or CMake (installed on the dev machine). `make` here is Apple's GNU Make 3.81, so avoid newer GNU Make features.

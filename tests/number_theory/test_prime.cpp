@@ -1,5 +1,8 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "doctest.h"
+#include <algorithm>
+#include <numeric>
+#include <stdexcept>
 #include "cppmath/number_theory/prime.hpp"
 #include <vector>
 #include <algorithm>
@@ -116,33 +119,68 @@ TEST_CASE("Prime generation - error handling") {
     CHECK(primes0.empty());
 }
 
+TEST_CASE("is_prime: strong pseudoprimes, squares and the 64-bit boundary") {
+    using cppmath::number_theory::is_prime;
+    for (unsigned long long n : {2047ULL, 3215031751ULL, 341550071728321ULL, 3825123056546413051ULL, 561ULL, 41041ULL})
+        CHECK_FALSE(is_prime(n));                                  // fool weaker tests
+    CHECK_FALSE(is_prime(4294967291ULL * 4294967291ULL));          // square of a large prime
+    CHECK(is_prime(4294967291ULL));
+    CHECK(is_prime(18446744073709551557ULL));                      // largest 64-bit prime
+    CHECK_FALSE(is_prime(18446744073709551615ULL));
+}
+
+TEST_CASE("the sieve and Miller-Rabin agree") {
+    auto primes = cppmath::number_theory::generate_primes(20000);
+    CHECK(primes.size() == 2262);                                  // pi(20000)
+    std::vector<unsigned long long> tested;
+    for (unsigned long long n = 0; n <= 20000; ++n)
+        if (cppmath::number_theory::is_prime(n)) tested.push_back(n);
+    CHECK(primes == tested);
+    CHECK(cppmath::number_theory::generate_primes(25).back() == 23);   // limits around a square of a prime
+    CHECK(cppmath::number_theory::generate_primes(24).size() == 9);
+}
+
 TEST_CASE("Next prime - next_prime()") {
-    // Test that unimplemented function throws
-    CHECK_THROWS_AS(cppmath::number_theory::next_prime(10), std::runtime_error);
-    CHECK_THROWS_AS(cppmath::number_theory::next_prime(17), std::runtime_error);
+    using cppmath::number_theory::next_prime;
+    CHECK(next_prime(0) == 2);
+    CHECK(next_prime(1) == 2);
+    CHECK(next_prime(2) == 3);
+    CHECK(next_prime(10) == 11);
+    CHECK(next_prime(17) == 19);                                   // strictly greater
+    CHECK(next_prime(113) == 127);
+    CHECK(next_prime(18446744073709551556ULL) == 18446744073709551557ULL);
+    CHECK_THROWS_AS(next_prime(18446744073709551557ULL), std::out_of_range);
+    CHECK_THROWS_AS(next_prime(18446744073709551615ULL), std::out_of_range);
 }
 
 TEST_CASE("GCD - gcd()") {
-    // Test that unimplemented function throws
-    CHECK_THROWS_AS(cppmath::number_theory::gcd(48, 18), std::runtime_error);
-    CHECK_THROWS_AS(cppmath::number_theory::gcd(54, 24), std::runtime_error);
-    CHECK_THROWS_AS(cppmath::number_theory::gcd(7, 13), std::runtime_error);
+    using cppmath::number_theory::gcd;
+    CHECK(gcd(48, 18) == 6);
+    CHECK(gcd(54, 24) == 6);
+    CHECK(gcd(7, 13) == 1);
+    CHECK(gcd(0, 5) == 5);
+    CHECK(gcd(5, 0) == 5);
+    CHECK(gcd(0, 0) == 0);
+    for (unsigned long long a = 0; a < 60; ++a)
+        for (unsigned long long b = 0; b < 60; ++b) CHECK(gcd(a, b) == std::gcd(a, b));
 }
 
 TEST_CASE("LCM - lcm()") {
-    // Test that unimplemented function throws
-    CHECK_THROWS_AS(cppmath::number_theory::lcm(12, 18), std::runtime_error);
-    CHECK_THROWS_AS(cppmath::number_theory::lcm(8, 12), std::runtime_error);
+    using cppmath::number_theory::lcm;
+    CHECK(lcm(12, 18) == 36);
+    CHECK(lcm(8, 12) == 24);
+    CHECK(lcm(0, 5) == 0);
+    CHECK(lcm(1ULL << 63, 1ULL << 62) == 1ULL << 63);              // fits, though the plain product doesn't
+    CHECK_THROWS_AS(lcm(1ULL << 63, 3), std::out_of_range);
 }
 
 TEST_CASE("GCD and LCM for multiple numbers - gcd_lcm()") {
-    // Test that unimplemented function throws
-    std::vector<unsigned long long> nums = {12, 18, 24};
-    CHECK_THROWS_AS(cppmath::number_theory::gcd_lcm(nums), std::runtime_error);
-    
-    // Test empty vector
-    std::vector<unsigned long long> empty_nums;
-    CHECK_THROWS_AS(cppmath::number_theory::gcd_lcm(empty_nums), std::runtime_error);
+    using cppmath::number_theory::gcd_lcm;
+    auto r = gcd_lcm({12, 18, 24});
+    CHECK(r.first == 6);
+    CHECK(r.second == 72);
+    CHECK(gcd_lcm({7}).second == 7);
+    CHECK_THROWS_AS(gcd_lcm({}), std::invalid_argument);
 }
 
 TEST_CASE("Prime factorization - prime_factorization()") {
@@ -244,5 +282,5 @@ TEST_CASE("Prime factorization - prime_factorization()") {
 
 TEST_CASE("Prime factorization - error handling") {
     // Test invalid input
-    CHECK_THROWS_AS(cppmath::number_theory::prime_factorization(0), std::runtime_error);
+    CHECK_THROWS_AS(cppmath::number_theory::prime_factorization(0), std::invalid_argument);
 } 

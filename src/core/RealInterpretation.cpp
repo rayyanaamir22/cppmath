@@ -1,6 +1,9 @@
 #include "cppmath/core/RealInterpretation.hpp"
+#include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
+#include <string>
 
 namespace cppmath {
 namespace core {
@@ -27,6 +30,77 @@ IntRange integer_range(const std::vector<double>& bounds, const char* what) {
     if (r.hi >= r.lo && r.hi - r.lo >= MAX_TERMS)
         throw std::invalid_argument(std::string(what) + ": more than " + std::to_string(MAX_TERMS) + " terms");
     return r;
+}
+
+// One Gauss-Kronrod step on [a, b]: the 15-point value, and its difference from the embedded 7-point
+// Gauss rule as an (over-cautious) error estimate.
+struct Panel {
+    double a, b, value, error;
+    bool operator<(const Panel& o) const { return error < o.error; }   // the worst panel is the heap's top
+};
+
+using RealBody = std::function<double(const double&)>;
+
+Panel gauss_kronrod(const RealBody& f, double a, double b) {
+    static const double nodes[] = {0.991455371120812639206854697526329, 0.949107912342758524526189684047851,
+                                   0.864864423359769072789712788640926, 0.741531185599394439863864773280788,
+                                   0.586087235467691130294144691693013, 0.405845151377397166906606412076961,
+                                   0.207784955007898467600689403773245, 0.0};
+    static const double kronrod[] = {0.022935322010529224963732008058970, 0.063092092629978553290700663189204,
+                                     0.104790010322250183839876322541518, 0.140653259715525918745189590510238,
+                                     0.169004726639267902826583426598550, 0.190350578064785409913256402421014,
+                                     0.204432940075298892414161999234649, 0.209482141084727828012999174891714};
+    static const double gauss[] = {0, 0.129484966168869693270611432679082, 0, 0.279705391489276667901467771423780,
+                                   0, 0.381830050505118944950369775488975, 0, 0.417959183673469387755102040816327};
+    const double middle = 0.5 * (a + b), half = 0.5 * (b - a);
+    double k = 0, g = 0;
+    for (int i = 0; i < 8; ++i) {
+        const double sum = nodes[i] == 0.0 ? f(middle) : f(middle - half * nodes[i]) + f(middle + half * nodes[i]);
+        k += kronrod[i] * sum;
+        g += gauss[i] * sum;
+    }
+    return {a, b, k * half, std::fabs((k - g) * half)};
+}
+
+// Adaptive quadrature: keep splitting the panel with the largest error estimate.
+double integrate(const RealBody& f, double a, double b) {
+    if (!std::isfinite(a) || !std::isfinite(b)) throw std::invalid_argument("integral: the bounds must be finite");
+    if (a == b) return 0.0;
+    if (a > b) return -integrate(f, b, a);
+    const int initial = 8;
+    const std::size_t max_panels = 2000;   // several to start with, so a narrow peak is less likely to be missed
+    std::vector<Panel> panels;   // a heap, worst panel first
+    for (int i = 0; i < initial; ++i)
+        panels.push_back(gauss_kronrod(f, a + (b - a) * i / initial, a + (b - a) * (i + 1) / initial));
+    std::make_heap(panels.begin(), panels.end());
+    for (;;) {
+        // Re-summed each time: updating running totals would accumulate cancellation error.
+        double value = 0, error = 0;
+        for (const Panel& p : panels) {
+            value += p.value;
+            error += p.error;
+        }
+        if (!std::isfinite(value)) throw std::invalid_argument("integral: the integrand is not finite");
+        if (error <= 1e-10 * std::max(1.0, std::fabs(value))) return value;
+        std::pop_heap(panels.begin(), panels.end());
+        const Panel worst = panels.back();
+        panels.pop_back();
+        const double middle = 0.5 * (worst.a + worst.b);
+        if (panels.size() >= max_panels || middle <= worst.a || middle >= worst.b)
+            throw std::invalid_argument("integral: did not converge");
+        for (const Panel& half : {gauss_kronrod(f, worst.a, middle), gauss_kronrod(f, middle, worst.b)}) {
+            panels.push_back(half);
+            std::push_heap(panels.begin(), panels.end());
+        }
+    }
+}
+
+double factorial(double n) {
+    if (n < 0 || n != std::floor(n)) throw std::invalid_argument("factorial: needs a non-negative integer");
+    if (n > 170) throw std::invalid_argument("factorial: too large for a double (the limit is 170!)");
+    double result = 1;
+    for (double i = 2; i <= n; ++i) result *= i;
+    return result;
 }
 
 Interpretation<double> build_real() {
@@ -66,6 +140,11 @@ Interpretation<double> build_real() {
         for (long long k = range.lo; k <= range.hi; ++k) acc *= body(static_cast<double>(k));
         return acc;
     });
+    r.define_binder("integral", [](const Args& bounds, const std::function<double(const double&)>& body) {
+        return integrate(body, bounds[0], bounds[1]);
+    });
+    r.define("factorial", [](const Args& a) { return factorial(a[0]); });
+    r.define("inf", [](const Args&) { return std::numeric_limits<double>::infinity(); });
     r.define("pi", [](const Args&) { return 3.14159265358979323846; });
     r.define("e", [](const Args&) { return 2.71828182845904523536; });
     return r;

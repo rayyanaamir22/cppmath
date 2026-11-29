@@ -18,6 +18,7 @@ enum class TokenKind {
     LBrace,      ///< {
     RBrace,      ///< }
     Comma,
+    Pipe,        ///< | (in {x in A | P})
     End          ///< end of input (always the last token)
 };
 

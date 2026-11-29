@@ -64,11 +64,14 @@ private:
  * Any variable other than `var` is treated as a constant. Works through `sum` binders when the
  * bounds do not depend on `var`: d/dx sum(i, lo, hi, f) = sum(i, lo, hi, df/dx).
  *
+ * `integral(t, a, b, f)` follows Leibniz's rule, with bounds that may depend on `var`. `if(c, a, b)` is differentiated
+ * branch by branch, which is right except possibly where the condition changes.
+ *
  * Differentiate twice for a second derivative. Note the derivative of `abs` is `a/abs(a)`
  * (undefined at 0) and of `sqrt` is `1/(2*sqrt(a))`.
  *
  * @param rules rule table; defaults to `DerivativeRules::standard()`.
- * @throws std::invalid_argument if an operator has no rule, a binder other than `sum` is met,
+ * @throws std::invalid_argument if an operator has no rule, a binder other than `sum` and `integral` is met,
  *         or the bounds of a `sum` depend on `var` (the sum is then not a differentiable function of it here).
  */
 core::ExprPtr differentiate(const core::Expression& expr, const std::string& var,

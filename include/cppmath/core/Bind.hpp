@@ -10,8 +10,7 @@ namespace core {
 /**
  * @brief A binder applied to a variable and operands: `sum(i, 1, 10, (i ^ 2))`.
  *
- * Binds a variable over a body. This is how Σ, ∏ (and later ∀, ∃, ∫, λ and
- * set-builder notation) appear in a tree. The operands are the arguments after
+ * Binds a variable over a body. This is how Σ, ∏, ∀, ∃, ∫, λ and set-builder notation appear in a tree. The operands are the arguments after
  * the bound variable: any bounds first, then the **body** as the last operand.
  *
  * **Scope:** the variable is bound only inside the body. The bounds are
@@ -24,14 +23,13 @@ namespace core {
  * so every Bind in existence is well-sorted. The Operator is held by non-owning
  * pointer; see Signature for lifetime rules.
  *
- * `equals()` is **syntactic**: `sum(i, 1, 3, i)` and `sum(j, 1, 3, j)` are different trees
- * even though they mean the same thing. Use `alpha_equivalent` (Analysis.hpp) to compare
- * up to renaming of bound variables.
+ * `equals()` (and `hash()`) ignore the names of bound variables: `sum(i, 1, 3, i)` equals
+ * `sum(j, 1, 3, j)` (α-equivalence). Compare `toString()` to tell them apart.
  */
 class Bind : public Expression {
 public:
     /**
-     * @param op       a Binder operator.
+     * @param op       a Binder or SetBuilder operator.
      * @param variable name of the variable to bind.
      * @param operands the bounds followed by the body.
      * @throws std::invalid_argument if `op` is not a Binder, the name is not a valid

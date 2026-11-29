@@ -25,9 +25,8 @@ std::size_t tree_depth(const Expression& expr);
 /**
  * @brief Equality up to renaming of bound variables (α-equivalence).
  *
- * `sum(i, 1, 3, i)` and `sum(j, 1, 3, j)` mean the same thing, but `Expression::equals`
- * (which is syntactic) says they differ. This says they match. Free variables must
- * have the same name: `sum(i, 1, 3, i + x)` is not α-equivalent to `sum(i, 1, 3, i + y)`.
+ * `sum(i, 1, 3, i)` and `sum(j, 1, 3, j)` mean the same thing. This is what `Expression::equals` uses.
+ * Free variables must have the same name: `sum(i, 1, 3, i + x)` is not α-equivalent to `sum(i, 1, 3, i + y)`.
  */
 bool alpha_equivalent(const Expression& a, const Expression& b);
 

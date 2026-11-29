@@ -1,4 +1,6 @@
 #include "cppmath/core/Bind.hpp"
+#include "cppmath/core/Analysis.hpp"
+#include "cppmath/core/Apply.hpp"
 #include <functional>
 #include <stdexcept>
 
@@ -8,7 +10,7 @@ namespace core {
 Bind::Bind(const Operator& op, std::string variable, std::vector<ExprPtr> operands)
     : op_(&op), var_(std::move(variable), op.bound_sort()), operands_(std::move(operands)) {
     // var_ is built first, so an invalid identifier already threw std::invalid_argument.
-    if (op_->notation() != Notation::Binder)
+    if (op_->notation() != Notation::Binder && op_->notation() != Notation::SetBuilder)
         throw std::invalid_argument("Bind: operator '" + op_->name() + "' is not a binder");
     if (!op_->accepts_count(operands_.size()))
         throw std::invalid_argument("Bind: binder '" + op_->name() + "' cannot take " +
@@ -31,21 +33,38 @@ ExprPtr Bind::clone() const {
 }
 
 bool Bind::equals(const Expression& other) const {
-    auto* o = dynamic_cast<const Bind*>(&other);
-    // Operators compare by name, as in Apply, so trees from a copied Signature still match.
-    if (!o || o->op_->name() != op_->name() || o->var_.name() != var_.name() ||
-        o->operands_.size() != operands_.size())
-        return false;
-    for (std::size_t i = 0; i < operands_.size(); ++i)
-        if (!operands_[i]->equals(*o->operands_[i])) return false;
-    return true;
+    return dynamic_cast<const Bind*>(&other) && alpha_equivalent(*this, other);
 }
 
+namespace {
+// A hash that ignores the names of bound variables: an occurrence is hashed by how many binders
+// up its own one is (its de Bruijn index), which renaming doesn't change.
+std::size_t alpha_hash(const Expression& e, std::vector<std::string>& scope) {
+    if (auto* x = dynamic_cast<const Variable*>(&e)) {
+        for (std::size_t up = 0; up < scope.size(); ++up)
+            if (scope[scope.size() - 1 - up] == x->name()) return detail::hash_combine(0x5, up);
+        return x->hash();
+    }
+    if (auto* a = dynamic_cast<const Apply*>(&e)) {
+        std::size_t h = detail::hash_combine(0x3, std::hash<std::string>()(a->op().name()));
+        for (const auto& arg : a->args()) h = detail::hash_combine(h, alpha_hash(*arg, scope));
+        return h;
+    }
+    if (auto* b = dynamic_cast<const Bind*>(&e)) {
+        std::size_t h = detail::hash_combine(0x4, std::hash<std::string>()(b->op().name()));
+        for (std::size_t i = 0; i + 1 < b->operands().size(); ++i) h = detail::hash_combine(h, alpha_hash(*b->operands()[i], scope));
+        scope.push_back(b->variable().name());
+        h = detail::hash_combine(h, alpha_hash(b->body(), scope));
+        scope.pop_back();
+        return h;
+    }
+    return e.hash();
+}
+} // namespace
+
 std::size_t Bind::hash() const {
-    std::size_t h = detail::hash_combine(0x4, std::hash<std::string>()(op_->name()));
-    h = detail::hash_combine(h, std::hash<std::string>()(var_.name()));
-    for (const auto& o : operands_) h = detail::hash_combine(h, o->hash());
-    return h;
+    std::vector<std::string> scope;
+    return alpha_hash(*this, scope);
 }
 
 } // namespace core

@@ -83,12 +83,18 @@ ExprPtr set_union(ExprPtr a, ExprPtr b);
 ExprPtr intersection(ExprPtr a, ExprPtr b);
 /// complement(a)
 ExprPtr complement(ExprPtr a);
+/// a \\ b: the elements of a that are not in b.
+ExprPtr difference(ExprPtr a, ExprPtr b);
+/// `a subset b` (every element of a is in b; sort Bool).
+ExprPtr subset(ExprPtr a, ExprPtr b);
+/// cardinality(a): the number of elements.
+ExprPtr cardinality(ExprPtr a);
 /// `x in set` (membership; sort Bool).
 ExprPtr in(ExprPtr x, ExprPtr set);
 
-/// a = b. Accepts any sorts; evaluation requires both sides to have the same one.
+/** @brief a = b, for two Reals, two Bools or two Sets. @throws std::invalid_argument if the sorts differ. */
 ExprPtr eq(ExprPtr a, ExprPtr b);
-/// a != b (same sort rule as `eq`).
+/** @brief a != b, with the same rule as `eq`. @throws std::invalid_argument if the sorts differ. */
 ExprPtr ne(ExprPtr a, ExprPtr b);
 /// a < b
 ExprPtr lt(ExprPtr a, ExprPtr b);
@@ -99,7 +105,7 @@ ExprPtr gt(ExprPtr a, ExprPtr b);
 /// a >= b
 ExprPtr ge(ExprPtr a, ExprPtr b);
 
-/// a and b (Bool operands; both sides are always evaluated).
+/// a and b (Bool operands; b is evaluated only if a is true).
 ExprPtr logical_and(ExprPtr a, ExprPtr b);
 /// a or b
 ExprPtr logical_or(ExprPtr a, ExprPtr b);
@@ -113,6 +119,23 @@ ExprPtr logical_not(ExprPtr a);
 ExprPtr sum(const std::string& variable, ExprPtr lo, ExprPtr hi, ExprPtr body);
 /** @brief prod(variable, lo, hi, body): the product of `body` as `variable` runs over lo..hi. */
 ExprPtr prod(const std::string& variable, ExprPtr lo, ExprPtr hi, ExprPtr body);
+
+/// integral(variable, lo, hi, body): the definite integral.
+ExprPtr integral(const std::string& variable, ExprPtr lo, ExprPtr hi, ExprPtr body);
+/// forall(variable, domain, condition): the condition holds for every element of the set `domain`.
+ExprPtr forall(const std::string& variable, ExprPtr domain, ExprPtr condition);
+/// exists(variable, domain, condition): the condition holds for some element of the set `domain`.
+ExprPtr exists(const std::string& variable, ExprPtr domain, ExprPtr condition);
+/// {variable in domain | condition}
+ExprPtr set_builder(const std::string& variable, ExprPtr domain, ExprPtr condition);
+/// lambda(variable, body): a function value. The body's variable must be a Real.
+ExprPtr lambda(const std::string& variable, ExprPtr body);
+/// apply(f, argument): the value of the function f.
+ExprPtr apply(ExprPtr f, ExprPtr argument);
+/** @brief if(condition, a, b), where a and b are both Reals, Bools or Sets. @throws std::invalid_argument otherwise. */
+ExprPtr conditional(ExprPtr condition, ExprPtr a, ExprPtr b);
+/// n!
+ExprPtr factorial(ExprPtr n);
 
 } // namespace build
 } // namespace core

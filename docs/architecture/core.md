@@ -65,8 +65,11 @@ Expression --Printer--> text            (toString; parse(print(e)) equals e)
 - **One node kind for all operations.** `Apply(op, args)` replaces a class per operator. Adding an operator is one `Signature::add()`; the parser, printer and evaluator pick it up with no other change. Its constructor checks arity and argument sorts, so every `Apply` is well-sorted.
 - **Signature outlives expressions.** `Apply` stores a `const Operator*`. `Signature::standard()` is a function-local static and always safe. Equality compares operators by *name*, so trees built from a copied/extended Signature still match.
 - **`fold` is the traversal for results.** Printing, `free_variables`, `node_count` and `tree_depth` are folds. `transform` is a bottom-up rewrite, but it is not scope-aware, so `Substitution` has its own recursion.
-- **Binders.** `sum(i, lo, hi, body)` is a `Bind`: the variable is in scope only in the body (the last operand), never in the bounds. That is why `evaluate` is a visitor rather than a fold (the body is evaluated once per value, in a child `Environment`), why `free_variables` subtracts the variable from the body only, and why `Substitution` never replaces a shadowed variable and renames a binder's variable (`i` → `i_1`) only when a replacement would otherwise be captured. Compare trees up to renaming with `alpha_equivalent`; `equals()` is syntactic.
-- **Several sorts in one expression.** `x in [0, 1) U {5} and y < 3` mixes Reals, Sets and Bools. The carrier is `Value`, a tagged union with checked accessors, and `evaluate_value` interprets the whole vocabulary over it. Sorts are checked when a tree is built; the one exception is `=`/`!=`, which accept any sorts and check at evaluation that both sides match (general overload resolution is deferred until a second sort-polymorphic symbol, such as matrix `*`, needs it).
+- **Binders.** `sum(i, lo, hi, body)` is a `Bind`: the variable is in scope only in the body (the last operand), never in the bounds. That is why `evaluate` is a visitor rather than a fold (the body is evaluated once per value, in a child `Environment`), why `free_variables` subtracts the variable from the body only, and why `Substitution` never replaces a shadowed variable and renames a binder's variable (`i` → `i_1`) only when a replacement would otherwise be captured. `equals()` ignores the names of bound variables.
+- **Several sorts in one expression.** `x in [0, 1) U {5} and y < 3` mixes Reals, Sets and Bools. The carrier is `Value`, a tagged union with checked accessors; `evaluate_value` interprets the whole vocabulary over it. Other modules add sorts by subclassing `ValueObject`, as linalg does.
+- **Overloads.** A symbol may have several operators with different argument sorts (`=`, `if`, linalg's `*`). Trees are built bottom-up with known sorts, so `Signature::resolve` picks the one that fits, an exact match beating a wildcard. Overloads of a symbol must group alike, because the parser needs its precedence before it knows the operands.
+- **Lazy operators and closures.** `if`, `and`, `or` receive unevaluated arguments (`define_lazy`). Binders whose value keeps the body, λ and set-builder, get a callback that owns copies of the body, the visible variables and the interpretation (`define_closure`), so it stays valid after evaluation. Ordinary binders use a cheaper borrowed callback.
+- **Equality ignores bound names.** `equals` is α-equivalence and `hash` uses de Bruijn indices to match.
 - **Brackets and aliases.** Interval and set literals (`[a, b)`, `(a, b]`, `{a, b}`) are `Notation::Bracket` operators; `(` is a grouping unless a comma follows the first expression, which makes it an interval. Unicode spellings (`∈ ∪ ≤ ∧ ...`) are aliases: read, never printed. The printed forms match what `sets::Set::toString()` prints, so the sets library's own text parses.
 - **Declared sorts.** The sort of a variable can't be read from text, so `Parser::parse(source, declarations)` takes a map of names to sorts; undeclared names are Reals.
 - **Reserved words.** Atoms, function names, binder names and word operators (`U`, `in`, `and`, `or`, `not`) cannot be variable names, since the printed text would parse back as something else.
@@ -95,12 +98,12 @@ The class design is meant to keep this table true; a later `cppmath::category` n
 Core headers are under `include/cppmath/core/`; every public declaration carries a Doxygen comment (see the Documentation rules in [CLAUDE.md](../../CLAUDE.md#documentation)).
 
 ### Layer 0: sorts and operators (syntax metadata)
-- **`Sort`**: a named tag compared by name, so other modules can add sorts (`Matrix`, `Group`, ...) without editing core. Built-ins: `Real`, `Bool`, `Set`, `Any`. `Sort::accepts(actual)` treats `Any` as a wildcard on either side. `standard()` uses all four (`Any` only for `=` and `!=`).
+- **`Sort`**: a named tag compared by name, so other modules can add sorts (`Matrix`, `Group`, ...) without editing core. Built-ins: `Real`, `Bool`, `Set`, `Function`, `Any`. `Sort::accepts(actual)` treats `Any` as a wildcard on either side. `standard()` uses `Real`, `Bool`, `Set` and `Function`.
 - **`Operator`**: immutable descriptor with `name` (canonical, unique in a signature, e.g. `"add"`), `symbol` (printed token, e.g. `"+"`), `Arity` (`fixed(n)` or `at_least(n)`), input sorts, output sort, `Notation`, `precedence`, `Assoc`, `Properties {associative, commutative}`, and for binders a `bound_sort`. It has **no evaluation code**: meaning comes from interpretations, derivatives from a rule table in `calculus`.
   - `Notation`: `Atom` (`pi`), `Prefix` (`-x`, `not p`), `Infix` (`x + y`, `A U B`), `FunctionCall` (`sin(x)`, `max(x, y, z)`), `Binder` (`sum(i, 1, 10, body)`), `Bracket` (`[a, b)`, `{a, b, c}`).
   - `Assoc`: `Left` or `Right`.
   - The constructor enforces the shape the parser relies on: Atom/Prefix/Infix must have fixed arity 0/1/2; a binder has fixed arity ≥ 1 (its operands, the last being the body; the bound variable is *not* an argument); a bracket operator's symbol is exactly two characters, an opener from `( [ {` then a closer from `) ] }`; a non-variadic operator lists exactly `arity` input sorts; a variadic one lists at least one and reuses the last for extra arguments.
-- **`Signature`**: owns operators at stable heap addresses (non-copyable, movable). `add()` rejects a duplicate name or a duplicate (notation, symbol) pair; `add_alias(alias, op_name)` lets a second spelling be *read* (printing always uses the operator's own symbol; brackets cannot have aliases); `extend(other)` copies operators and aliases; lookups by name (`find`/`get`) and by symbol (`find_infix`, `find_prefix`, `find_function`, `find_atom`, `find_binder`, `find_bracket(open, close)`); `is_reserved_word(w)` is true for atoms, functions, binders and for operators written as words (`U`, `in`, `and`, ...); `operator_symbols()` feeds the lexer (symbols and aliases of infix/prefix/atom operators; word-like ones are excluded because they lex as identifiers).
+- **`Signature`**: owns operators at stable heap addresses (non-copyable, movable). `add()` rejects a duplicate name, or an overload with the same argument sorts; `add_alias(alias, op_name)` lets a second spelling be *read* (printing always uses the operator's own symbol; brackets cannot have aliases); `extend(other)` copies operators and aliases; lookups by name (`find`/`get`) and by symbol (`find_infix`, `find_prefix`, `find_function`, `find_atom`, `find_binder`, `find_bracket(open, close)`); `is_reserved_word(w)` is true for atoms, functions, binders and for operators written as words (`U`, `in`, `and`, ...); `operator_symbols()` feeds the lexer (symbols and aliases of infix/prefix/atom operators; word-like ones are excluded because they lex as identifiers).
   - **Lifetime rule:** an `Apply`/`Bind` holds a non-owning `const Operator*`, so the `Signature` must outlive every expression built from it. `standard()` always does.
 - **`Signature::standard()`** (function-local static):
 
@@ -108,13 +111,19 @@ Core headers are under `include/cppmath/core/`; every public declaration carries
 |---|---|---|---|
 | Arithmetic | `+ -` / `* /` / `^` (right-assoc) / prefix `-` | Real | 10 / 20 / 40 / 30 |
 | Functions | `sin cos tan exp log sqrt abs` | Real → Real | n/a |
-| Constants | `pi e inf` | Real | n/a |
-| Binders | `sum prod` | (Real, Real, Real body) → Real | n/a |
+| Constants | `pi` (`π`) `e` `inf` (`∞`) | Real | n/a |
+| Binders | `sum` (`∑`) `prod` (`∏`) `integral` (`∫`) | (Real, Real, Real body) → Real | n/a |
+| Quantifiers | `forall` (`∀`) `exists` (`∃`) | (Set, Bool body) → Bool | n/a |
+| Set-builder | `{x in A \| P}` | (Set, Bool body) → Set | n/a |
+| Functions as values | `lambda` (`λ`), `apply(f, x)`, also `f(x)` for a declared Function | Real body → Function; Function × Real → Real | n/a |
+| Conditional | `if(c, a, b)` | Bool × s × s → s, for s = Real, Bool, Set | n/a |
+| Factorial | postfix `!` | Real | 50 |
 | Relations | `< <=` (`≤`) `> >=` (`≥`) | Real × Real → Bool | 5 |
-| Equality | `=` (`==`) `!=` (`≠`) | Any × Any → Bool | 5 |
+| Equality | `=` (`==`) `!=` (`≠`) | s × s → Bool, for s = Real, Bool, Set | 5 |
 | Logic | `or` (`∨`), `and` (`∧`), prefix `not` (`¬`) | Bool | 2, 3, 4 |
 | Membership | `in` (`∈`) | Real × Set → Bool | 5 |
-| Set operators | `U` (`∪`), `∩`, function `complement(A)` | Set | 7, 8 |
+| Set operators | `U` (`∪`), `\` (`∖`), `∩`, functions `complement(A)`, `cardinality(A)` | Set (cardinality: Real) | 7, 7, 8 |
+| Inclusion | `subset` (`⊆`) | Set × Set → Bool | 5 |
 | Set literals | `[a, b]` `[a, b)` `(a, b]` `(a, b)` (Real endpoints), `{a, b, c}` (any number of Reals), atoms `∅` (`emptyset`) and `ℝ` (`reals`) | → Set | n/a |
 | Truth constants | `true false` | Bool | n/a |
 
@@ -125,7 +134,7 @@ Core headers are under `include/cppmath/core/`; every public declaration carries
 - **`Constant`**: a numeric literal, a finite non-negative `double`.
 - **`Variable`**: an identifier name plus a `Sort` (default `Real`).
 - **`Apply`**: `const Operator*` plus `std::vector<ExprPtr>`. The constructor throws `std::invalid_argument` on a wrong argument count, a null argument, or a sort mismatch, so every `Apply` that exists is well-sorted. Atoms such as `pi`, and the set and bracket literals, are an `Apply`.
-- **`Bind`**: a binder `Operator*`, a bound `Variable`, and operands (bounds first, **body last**). Same well-sortedness guarantee as `Apply`. The variable is in scope **only in the body**: the bounds see the enclosing scope, so `sum(i, 1, i, i)` has a free `i` (the upper bound). `equals()` is syntactic; use `alpha_equivalent` to compare up to renaming.
+- **`Bind`**: a binder `Operator*`, a bound `Variable`, and operands (bounds first, **body last**). Same well-sortedness guarantee as `Apply`. The variable is in scope **only in the body**: the bounds see the enclosing scope, so `sum(i, 1, i, i)` has a free `i` (the upper bound). `equals()` and `hash()` ignore bound names.
 - **Builders** (`Builders.hpp`, namespace `cppmath::core::build`): `num`, `var` (also `var(name, sort)`), `pi`, `euler`, `infinity`, `boolean`, `add sub mul div pow neg`, `sin cos tan exp log sqrt abs`, `sum`, `prod`, `empty_set`, `reals`, `interval(lo, hi, lo_closed, hi_closed)`, `finite_set`, `set_union`, `intersection`, `complement`, `in`, `eq ne lt le gt ge`, `logical_and logical_or logical_not`. `num(-3)` returns `neg(3)`; `var` and the binder builders reject reserved words.
 
 ### Layer 2: traversal
@@ -141,12 +150,12 @@ Core headers are under `include/cppmath/core/`; every public declaration carries
 - **`Environment<Carrier>`**: `bind`, `has`, `lookup` (`std::out_of_range` if unbound), with an optional non-owning parent scope that shadows. Binder evaluation uses it: each body evaluation runs in a child scope that binds the variable.
 - **`evaluate(expr, interp, env)`**: a visitor, not a `fold`, because a binder's body must be evaluated lazily and repeatedly. **`evaluate_real(expr, env)`** uses **`real_interpretation()`** (`double`), which defines the arithmetic, the functions and `sum`/`prod` over integer bounds (finite, at most 10,000,000 terms, else `std::invalid_argument`; an empty range gives 0 / 1). It has no relations, logic or sets.
 - **`Value`** (`Value.hpp`): the multi-sorted carrier, a tagged union of a Real, a Bool and a shared immutable `sets::Set` (`SetPtr`). Checked accessors (`as_real`, `as_bool`, `as_set`) throw `std::invalid_argument` on the wrong sort; `equals` is per-sort (structural for sets); a Set value is never null.
-- **`value_interpretation()` / `evaluate_value(expr, env)`** (`ValueInterpretation.hpp`): the whole standard vocabulary over `Value`. Arithmetic, functions and `sum`/`prod` are lifted from `real_interpretation()` (same domain errors). `< <= > >=` compare Reals exactly; `=` and `!=` require both sides to have the *same* sort (`std::invalid_argument` otherwise) and compare sets structurally; `and`/`or`/`not` act on Bools with **no short-circuiting**; `in`, `U`, `∩` and `complement` use `sets::Set`'s own operations (which may simplify, e.g. merge overlapping intervals); the literals build `IntervalSet`, `FiniteSet`, `EmptySet`, `UniversalSet`.
+- **`value_interpretation()` / `evaluate_value(expr, env)`** (`ValueInterpretation.hpp`): the whole standard vocabulary over `Value`. Arithmetic, functions and `sum`/`prod` are lifted from `real_interpretation()` (same domain errors). `< <= > >=` compare Reals exactly; `=` and `!=` compare sets structurally; `and`/`or` short-circuit; `forall`/`exists` list their (finite) domain; `in`, `U`, `∩` and `complement` use `sets::Set`'s own operations (which may simplify, e.g. merge overlapping intervals); the literals build `IntervalSet`, `FiniteSet`, `EmptySet`, `UniversalSet`.
 - **`Function`**: `name`, `param` (default `"x"`), non-owning nullable `domain`/`codomain` (`const sets::Set*`), owned non-null `rule`. `operator()(double)` throws `std::invalid_argument` if the argument is outside the domain or the result is outside the codomain.
 
 ### Layer 4: concrete syntax (`core/parse/`, plus the printer)
 - **`SourceSpan`** (offset, length, 1-based line and column) and **`Token`/`TokenKind`** (`Number`, `Identifier`, `Operator`, `LParen`, `RParen`, `LBracket`, `RBracket`, `LBrace`, `RBrace`, `Comma`, `End`).
-- **`Lexer`**: longest-match on the signature's operator symbols and aliases, so new operators need no lexer change; UTF-8 symbols (`∩ ∅ ℝ ∈ ≤ ...`) match bytewise; identifiers are ASCII `[A-Za-z_][A-Za-z0-9_]*`; word operators (`U`, `in`, `and`, ...) lex as identifiers; numbers are `digits[.digits][e[+-]digits]` (an `e` with no digits after it is left for the next token, so `2e` is the number 2 then the identifier `e`).
+- **`Lexer`**: longest-match on the signature's operator symbols and aliases, so new operators need no lexer change; UTF-8 symbols (`∩ ∅ ℝ ∈ ≤ ...`) match bytewise; identifiers use Latin, Greek and Cyrillic letters and subscript digits; word operators (`U`, `in`, `and`, ...) lex as identifiers; numbers are `digits[.digits][e[+-]digits]` (an `e` with no digits after it is left for the next token, so `2e` is the number 2 then the identifier `e`).
 - **`ParseError`**: derives from `std::invalid_argument`; `what()` is `line:column: message` and `span()` locates the problem.
 - **`Parser`**: Pratt/precedence climbing with binding powers from `Operator::precedence()`/`assoc()`. An infix operator may be a symbol or a word; a prefix operator likewise (`not p`). `(` starts a grouping **or an interval**: after the first expression a comma means interval (`(a, b)` or `(a, b]`), otherwise it is a grouping; `[a, b)` and `{a, b, c}` are unambiguous. An identifier is, in order: a binder or function call (if followed by `(`), an atom (`pi`, `true`, `emptyset`, ...), or a variable; a bare function/binder name or a bare infix word is an error. In a binder call the first argument must be an identifier (the bound variable, never a reserved word). **`parse(source, declared)`** takes `SortDeclarations` (name → `Sort`); a variable not declared is a Real, so `A U B` is only well-sorted if `A` and `B` are declared as sets. Arity and sort complaints are re-thrown as positioned `ParseError`s.
 - **Printer** (`Printer.hpp`, in `core/`, not `core/parse/`): `print(expr)` is a fold driven by `Notation`; `Expression::toString()` calls it. Number text comes from `format_number`, which delegates to `utils::format_number` in [`cppmath/utils/format.hpp`](../../include/cppmath/utils/format.hpp) (shortest decimal that parses back exactly; `sets` shares it).
@@ -164,6 +173,7 @@ Core headers are under `include/cppmath/core/`; every public declaration carries
 |---|---|
 | Atom | `pi`, `∅`, `true` |
 | Prefix | `(-x)`, `(not p)` (a word operator keeps a space before its operand) |
+| Postfix | `(n!)` |
 | Infix | `(x + y)`, `(x in A)`, `(A U B)` |
 | FunctionCall | `sin(x)`, `complement(A)`, `max(1, x, (3 + 4))` |
 | Binder | `sum(i, 1, 10, (i ^ 2))` (bound variable first, body last) |
@@ -181,11 +191,11 @@ Core headers are under `include/cppmath/core/`; every public declaration carries
 |---|---|
 | Bad arity/sort/null argument to `Apply` or `Bind`; invalid `Constant` or `Variable`; duplicate operator or alias in a `Signature`; sort-incorrect substitution; domain/codomain violation in `Function`; `fold` (3-handler) meeting a binder; `differentiate` with no rule | `std::invalid_argument` |
 | Bad domain while evaluating over the reals: `1/0`, `log(x<=0)`, `sqrt(x<0)`, `pow` with an undefined result; non-integer or too many `sum`/`prod` terms | `std::invalid_argument` |
-| A `Value` of the wrong sort (an environment binding a Set to a Real variable); `=`/`!=` on two different sorts | `std::invalid_argument` |
+| A `Value` of the wrong sort (an environment binding a Set to a Real variable) | `std::invalid_argument` |
 | Malformed text, including a sort mismatch found while parsing | `ParseError` (an `invalid_argument` with a `SourceSpan`) |
 | Unbound variable; operator or binder not defined in an interpretation; unknown name in `Signature::get` | `std::out_of_range` |
 
-**Known limits.** No implicit multiplication (`2x` is a `ParseError`); identifiers are ASCII; `Function` is single-variable; numeric literals are `double` only; sets are sets of reals (`sets::Set::contains` takes a `double`); `=` and `!=` accept any sorts when a tree is built and only check at evaluation that both sides match; there is no short-circuit evaluation of `and`/`or`; set equality is structural (`{1} = [1, 1]` is false); a variable that is not a Real must be declared to the parser; `U` and the other word operators cannot be variable names (a set variable called `U` is not possible); `Bind::equals` is syntactic (use `alpha_equivalent`); `transform` is not scope-aware; `simplify` does not combine like terms (`x + x` stays), expand products, or know Boolean/set identities; there is no integral or partial-derivative support.
+**Known limits.** `Function` is single-variable, and λ is Real → Real; numeric literals are `double` (exact evaluation reads them as decimals); sets are sets of reals; `forall`/`exists` need a finite set; set equality is structural (`{1} = [1, 1]` is false; see `sets::equivalent`); a variable that is not a Real must be declared to the parser; word operators cannot be variable names; `transform` is not scope-aware; `integral` is evaluated numerically.
 
 ## Layout and build
 
@@ -196,7 +206,7 @@ include/cppmath/core/
   Visitor.hpp  Fold.hpp  Analysis.hpp  Substitution.hpp  Simplify.hpp
   Interpretation.hpp  Environment.hpp  Evaluate.hpp  RealInterpretation.hpp  Function.hpp
   Value.hpp  ValueInterpretation.hpp
-  Printer.hpp
+  Printer.hpp  Identifier.hpp  Lambda.hpp  Rational.hpp
   parse/  SourceSpan.hpp  Token.hpp  Lexer.hpp  ParseError.hpp  Parser.hpp
 src/core/    Operator, Signature, Constant, Variable, Apply, Bind, Builders, Analysis, Substitution,
              Simplify, RealInterpretation, Value, ValueInterpretation, Function, Printer .cpp;
@@ -234,7 +244,6 @@ Where the implementation departs from the first design, and why. Kept as a log s
 | `Substitution::apply` built on `transform` | its own scope-aware recursion | `transform` visits children before parents, so it cannot skip a shadowed subtree or rename a binder |
 | `build::var` rejected only atom names | rejects every reserved word (atoms, functions, binders, word operators) | `var("sin")` printed text that the parser rejected |
 | `compose` property `t(s(e))` exact | exact without binders, up to α-equivalence with them | capture avoidance may choose a different fresh name along each route |
-| Milestone 5 included "overload resolution" | not built; `=`/`!=` are `Any × Any → Bool`, checked at evaluation | sets need exactly one polymorphic operator. General overloads wait for a second sort-polymorphic symbol (matrices), see [the roadmap](../../plans/core/plan.md#roadmap) |
 | Variable sorts implicit | `Parser::parse(source, SortDeclarations)`; undeclared names are Real | the sort of `A` cannot be read from the text `A U B` |
 | One spelling per operator | `Signature::add_alias`: `∈ ∪ ≤ ≥ ≠ ∧ ∨ ¬ ==`, `emptyset`, `reals` are read, never printed | ASCII and Unicode input; the printed form stays canonical and matches `sets::Set::toString()` |
 | Multi-sorted values via an `Any`/variant "somewhere" | `core::Value` (Real, Bool, shared immutable Set) with `value_interpretation()` | core already depends on `sets`; resolves the open question of where the carrier lives |
@@ -242,6 +251,7 @@ Where the implementation departs from the first design, and why. Kept as a log s
 ## Conventions
 
 - Namespace `cppmath::core` (`cppmath::core::parse` for the lexer/parser, `cppmath::core::build` for builders); `#pragma once`; includes rooted at `include/`.
+- `toString()` is canonical and fully parenthesised; `pretty()` drops the parentheses precedence makes unnecessary. Both parse back to an equal tree.
 - Immutable trees, `unique_ptr` ownership, every node has `clone()`. Operations return new trees.
 - Doc comments on every public declaration, per [CLAUDE.md](../../CLAUDE.md#documentation); check with `clang++ -std=c++17 -Iinclude -Wdocumentation -fsyntax-only`. Use the literal character (`∩`) in a doc comment, not a `\u` escape, which Doxygen would read as a command.
 - Keep it simple: no hash-consing, `shared_ptr` sharing of trees or expression templates until a benchmark shows they are needed (see "Optimization ideas" in the [root PLAN.md](../../PLAN.md)).

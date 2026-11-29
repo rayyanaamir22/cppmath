@@ -250,7 +250,7 @@ TEST_CASE("printing: builders check sorts when the tree is built") {
     std::vector<ExprPtr> bad;
     bad.push_back(boolean(true));
     CHECK_THROWS_AS(finite_set(std::move(bad)), std::invalid_argument);                  // elements are Reals
-    CHECK_NOTHROW(eq(num(1), empty_set()));                                              // `=` accepts any sorts statically
+    CHECK_THROWS_AS(eq(num(1), empty_set()), std::invalid_argument);                     // `=` needs one sort on both sides
 }
 
 // --------------------------------------------------------------- parsing
@@ -394,7 +394,7 @@ TEST_CASE("evaluate: relations on reals") {
     CHECK(truth("1e308 * 10 = inf"));                        // overflow gives infinity, as in IEEE arithmetic
 }
 
-TEST_CASE("evaluate: logic, with no short-circuiting") {
+TEST_CASE("evaluate: logic short-circuits") {
     CHECK(truth("true and true"));
     CHECK_FALSE(truth("true and false"));
     CHECK(truth("false or true"));
@@ -414,9 +414,11 @@ TEST_CASE("evaluate: logic, with no short-circuiting") {
             auto rhs = parse::Parser().parse("not p or not q", BOOLS);
             CHECK(evaluate_value(*lhs, env).as_bool() == evaluate_value(*rhs, env).as_bool());
         }
-    // `and` evaluates both sides, so the division by zero on the right is reached
-    CHECK_THROWS_AS(truth("false and 1 / 0 < 1"), std::invalid_argument);
-    CHECK_THROWS_AS(truth("true or 1 / 0 < 1"), std::invalid_argument);
+    // the right side is evaluated only if the left doesn't settle it
+    CHECK_FALSE(truth("false and 1 / 0 < 1"));
+    CHECK(truth("true or 1 / 0 < 1"));
+    CHECK_THROWS_AS(truth("true and 1 / 0 < 1"), std::invalid_argument);
+    CHECK_THROWS_AS(truth("1 / 0 < 1 and false"), std::invalid_argument);
 }
 
 TEST_CASE("evaluate: membership") {
@@ -484,13 +486,13 @@ TEST_CASE("evaluate: equality of sets and of values with the same sort") {
     CHECK(truth("(1 < 2) = true"));
 }
 
-TEST_CASE("evaluate: comparing values of different sorts is an error, not false") {
-    // It parses (`=` accepts any sorts) but cannot be evaluated.
-    CHECK_NOTHROW(P("1 = {1}"));
-    CHECK_THROWS_AS(truth("1 = {1}"), std::invalid_argument);
-    CHECK_THROWS_WITH(truth("1 = {1}"), doctest::Contains("cannot compare a Real with a Set"));
-    CHECK_THROWS_AS(truth("true = 1"), std::invalid_argument);
-    CHECK_THROWS_AS(truth("{1} != true"), std::invalid_argument);
+TEST_CASE("comparing different sorts is rejected when the text is parsed") {
+    for (const char* src : {"1 = {1}", "true = 1", "{1} != true"}) {
+        INFO(src);
+        CHECK_THROWS_AS(P(src), parse::ParseError);
+    }
+    CHECK_THROWS_WITH(P("1 = {1}"), doctest::Contains("accepts (Real, Set)"));
+    CHECK(error_column("1 = {1}") == 3);
 }
 
 TEST_CASE("evaluate: variables of every sort come from the environment") {
@@ -644,7 +646,7 @@ TEST_CASE("analysis, substitution and simplification work on set expressions") {
 
     // simplify tidies the Real parts and leaves the set structure alone
     CHECK(simplify(*P("x in [0 + 0, 1 * 1) U {2 + 3}"))->toString() == "(x in ([0, 1) U {5}))");
-    CHECK(simplify(*P("x + 0 < 1 * 3 and true"))->toString() == "((x < 3) and true)");
+    CHECK(simplify(*P("x + 0 < 1 * 3 and true"))->toString() == "(x < 3)");
     auto already = P("x in A U B");
     CHECK(simplify(*already)->equals(*already));
 }

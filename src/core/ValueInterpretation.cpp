@@ -4,9 +4,10 @@
 #include "cppmath/sets/EmptySet.hpp"
 #include "cppmath/sets/FiniteSet.hpp"
 #include "cppmath/sets/IntervalSet.hpp"
+#include "cppmath/sets/PredicateSet.hpp"
 #include "cppmath/sets/UniversalSet.hpp"
+#include "cppmath/sets/normal_form.hpp"
 #include <functional>
-#include <limits>
 #include <stdexcept>
 #include <vector>
 
@@ -37,6 +38,14 @@ void lift_real_binder(Interpretation<Value>& out, const char* name) {
     });
 }
 
+// Every element of a set that can be listed, or an error saying why not.
+std::vector<double> listed(const Value& set, const char* what) {
+    auto elements = sets::finite_elements(set.as_set());
+    if (!elements)
+        throw std::invalid_argument(std::string(what) + ": can't be decided over the infinite set " + set.toString());
+    return *elements;
+}
+
 bool same_sort_equal(const Value& a, const Value& b) {
     if (a.sort() != b.sort())
         throw std::invalid_argument("cannot compare a " + a.sort().name() + " with a " + b.sort().name());
@@ -58,21 +67,60 @@ Interpretation<Value> build_value() {
     Interpretation<Value> v([](double x) { return Value::real(x); });
 
     for (const char* name : {"add", "sub", "mul", "div", "pow", "neg", "sin", "cos", "tan", "exp", "log", "sqrt",
-                             "abs", "pi", "e"})
+                             "abs", "factorial", "pi", "e", "inf"})
         lift_real(v, name);
     lift_real_binder(v, "sum");
     lift_real_binder(v, "prod");
-    v.define("inf", [](const Args&) { return Value::real(std::numeric_limits<double>::infinity()); });
+    lift_real_binder(v, "integral");
 
     define_relation(v, "lt", std::less<double>());
     define_relation(v, "le", std::less_equal<double>());
     define_relation(v, "gt", std::greater<double>());
     define_relation(v, "ge", std::greater_equal<double>());
-    v.define("eq", [](const Args& a) { return Value::boolean(same_sort_equal(a[0], a[1])); });
-    v.define("ne", [](const Args& a) { return Value::boolean(!same_sort_equal(a[0], a[1])); });
+    for (const char* suffix : {"", "_bool", "_set"}) {
+        v.define(std::string("eq") + suffix, [](const Args& a) { return Value::boolean(same_sort_equal(a[0], a[1])); });
+        v.define(std::string("ne") + suffix, [](const Args& a) { return Value::boolean(!same_sort_equal(a[0], a[1])); });
+    }
 
-    v.define("and", [](const Args& a) { return Value::boolean(a[0].as_bool() && a[1].as_bool()); });
-    v.define("or", [](const Args& a) { return Value::boolean(a[0].as_bool() || a[1].as_bool()); });
+    using Thunks = std::vector<Interpretation<Value>::Thunk>;
+    v.define_lazy("and", [](const Thunks& a) { return a[0]().as_bool() ? Value::boolean(a[1]().as_bool()) : Value::boolean(false); });
+    v.define_lazy("or", [](const Thunks& a) { return a[0]().as_bool() ? Value::boolean(true) : Value::boolean(a[1]().as_bool()); });
+    for (const char* name : {"if", "if_bool", "if_set"})
+        v.define_lazy(name, [](const Thunks& a) { return a[0]().as_bool() ? a[1]() : a[2](); });
+
+    using Body = std::function<Value(const Value&)>;
+    v.define_binder("forall", [](const Args& bounds, const Body& body) {
+        for (double x : listed(bounds[0], "forall"))
+            if (!body(Value::real(x)).as_bool()) return Value::boolean(false);
+        return Value::boolean(true);
+    });
+    v.define_binder("exists", [](const Args& bounds, const Body& body) {
+        for (double x : listed(bounds[0], "exists"))
+            if (body(Value::real(x)).as_bool()) return Value::boolean(true);
+        return Value::boolean(false);
+    });
+    v.define_closure("set_builder", [](const Bind& node, const Args& bounds, const Body& body) {
+        if (auto elements = sets::finite_elements(bounds[0].as_set())) {
+            std::vector<double> kept;
+            for (double x : *elements)
+                if (body(Value::real(x)).as_bool()) kept.push_back(x);
+            return Value::set(std::make_unique<sets::FiniteSet>(kept));
+        }
+        // Infinitely many candidates: keep the condition and test points when asked.
+        return Value::set(std::make_unique<sets::PredicateSet>(
+            bounds[0].shared_set(), [body](double x) { return body(Value::real(x)).as_bool(); },
+            "{" + node.variable().name() + " in " + bounds[0].toString() + " | " + node.body().toString() + "}"));
+    });
+    v.define_closure("lambda", [](const Bind& node, const Args&, const Body& body) {
+        return Value::object(std::make_shared<FunctionValue>(
+            [body](double x) { return body(Value::real(x)).as_real(); },
+            "lambda(" + node.variable().name() + ", " + node.body().toString() + ")"));
+    });
+    v.define("apply", [](const Args& a) { return Value::real(a[0].as_object<FunctionValue>("Function")(a[1].as_real())); });
+
+    v.define("difference", [](const Args& a) { return Value::set(sets::difference(a[0].as_set(), a[1].as_set())); });
+    v.define("subset", [](const Args& a) { return Value::boolean(sets::is_subset(a[0].as_set(), a[1].as_set())); });
+    v.define("cardinality", [](const Args& a) { return Value::real(sets::cardinality(a[0].as_set())); });
     v.define("not", [](const Args& a) { return Value::boolean(!a[0].as_bool()); });
     v.define("true", [](const Args&) { return Value::boolean(true); });
     v.define("false", [](const Args&) { return Value::boolean(false); });

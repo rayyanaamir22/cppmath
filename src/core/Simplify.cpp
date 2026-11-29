@@ -3,8 +3,12 @@
 #include "cppmath/core/Bind.hpp"
 #include "cppmath/core/Builders.hpp"
 #include "cppmath/core/Constant.hpp"
+#include "cppmath/core/Rational.hpp"
 #include "cppmath/core/Signature.hpp"
+#include <algorithm>
 #include <cmath>
+#include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace cppmath {
@@ -25,6 +29,29 @@ bool literal_value(const Expression& e, double& v) {
                 return true;
             }
     return false;
+}
+
+// The exact fraction an expression denotes: an integer literal, a quotient of two, or the negation of either.
+// Decimals are left to floating-point folding.
+bool fraction_value(const Expression& e, Rational& out) {
+    if (auto* k = dynamic_cast<const Constant*>(&e)) {
+        if (k->value() != std::floor(k->value()) || k->value() > 9007199254740992.0) return false;   // 2^53
+        out = Rational(static_cast<long long>(k->value()));
+        return true;
+    }
+    auto* a = dynamic_cast<const Apply*>(&e);
+    if (!a) return false;
+    if (a->op().name() == "neg" && fraction_value(*a->args()[0], out)) {
+        out = -out;
+        return true;
+    }
+    Rational num, den;
+    if (a->op().name() != "div" || !dynamic_cast<const Constant*>(a->args()[0].get()) ||
+        !dynamic_cast<const Constant*>(a->args()[1].get()) || !fraction_value(*a->args()[0], num) ||
+        !fraction_value(*a->args()[1], den) || den == Rational(0))
+        return false;
+    out = num / den;
+    return true;
 }
 
 // `e` if it is an application of the operator called `name`, else nullptr.
@@ -54,7 +81,7 @@ ExprPtr make2(const char* name, ExprPtr a, ExprPtr b) {
     return make(name, std::move(v));
 }
 
-// The operand of a neg node, copied.
+// The operand of a one-argument node, copied.
 ExprPtr inner(const Apply* neg_node) { return neg_node->args()[0]->clone(); }
 
 ExprPtr keep(const Operator& op, std::vector<ExprPtr> k) { return std::make_unique<Apply>(op, std::move(k)); }
@@ -64,7 +91,65 @@ ExprPtr fold_to(double v, const Operator& op, std::vector<ExprPtr> k) {
     return std::isfinite(v) ? number(v) : keep(op, std::move(k));
 }
 
+// The fraction as an expression: an integer, (p / q), or the negation of one; nullptr if it isn't exact in doubles.
+ExprPtr fraction(const Rational& r) {
+    const double limit = 9007199254740992.0;
+    const double num = std::fabs(static_cast<double>(r.num())), den = static_cast<double>(r.den());
+    if (num > limit || den > limit) return nullptr;
+    if (r.is_integer()) return number(static_cast<double>(r.num()));
+    ExprPtr q = build::div(build::num(num), build::num(den));
+    return r.num() < 0 ? build::neg(std::move(q)) : std::move(q);
+}
+
+// Exact arithmetic when a proper fraction is involved (1/3 + 1/6 = 1/2); nullptr if it doesn't apply.
+ExprPtr fold_fractions(const std::string& op, const std::vector<ExprPtr>& k) {
+    Rational x, y;
+    if (k.size() != 2 || !fraction_value(*k[0], x) || !fraction_value(*k[1], y)) return nullptr;
+    try {
+        if (op == "div") return y == Rational(0) ? nullptr : fraction(x / y);
+        if (x.is_integer() && y.is_integer()) return nullptr;   // plain integers are folded below
+        if (op == "add") return fraction(x + y);
+        if (op == "sub") return fraction(x - y);
+        if (op == "mul") return fraction(x * y);
+    } catch (const std::out_of_range&) {
+        // doesn't fit: leave it as written
+    }
+    return nullptr;
+}
+
+// Truth values and sets; nullptr if no identity applies (then k is untouched).
+ExprPtr simplify_logic_and_sets(const std::string& name, std::vector<ExprPtr>& k) {
+    auto is = [&](std::size_t i, const char* op) { return as_op(*k[i], op) != nullptr; };
+    if (name == "and" || name == "or" || name == "union" || name == "intersection") {
+        const bool conj = name == "and", disj = name == "or", uni = name == "union";
+        const char* unit = conj ? "true" : disj ? "false" : uni ? "empty_set" : "universe";   // unit op p = p
+        const char* zero = conj ? "false" : disj ? "true" : uni ? "universe" : "empty_set";   // zero op p = zero
+        if (is(0, zero)) return std::move(k[0]);
+        if (is(1, zero)) return std::move(k[1]);
+        if (is(0, unit)) return std::move(k[1]);
+        if (is(1, unit) || k[0]->equals(*k[1])) return std::move(k[0]);
+    } else if (name == "difference") {
+        if (is(0, "empty_set") || is(1, "universe") || k[0]->equals(*k[1])) return build::empty_set();
+        if (is(1, "empty_set")) return std::move(k[0]);
+    } else if (name == "not") {
+        if (is(0, "true")) return build::boolean(false);
+        if (is(0, "false")) return build::boolean(true);
+        if (auto* twice = as_op(*k[0], "not")) return inner(twice);
+    } else if (name == "complement") {
+        if (is(0, "empty_set")) return build::reals();
+        if (is(0, "universe")) return build::empty_set();
+        if (auto* twice = as_op(*k[0], "complement")) return inner(twice);
+    } else if (name == "if" || name == "if_bool" || name == "if_set") {
+        if (is(0, "true")) return std::move(k[1]);
+        if (is(0, "false")) return std::move(k[2]);
+        if (k[1]->equals(*k[2])) return std::move(k[1]);
+    }
+    return nullptr;
+}
+
 ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k) {
+    if (ExprPtr folded = fold_fractions(op.name(), k)) return folded;
+    if (ExprPtr simpler = simplify_logic_and_sets(op.name(), k)) return simpler;
     const std::string& n = op.name();
     double a = 0, b = 0;
     const bool la = !k.empty() && literal_value(*k[0], a);
@@ -98,6 +183,7 @@ ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k) {
         if (la && lb && b != 0 && std::fmod(a, b) == 0) return fold_to(a / b, op, std::move(k));   // exact quotients only
         if (lb && b == 1) return std::move(k[0]);
         if (lb && b == -1) return make1("neg", std::move(k[0]));
+        if (!la && k[0]->equals(*k[1])) return number(1);                                      // x / x = 1
         auto* na = as_op(*k[0], "neg");
         auto* nb = as_op(*k[1], "neg");
         if (na && nb) return make2("div", inner(na), inner(nb));
@@ -136,10 +222,156 @@ ExprPtr simplify(const Expression& expr) {
         std::vector<ExprPtr> operands;
         operands.reserve(b->operands().size());
         for (const auto& o : b->operands()) operands.push_back(simplify(*o));
+        double v;
+        if (b->op().name() == "integral" && literal_value(*operands[2], v) && v == 0) return number(0);
         return std::make_unique<Bind>(b->op(), b->variable().name(), std::move(operands));
     }
     return expr.clone();
 }
+
+namespace {
+
+// A sum, as terms coefficient * base; a base that is nullptr stands for 1 (the constant term).
+struct Term {
+    Rational coefficient;
+    ExprPtr base;
+};
+
+// A product of powers: base^exponent.
+struct Factor {
+    ExprPtr base;
+    Rational exponent;
+};
+
+bool as_rational(const Expression& e, Rational& out) {
+    double v;
+    if (fraction_value(e, out)) return true;
+    if (!literal_value(e, v)) return false;
+    out = Rational::from_decimal(v);
+    return true;
+}
+
+// A literal for r. Fractions from decimals (0.5) come back as fractions (1 / 2), which is the same number.
+ExprPtr rational_literal(const Rational& r) {
+    ExprPtr e = fraction(r);
+    if (!e) throw std::out_of_range("literal too large");
+    return e;
+}
+
+ExprPtr combine(const Expression& e);
+
+void add_factor(std::vector<Factor>& factors, ExprPtr base, const Rational& exponent) {
+    for (Factor& f : factors)
+        if (f.base->equals(*base)) {
+            f.exponent = f.exponent + exponent;
+            return;
+        }
+    factors.push_back({std::move(base), exponent});
+}
+
+// Multiply `e` into coefficient * factors. `e` is already combined below this level.
+void collect_factors(const Expression& e, Rational& coefficient, std::vector<Factor>& factors) {
+    Rational r;
+    if (as_rational(e, r)) {
+        coefficient = coefficient * r;
+        return;
+    }
+    if (auto* m = as_op(e, "mul")) {
+        for (const auto& a : m->args()) collect_factors(*a, coefficient, factors);
+    } else if (auto* n = as_op(e, "neg")) {
+        coefficient = -coefficient;
+        collect_factors(*n->args()[0], coefficient, factors);
+    } else if (auto* d = as_op(e, "div"); d && as_rational(*d->args()[1], r) && r != Rational(0)) {
+        coefficient = coefficient / r;
+        collect_factors(*d->args()[0], coefficient, factors);
+    } else if (auto* p = as_op(e, "pow"); p && as_rational(*p->args()[1], r) && r.is_integer()) {
+        add_factor(factors, p->args()[0]->clone(), r);
+    } else {
+        add_factor(factors, e.clone(), Rational(1));
+    }
+}
+
+ExprPtr rebuild_product(std::vector<Factor> factors) {   // nullptr for an empty product
+    // A fixed order, so that x*y and y*x are recognised as the same product.
+    std::sort(factors.begin(), factors.end(), [](const Factor& a, const Factor& b) { return a.base->toString() < b.base->toString(); });
+    ExprPtr out;
+    for (Factor& f : factors) {
+        if (f.exponent == Rational(0)) continue;
+        ExprPtr power = f.exponent == Rational(1) ? std::move(f.base) : build::pow(std::move(f.base), rational_literal(f.exponent));
+        out = out ? build::mul(std::move(out), std::move(power)) : std::move(power);
+    }
+    return out;
+}
+
+void collect_terms(const Expression& e, const Rational& scale, std::vector<Term>& terms) {
+    if (auto* a = as_op(e, "add")) {
+        collect_terms(*a->args()[0], scale, terms);
+        collect_terms(*a->args()[1], scale, terms);
+        return;
+    }
+    if (auto* s = as_op(e, "sub")) {
+        collect_terms(*s->args()[0], scale, terms);
+        collect_terms(*s->args()[1], -scale, terms);
+        return;
+    }
+    if (auto* n = as_op(e, "neg")) {
+        collect_terms(*n->args()[0], -scale, terms);
+        return;
+    }
+    Rational coefficient = scale;
+    std::vector<Factor> factors;
+    collect_factors(e, coefficient, factors);
+    ExprPtr base = rebuild_product(std::move(factors));
+    for (Term& t : terms)
+        if ((!t.base && !base) || (t.base && base && t.base->equals(*base))) {
+            t.coefficient = t.coefficient + coefficient;
+            return;
+        }
+    terms.push_back({coefficient, std::move(base)});
+}
+
+ExprPtr combine(const Expression& e) {
+    if (auto* b = dynamic_cast<const Bind*>(&e)) {
+        std::vector<ExprPtr> operands;
+        for (const auto& o : b->operands()) operands.push_back(combine(*o));
+        return std::make_unique<Bind>(b->op(), b->variable().name(), std::move(operands));
+    }
+    auto* a = dynamic_cast<const Apply*>(&e);
+    if (!a) return e.clone();
+    std::vector<ExprPtr> kids;
+    for (const auto& child : a->args()) kids.push_back(combine(*child));
+    ExprPtr node = simplify_apply(a->op(), std::move(kids));
+    bool arithmetic = false;
+    for (const char* op : {"add", "sub", "neg", "mul", "div"}) arithmetic = arithmetic || as_op(*node, op);
+    if (!arithmetic) return node;
+
+    std::vector<Term> terms;
+    try {
+        collect_terms(*node, Rational(1), terms);
+        // Constants go last, as they are usually written.
+        std::stable_partition(terms.begin(), terms.end(), [](const Term& t) { return t.base != nullptr; });
+        // Start with a positive term if there is one: simplify writes -a + b as b - a, and the two must agree.
+        auto positive = std::find_if(terms.begin(), terms.end(), [](const Term& t) { return t.base && Rational(0) < t.coefficient; });
+        if (positive != terms.end()) std::rotate(terms.begin(), positive, positive + 1);
+        ExprPtr out;
+        for (Term& t : terms) {
+            if (t.coefficient == Rational(0)) continue;
+            const bool negative = t.coefficient < Rational(0);
+            const Rational size = negative ? -t.coefficient : t.coefficient;
+            ExprPtr term = !t.base ? rational_literal(size)
+                         : size == Rational(1) ? std::move(t.base)
+                         : build::mul(rational_literal(size), std::move(t.base));
+            if (!out) out = negative ? build::neg(std::move(term)) : std::move(term);
+            else out = negative ? build::sub(std::move(out), std::move(term)) : build::add(std::move(out), std::move(term));
+        }
+        return out ? std::move(out) : number(0);
+    } catch (const std::out_of_range&) {
+        return node;   // a coefficient doesn't fit exactly: leave this sum as it was
+    }
+}
+} // namespace
+
+ExprPtr combine_like_terms(const Expression& expr) { return combine(*simplify(expr)); }
 
 } // namespace core
 } // namespace cppmath

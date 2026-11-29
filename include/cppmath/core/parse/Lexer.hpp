@@ -13,7 +13,8 @@ namespace parse {
  *
  * Operators are matched longest-first, so a signature with both "<" and "<="
  * lexes correctly, and new operators need no lexer changes. Symbols may be
- * UTF-8 (matched bytewise). Identifiers are ASCII: [A-Za-z_][A-Za-z0-9_]*.
+ * UTF-8 (matched bytewise). Identifiers may contain Latin, Greek
+ * and Cyrillic letters and subscript digits (see `is_identifier`).
  * The Signature must outlive the Lexer.
  */
 class Lexer {

@@ -1,5 +1,6 @@
 #pragma once
 #include "Operator.hpp"
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -34,8 +35,13 @@ public:
 
     /**
      * @brief Register an operator and return the stored copy.
-     * @throws std::invalid_argument if the name is taken, or another operator
-     *         already uses the same symbol with the same notation class.
+     *
+     * Several operators may share a symbol and notation (**overloads**) if their argument sorts differ:
+     * `=` compares Reals, Bools or Sets. Overloads have distinct names. Because the parser must know how
+     * a symbol groups before it has read the operands, overloads of an Infix, Prefix or Postfix symbol share
+     * precedence and associativity, and overloads of a binder share operand count and bound sort.
+     * @throws std::invalid_argument if the name is taken, the symbol is an alias, an overload with the same
+     *         argument sorts exists, or the overload disagrees with the existing ones as described.
      */
     const Operator& add(Operator op);
 
@@ -47,10 +53,17 @@ public:
     /** @brief Lookup by canonical name; throws std::out_of_range if absent. */
     const Operator& get(const std::string& name) const;
 
+    // The find_* lookups return the first operator registered with the symbol, which is enough to know how it
+    // is written. To choose between overloads, use resolve().
+
     /// Infix operator written `symbol`, or nullptr.
     const Operator* find_infix(const std::string& symbol) const { return find_symbol(Notation::Infix, symbol); }
     /// Prefix operator written `symbol`, or nullptr.
     const Operator* find_prefix(const std::string& symbol) const { return find_symbol(Notation::Prefix, symbol); }
+    /// Postfix operator written `symbol`, or nullptr.
+    const Operator* find_postfix(const std::string& symbol) const { return find_symbol(Notation::Postfix, symbol); }
+    /// The set-builder operator, or nullptr.
+    const Operator* find_set_builder() const { return find_symbol(Notation::SetBuilder, "{|}"); }
     /// Function-call operator named `symbol`, or nullptr.
     const Operator* find_function(const std::string& symbol) const { return find_symbol(Notation::FunctionCall, symbol); }
     /// Atom (nullary constant) written `symbol`, or nullptr.
@@ -62,8 +75,28 @@ public:
         return find_symbol(Notation::Bracket, std::string{open, close});
     }
 
+    /** @brief All operators written `symbol` (or aliased to it) with this notation, in registration order. */
+    std::vector<const Operator*> overloads(Notation notation, const std::string& symbol) const;
+
+    /// Restricts which overloads `resolve` considers.
+    using OverloadFilter = std::function<bool(const Operator&)>;
+
     /**
-     * @brief Let `alias` be read as the operator called `op_name`, in addition to its own symbol.
+     * @brief The overload of `symbol` that accepts arguments of these sorts.
+     *
+     * If several do, the one matching fewest arguments through the wildcard `Any` wins. A symbol with a
+     * single overload is returned even if it doesn't fit, so that building the node reports exactly what is wrong.
+     * @param notation how the operator is written.
+     * @param symbol   its symbol or an alias of it.
+     * @param sorts    the sorts of the arguments.
+     * @param filter   if given, only overloads it accepts are considered.
+     * @throws std::invalid_argument if there is no such operator, no overload fits, or several fit equally well.
+     */
+    const Operator& resolve(Notation notation, const std::string& symbol, const std::vector<Sort>& sorts,
+                            const OverloadFilter& filter = OverloadFilter()) const;
+
+    /**
+     * @brief Let `alias` be read as the symbol of the operator called `op_name` (all its overloads).
      *
      * Aliases only affect reading: text is always printed with the operator's own symbol.
      * The standard signature uses them for Unicode and ASCII spellings (`∈` for `in`, `≤` for `<=`).
@@ -81,7 +114,7 @@ public:
     bool is_reserved_word(const std::string& word) const;
 
     /**
-     * @brief Symbols (aliases included) of the Infix, Prefix and Atom operators that the lexer must
+     * @brief Symbols (aliases included) of the Infix, Prefix, Postfix, Atom and Binder operators that the lexer must
      *        match as operator tokens. Word-like symbols are excluded: they lex as identifiers.
      */
     std::vector<std::string> operator_symbols() const;
@@ -92,10 +125,8 @@ public:
     /**
      * @brief The built-in real-arithmetic vocabulary.
      *
-     * Infix: + - * / ^ ; prefix: - ; functions: sin cos tan exp log sqrt abs ;
-     * atoms: pi e inf ; binders: sum prod (`sum(i, lo, hi, body)`). It also holds the
-     * relations, logic and set vocabulary: see the table in docs/architecture/core.md. Precedence (loosest to tightest): + - (10), * / (20),
-     * prefix - (30), ^ (40, right-associative), so -x^2 means -(x^2).
+     * Reals, truth values, sets and functions; the full table, with precedences, is in docs/architecture/core.md.
+     * -x^2 means -(x^2), and 2^3^2 means 2^(3^2).
      */
     static const Signature& standard();
 
@@ -104,7 +135,8 @@ private:
 
     std::vector<std::unique_ptr<Operator>> ops_;
     std::map<std::string, const Operator*> by_name_;
-    std::map<std::pair<Notation, std::string>, const Operator*> by_symbol_;
+    std::map<std::pair<Notation, std::string>, std::vector<const Operator*>> by_symbol_;
+    std::map<std::pair<Notation, std::string>, std::string> aliases_;  // (notation, alias) -> symbol
 };
 
 } // namespace core

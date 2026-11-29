@@ -13,6 +13,9 @@ namespace core {
  * Binders: `sum(i, lo, hi, body)` and `prod(i, lo, hi, body)` run `i` over the
  * integers lo..hi (an empty range gives 0 and 1). The bounds must be finite
  * integers and the range at most 10,000,000 terms, otherwise `std::invalid_argument`.
+ *
+ * `integral(x, a, b, f)` is computed numerically (adaptive Gauss-Kronrod, aiming for a relative error of 1e-10) over
+ * finite bounds; it throws if it doesn't converge. `n!` needs a non-negative integer up to 170.
  */
 const Interpretation<double>& real_interpretation();
 

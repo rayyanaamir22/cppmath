@@ -38,6 +38,13 @@ public:
         throw std::out_of_range("unbound variable '" + name + "'");
     }
 
+    /** @brief A copy with every visible binding and no parent, so it can outlive the enclosing scopes. */
+    Environment flattened() const {
+        Environment out = parent_ ? parent_->flattened() : Environment();
+        for (const auto& kv : vars_) out.bind(kv.first, kv.second);
+        return out;
+    }
+
 private:
     const Environment* parent_ = nullptr;
     std::map<std::string, Carrier> vars_;

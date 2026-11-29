@@ -3,22 +3,50 @@
 #include "Evaluate.hpp"
 #include "Interpretation.hpp"
 #include "Value.hpp"
+#include <functional>
+#include <string>
 
 namespace cppmath {
 namespace core {
 
 /**
+ * @brief A function from reals to reals as a Value: what `lambda` evaluates to.
+ *
+ * Two functions are equal only if they are the same object: equality of functions is not decidable.
+ */
+class FunctionValue : public ValueObject {
+public:
+    /**
+     * @param fn   the function; it must own whatever it needs.
+     * @param text what `toString()` returns.
+     */
+    FunctionValue(std::function<double(double)> fn, std::string text) : fn_(std::move(fn)), text_(std::move(text)) {}
+    /** @brief The value at x. */
+    double operator()(double x) const { return fn_(x); }
+    Sort sort() const override { return Sort::Function(); }
+    bool equals(const ValueObject& other) const override { return this == &other; }
+    std::string toString() const override { return text_; }
+
+private:
+    std::function<double(double)> fn_;
+    std::string text_;
+};
+
+/**
  * @brief The whole standard vocabulary interpreted over `Value`: reals, truth values and sets.
  *
  *  - **Arithmetic, functions, `sum`/`prod`:** exactly as `real_interpretation()` (same domain errors).
- *  - **Relations** `< <= > >=` compare Reals. `=` and `!=` work on any sort but both sides must have
- *    the *same* one; comparing a Real with a Set throws `std::invalid_argument`. Sets compare
- *    structurally (see `Value::equals`).
- *  - **Logic** `and or not` act on Bools. Both operands of `and`/`or` are always evaluated (there is
- *    no short-circuiting), so `false and 1/0 < 1` still divides by zero.
+ *  - **Relations** `< <= > >=` compare Reals; `=` and `!=` also Bools and Sets (structurally, see `Value::equals`).
+ *  - **Logic** `and or not` act on Bools. `and` and `or` evaluate their right side only if the left doesn't settle it.
+ *  - **`if(c, a, b)`** evaluates only the chosen branch.
+ *  - **`forall(x, A, P)`, `exists(x, A, P)`** go through the elements of A, so A must be finite; otherwise
+ *    `std::invalid_argument`.
+ *  - **`{x in A | P}`** is a FiniteSet if A is finite; otherwise a `sets::PredicateSet`, which tests points when asked.
+ *  - **`lambda(x, body)`** is a `FunctionValue` that remembers the variables in scope; `apply(f, a)` calls it.
  *  - **Sets:** `x in A` is `A.contains(x)`; `A U B`, `A ∩ B` and `complement(A)` use the `sets::Set`
  *    operations (which may simplify, e.g. merge overlapping intervals); `[a, b)`, `{a, b}`, `∅`, `ℝ`
  *    build `IntervalSet`, `FiniteSet`, `EmptySet` and `UniversalSet`.
+ *    `A \\ B`, `A subset B` and `cardinality(A)` are set-theoretic (see `sets/normal_form.hpp`); the cardinality may be `inf`.
  *  - **Atoms:** `true`, `false`, `inf`, `pi`, `e`.
  *
  * Applying an operation to a value of the wrong sort throws `std::invalid_argument` (the sorts

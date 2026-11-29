@@ -26,12 +26,12 @@ How differentiation works (rule table keyed by operator name, chain rule, `simpl
 - [ ] **3. Taylor polynomials:** `taylor(expr, var, a, n)` builds `sum(k, 0, n, f^(k)(a) / k! * (x - a)^k)` as an expression, or as a [Polynomial](../algebra/plan.md) once algebra exists.
 - [ ] **4. Limits:** numerical first (one-sided limits by sequences, with tolerance), then symbolic rules for indeterminate forms (L'Hôpital through `differentiate`).
 - [ ] **5. Integration (design).**
-  - An integral binder `integral(x, a, b, f)` (definite) and `antiderivative(f, x)` (indefinite), via [core](../core/plan.md) roadmap item 3.
+  - The binder `integral(x, a, b, f)` exists in core, with numerical evaluation and a derivative. Still to do: `antiderivative(f, x)`.
   - A symbolic rule table: linearity, polynomials, the elementary functions, simple substitutions.
   - A numerical fallback through [numerics](../numerics/plan.md) quadrature when no symbolic rule applies.
   - *Done when:* d/dx of every symbolic antiderivative matches the integrand (differentiate as the checker), and numerical integrals match closed forms.
 - [ ] **6. ODEs:** an expression-level front end (`y' = f(x, y)` given as an expression) over [numerics](../numerics/plan.md)' solvers.
-- [ ] **7. Piecewise and conditional functions:** derivative of `if(cond, a, b)` once core has it ([core](../core/plan.md) item 4); `abs` via its piecewise definition.
+- [x] **7. Conditional functions:** `if` is differentiated branch by branch. Leibniz's rule for `integral` is also done.
 
 ## Performance
 

@@ -10,6 +10,7 @@ namespace core {
  *
  *   Atom          pi
  *   Prefix        (-x), (not p)
+ *   Postfix       (n!)
  *   Infix         (x + y)
  *   FunctionCall  sin(x), max(x, y, z)
  *   Binder        sum(i, 1, 10, (i ^ 2))   (bound variable first, body last)
@@ -20,6 +21,14 @@ namespace core {
  * double. This is what `Expression::toString()` returns.
  */
 std::string print(const Expression& expr);
+
+/**
+ * @brief Text with only the parentheses that precedence requires: `2 * x ^ 2 + 1`.
+ *
+ * Parsing it gives back an equal tree, like `print`, but it is meant for people: the canonical
+ * form stays `print` / `toString()`.
+ */
+std::string pretty(const Expression& expr);
 
 /** @brief Shortest decimal text that parses back to exactly `v` (e.g. 0.1 -> "0.1"); see utils::format_number. */
 std::string format_number(double v);

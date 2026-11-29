@@ -9,6 +9,8 @@
 namespace cppmath {
 namespace core {
 
+class Bind;
+
 /**
  * @brief A meaning for operators in some carrier type: a Sigma-algebra.
  *
@@ -23,6 +25,9 @@ namespace core {
  * their body must be evaluated once per value of the bound variable. They are
  * given a meaning with `define_binder`, which receives the already-evaluated
  * bounds and a callback that evaluates the body for one value of the variable.
+ * A binder whose value keeps the body for later (a function, a lazily tested set) uses `define_closure`.
+ *
+ * **Lazy operators** (`if`, `and`) decide which arguments to evaluate: see `define_lazy`.
  */
 template <class Carrier>
 class Interpretation {
@@ -33,6 +38,13 @@ public:
     using BodyFn = std::function<Carrier(const Carrier&)>;
     /// Meaning of a binder: gets the values of its bounds (everything before the body) and the body callback.
     using BinderFn = std::function<Carrier(const std::vector<Carrier>& bounds, const BodyFn& body)>;
+
+    /// An argument that is evaluated only when called.
+    using Thunk = std::function<Carrier()>;
+    /// Meaning of a lazy operator.
+    using LazyFn = std::function<Carrier(const std::vector<Thunk>& args)>;
+    /// Meaning of a closure binder: gets the node, the values of its bounds, and a body callback it may keep.
+    using ClosureFn = std::function<Carrier(const Bind& node, const std::vector<Carrier>& bounds, const BodyFn& body)>;
 
     /** @param literal how to embed a numeric literal (e.g. 3) into the carrier. */
     explicit Interpretation(LiteralFn literal) : literal_(std::move(literal)) {}
@@ -59,11 +71,42 @@ public:
         return *this;
     }
 
+    /** @brief Give `op_name` a meaning that evaluates its arguments itself, in any order, or not at all. Returns *this. */
+    Interpretation& define_lazy(const std::string& op_name, LazyFn fn) {
+        lazy_[op_name] = std::move(fn);
+        return *this;
+    }
+
+    /**
+     * @brief Like `define_binder`, for a binder whose result keeps the body. Returns *this.
+     *
+     * The body callback owns copies of everything it needs (the body, the variables in scope at
+     * that moment, and this interpretation), so it stays valid afterwards. The copies make it slower to set
+     * up than `define_binder`'s. The Signature of the expression must still outlive it.
+     */
+    Interpretation& define_closure(const std::string& op_name, ClosureFn fn) {
+        closures_[op_name] = std::move(fn);
+        return *this;
+    }
+
+    /// The lazy meaning of `op_name`, or nullptr if it has none.
+    const LazyFn* lazy(const std::string& op_name) const {
+        auto it = lazy_.find(op_name);
+        return it == lazy_.end() ? nullptr : &it->second;
+    }
+    /// The closure meaning of binder `op_name`, or nullptr if it has none.
+    const ClosureFn* closure(const std::string& op_name) const {
+        auto it = closures_.find(op_name);
+        return it == closures_.end() ? nullptr : &it->second;
+    }
+
     /// Embed the numeric literal `v` into the carrier.
     Carrier literal(double v) const { return literal_(v); }
 
     /// Whether the operator called `op_name` has a meaning here.
-    bool defines(const std::string& op_name) const { return table_.count(op_name) > 0 || binders_.count(op_name) > 0; }
+    bool defines(const std::string& op_name) const {
+        return table_.count(op_name) || binders_.count(op_name) || lazy_.count(op_name) || closures_.count(op_name);
+    }
 
     /** @throws std::out_of_range if the operator has no meaning in this carrier. */
     Carrier apply(const Operator& op, const std::vector<Carrier>& args) const {
@@ -88,6 +131,8 @@ private:
     LiteralFn literal_;
     std::map<std::string, OperatorFn> table_;
     std::map<std::string, BinderFn> binders_;
+    std::map<std::string, LazyFn> lazy_;
+    std::map<std::string, ClosureFn> closures_;
 };
 
 } // namespace core

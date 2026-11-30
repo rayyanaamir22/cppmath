@@ -78,7 +78,7 @@ TEST_CASE("builders reject reserved words as bound or free variables") {
     CHECK_NOTHROW(var("i"));
 }
 
-TEST_CASE("Bind: clone, equals and hash are structural") {
+TEST_CASE("Bind: clone, equals and hash") {
     auto e = sum("i", num(1), var("n"), mul(var("i"), var("x")));
     auto copy = e->clone();
     CHECK(copy.get() != e.get());
@@ -86,7 +86,10 @@ TEST_CASE("Bind: clone, equals and hash are structural") {
     CHECK(copy->hash() == e->hash());
     CHECK(copy->toString() == e->toString());
 
-    CHECK_FALSE(e->equals(*sum("j", num(1), var("n"), mul(var("j"), var("x")))));   // renamed variable
+    auto renamed = sum("j", num(1), var("n"), mul(var("j"), var("x")));
+    CHECK(e->equals(*renamed));                       // equality ignores the bound name
+    CHECK(e->hash() == renamed->hash());
+    CHECK(e->toString() != renamed->toString());
     CHECK_FALSE(e->equals(*sum("i", num(2), var("n"), mul(var("i"), var("x")))));   // different bound
     CHECK_FALSE(e->equals(*prod("i", num(1), var("n"), mul(var("i"), var("x")))));  // different binder
     CHECK_FALSE(e->equals(*var("x")));
@@ -256,7 +259,7 @@ TEST_CASE("compose with binders holds up to renaming") {
     CHECK(alpha_equivalent(*composed, *sequential));
     CHECK(composed->toString() == "sum(i, 1, 2, (i * (5 + 1)))");
     CHECK(sequential->toString() == "sum(i_1, 1, 2, (i_1 * (5 + 1)))");   // the same thing, named differently
-    CHECK_FALSE(composed->equals(*sequential));                           // equals() is syntactic
+    CHECK(composed->equals(*sequential));
 }
 
 // --------------------------------------------------------------- evaluation

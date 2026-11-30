@@ -43,7 +43,7 @@ docs/architecture/<module>.md     design docs / mermaid diagrams
 plans/<module>/plan.md            what to do next: status, roadmap, decisions needed
 ```
 
-Modules: `abstract_algebra`, `algebra` (polynomials), `calculus`, `combinatorics`, `core` (symbolic expressions), `geometry`, `graph`, `linalg`, `number_theory`, `numerics`, `sets`, `stats`, `utils`. `algebra`, `geometry` and `stats` are still empty stubs; each module's status is in [PLAN.md](PLAN.md).
+Modules: `abstract_algebra`, `algebra` (polynomials), `calculus`, `category`, `combinatorics`, `core` (symbolic expressions), `geometry`, `graph`, `linalg`, `number_theory`, `numerics`, `sets`, `stats`, `utils`. `algebra`, `geometry` and `stats` are still empty stubs; each module's status is in [PLAN.md](PLAN.md).
 
 ## Conventions
 
@@ -82,7 +82,7 @@ See [docs/architecture/abstract_algebra.md](docs/architecture/abstract_algebra.m
 
 See [docs/architecture/sets.md](docs/architecture/sets.md).
 - `sets::Set` and `core::Expression` are abstract bases manipulated polymorphically through `std::unique_ptr`. Operations return **new** objects and never mutate their inputs. Every node implements `clone()` and `toString()`.
-- `toString()` output is meant to be **parseable by a future AST parser**. Keep it canonical and fully parenthesised (`(x + 1)`, `([0, 1) U {1, 2})`).
+- `toString()` output is **parsed by `core::parse::Parser`**. Keep it canonical and fully parenthesised (`(x + 1)`, `([0, 1) U {1, 2})`).
 - `core::Function` holds non-owning `const sets::Set*` for domain and codomain, and owns its `rule` expression.
 
 ### SIMD

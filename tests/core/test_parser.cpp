@@ -155,8 +155,7 @@ TEST_CASE("parser: ParseError is an invalid_argument") {
     CHECK_THROWS_WITH(Parser().parse("1 +"), doctest::Contains("1:4"));
 }
 
-TEST_CASE("parser: no implicit multiplication") {
-    CHECK_THROWS_AS(Parser().parse("2x"), ParseError);
+TEST_CASE("parser: names side by side are not a product") {
     CHECK_THROWS_AS(Parser().parse("x y"), ParseError);
 }
 

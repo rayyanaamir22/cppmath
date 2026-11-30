@@ -1,4 +1,5 @@
 #include "cppmath/core/parse/Lexer.hpp"
+#include "cppmath/core/Identifier.hpp"
 #include "cppmath/core/parse/ParseError.hpp"
 #include <algorithm>
 #include <cctype>
@@ -55,8 +56,8 @@ std::vector<Token> Lexer::tokenize(const std::string& src) const {
             continue;
         }
 
-        if (std::isalpha(ch) || ch == '_') {
-            while (i < src.size() && (std::isalnum(static_cast<unsigned char>(src[i])) || src[i] == '_')) ++i;
+        if (identifier_char_length(src, i, true) > 0) {
+            while (const std::size_t n = identifier_char_length(src, i, i == start)) i += n;
             tokens.push_back({TokenKind::Identifier, src.substr(start, i - start), 0.0, span_at(start, i - start)});
             continue;
         }
@@ -78,6 +79,11 @@ std::vector<Token> Lexer::tokenize(const std::string& src) const {
                 matched = true;
                 break;
             }
+        }
+        if (!matched && ch == '|') {   // after the symbols, so a signature may define operators containing |
+            tokens.push_back({TokenKind::Pipe, "|", 0.0, span_at(start, 1)});
+            ++i;
+            matched = true;
         }
         if (!matched) throw ParseError(std::string("unexpected character '") + src[i] + "'", span_at(start, 1));
     }

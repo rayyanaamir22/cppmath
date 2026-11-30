@@ -11,7 +11,7 @@ namespace core {
  * @brief Variable assignment x -> value in some carrier type, with optional outer scope.
  *
  * A child Environment (made with the parent pointer) sees its parent's
- * bindings but may shadow them; this is what binders will use later.
+ * bindings but may shadow them; binders evaluate their body in one.
  * The parent is non-owning and must outlive the child.
  */
 template <class Carrier>
@@ -36,6 +36,13 @@ public:
         if (it != vars_.end()) return it->second;
         if (parent_) return parent_->lookup(name);
         throw std::out_of_range("unbound variable '" + name + "'");
+    }
+
+    /** @brief A copy with every visible binding and no parent, so it can outlive the enclosing scopes. */
+    Environment flattened() const {
+        Environment out = parent_ ? parent_->flattened() : Environment();
+        for (const auto& kv : vars_) out.bind(kv.first, kv.second);
+        return out;
     }
 
 private:

@@ -1,21 +1,10 @@
 #include "cppmath/core/Variable.hpp"
-#include <cctype>
+#include "cppmath/core/Identifier.hpp"
 #include <functional>
 #include <stdexcept>
 
 namespace cppmath {
 namespace core {
-
-namespace {
-bool is_identifier(const std::string& s) {
-    if (s.empty()) return false;
-    unsigned char first = static_cast<unsigned char>(s[0]);
-    if (!std::isalpha(first) && first != '_') return false;
-    for (unsigned char ch : s)
-        if (!std::isalnum(ch) && ch != '_') return false;
-    return true;
-}
-} // namespace
 
 Variable::Variable(std::string name, Sort sort) : name_(std::move(name)), sort_(std::move(sort)) {
     if (!is_identifier(name_))

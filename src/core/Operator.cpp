@@ -20,6 +20,8 @@ Operator::Operator(std::string name, std::string symbol, Arity arity, std::vecto
     switch (notation_) {
         case Notation::Atom: required = 0; break;
         case Notation::Prefix: required = 1; break;
+        case Notation::Postfix: required = 1; break;
+        case Notation::SetBuilder: required = 2; break;
         case Notation::Infix: required = 2; break;
         case Notation::FunctionCall: required = arity_.count; break;
         case Notation::Binder: required = arity_.count; break;

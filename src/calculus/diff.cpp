@@ -4,6 +4,7 @@
 #include "cppmath/core/Builders.hpp"
 #include "cppmath/core/Constant.hpp"
 #include "cppmath/core/Simplify.hpp"
+#include "cppmath/core/Substitution.hpp"
 #include "cppmath/core/Variable.hpp"
 #include <stdexcept>
 
@@ -86,6 +87,14 @@ public:
     void visit(const core::Variable& x) override { result = b::num(x.name() == var_ ? 1 : 0); }
 
     void visit(const core::Apply& a) override {
+        if (a.op().name() == "if") {   // branch by branch; the condition is not differentiated
+            std::vector<ExprPtr> args;
+            args.push_back(a.args()[0]->clone());
+            args.push_back(differentiate_child(*a.args()[1]));
+            args.push_back(differentiate_child(*a.args()[2]));
+            result = std::make_unique<core::Apply>(a.op(), std::move(args));
+            return;
+        }
         const DerivativeRule& rule = rules_.get(a.op().name());   // fail before doing any work
         std::vector<ExprPtr> d;
         d.reserve(a.args().size());
@@ -94,6 +103,10 @@ public:
     }
 
     void visit(const core::Bind& bind) override {
+        if (bind.op().name() == "integral") {
+            result = differentiate_integral(bind);
+            return;
+        }
         if (bind.op().name() != "sum")
             throw std::invalid_argument("differentiate: no derivative rule for binder '" + bind.op().name() + "'");
         for (std::size_t i = 0; i + 1 < bind.operands().size(); ++i)
@@ -112,6 +125,25 @@ public:
     }
 
 private:
+    // Leibniz's rule: d/dx of the integral of f(t) from a to b is f(b) b' - f(a) a' + the integral of df/dx.
+    ExprPtr differentiate_integral(const core::Bind& bind) {
+        const std::string& t = bind.variable().name();
+        const core::Expression& lo = *bind.operands()[0];
+        const core::Expression& hi = *bind.operands()[1];
+        auto body_at = [&](const core::Expression& point) {
+            core::Substitution s;
+            s.bind(t, point);
+            return s.apply(bind.body());
+        };
+        ExprPtr ends = b::sub(b::mul(body_at(hi), differentiate_child(hi)), b::mul(body_at(lo), differentiate_child(lo)));
+        if (t == var_) return ends;   // var is rebound inside, so the body doesn't depend on the outer one
+        std::vector<ExprPtr> operands;
+        operands.push_back(lo.clone());
+        operands.push_back(hi.clone());
+        operands.push_back(differentiate_child(bind.body()));
+        return b::add(std::move(ends), std::make_unique<core::Bind>(bind.op(), t, std::move(operands)));
+    }
+
     ExprPtr differentiate_child(const core::Expression& e) {
         Differentiator sub(var_, rules_);
         e.accept(sub);

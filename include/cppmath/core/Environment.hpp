@@ -11,7 +11,7 @@ namespace core {
  * @brief Variable assignment x -> value in some carrier type, with optional outer scope.
  *
  * A child Environment (made with the parent pointer) sees its parent's
- * bindings but may shadow them; this is what binders will use later.
+ * bindings but may shadow them; binders evaluate their body in one.
  * The parent is non-owning and must outlive the child.
  */
 template <class Carrier>

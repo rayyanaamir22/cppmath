@@ -10,7 +10,7 @@ _Last reviewed: 2026-11-29._
 2. **A symbolic engine: parse → manipulate → solve.** [core](plans/core/plan.md)'s expression trees are the centre:
    - text is parsed into a tree;
    - calculus, simplification and substitution transform it;
-   - interpretations evaluate it in any algebra (ℝ, F_p, sets, and soon matrices);
+   - interpretations evaluate it in any algebra (ℝ, ℚ, F_p, sets, matrices);
    - the end goal is solving: equations, systems and integrals, symbolically where possible and numerically otherwise.
 3. **Low-level acceleration.** SIMD intrinsics (AVX and NEON), cache-friendly layouts, `constexpr`. Every fast path sits next to a plain scalar path, with a test that they agree and a benchmark that shows the difference.
 4. **A learning project.** Code explains its non-obvious parts, public APIs are documented (shown on hover), and simple abstractions beat clever ones.

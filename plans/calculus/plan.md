@@ -1,6 +1,6 @@
 # calculus plan
 
-_Last updated 2026-11-20 · status: **active**_
+_Last updated 2026-11-29 · status: **active**_
 
 Calculus on symbolic expressions: differentiation now; integration, limits, series and multivariable calculus next. It is the main consumer of [core](../core/plan.md)'s AST, and the "manipulate" step of the root plan's parse → manipulate → solve pipeline.
 
@@ -45,6 +45,5 @@ How differentiation works (rule table keyed by operator name, chain rule, `simpl
 
 ## Decisions needed
 
-- **Integral syntax:** `integral(x, a, b, f)` (binder style, matching `sum`) or `integral(f, x, a, b)`?
 - **Scope of symbolic integration:** a rule table plus simple substitution, or something closer to a Risch-style algorithm for elementary functions? (A table is recommended for this project.)
-- **Where `gradient`/`jacobian` return values live:** a vector of expressions, or a matrix expression that needs core's overload resolution?
+- **Where `gradient`/`jacobian` return values live:** a vector of expressions, or a matrix expression (now possible: `linalg/interpretation.hpp`)?

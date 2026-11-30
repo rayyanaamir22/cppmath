@@ -26,14 +26,16 @@ using SortDeclarations = std::map<std::string, Sort>;
  *            | '{' IDENT 'in' expr '|' expr '}'              set-builder {x in A | P}
  *            | '[' '[' ... ']' {',' '[' ... ']'} ']'         list of lists (a matrix, if the signature has them)
  *
- * An identifier is, in order: a function call or binder (if followed by '('), an Atom
- * of the Signature (pi, e, true, ∅, ...), or a Variable. Operators may be symbols (`+`, `∩`) or
- * words (`U`, `and`, `in`, `not`). `(` starts either a grouping or an interval; a comma after the
- * first expression decides it. In a binder the first argument is the
- * name of the variable it binds, followed by its operands (bounds, then the body). A product sign may be left out between
- * a number or ')' and a name or '(' that follows with no space: `2x`, `3(x + 1)`, `(a)(b)`. It binds like `*`, so
- * `1/2x` is `(1/2)*x`. A name declared as a Function can be called: `f(2)` is `apply(f, 2)`.
- * When a symbol has several meanings the one fitting the operands' sorts is chosen. Round-trip guarantee: `parse(e.toString())` equals `e`.
+ * - **Identifiers** are, in order: a call or binder (if followed by '('), an Atom of the Signature
+ *   (pi, e, true, ∅, ...), or a Variable. Operators may be symbols (`+`, `∩`) or words (`U`, `and`).
+ * - **`(`** starts a grouping or an interval; a comma after the first expression decides.
+ * - **Binders:** the first argument names the bound variable; the bounds follow, then the body.
+ * - **Implicit products:** the sign may be left out between a number or ')' and a name or '(' that
+ *   follows with no space: `2x`, `3(x + 1)`, `(a)(b)`. It binds like `*`, so `1/2x` is `(1/2)*x`.
+ * - **Calls:** a name declared as a Function can be called: `f(2)` is `apply(f, 2)`.
+ * - **Overloads:** a symbol with several meanings takes the one fitting its operands' sorts.
+ *
+ * Round-trip guarantee: `parse(e.toString())` equals `e`.
  * The Signature must outlive the Parser and the trees it returns.
  */
 class Parser {

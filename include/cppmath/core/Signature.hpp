@@ -45,7 +45,7 @@ public:
      */
     const Operator& add(Operator op);
 
-    /** @brief Add copies of all of `other`'s operators (e.g. extend standard() with a new module's). */
+    /** @brief Add copies of all of `other`'s operators and aliases. @throws std::invalid_argument as for `add` and `add_alias`. */
     void extend(const Signature& other);
 
     /** @brief Lookup by canonical name; nullptr if absent. */
@@ -123,9 +123,9 @@ public:
     std::size_t size() const { return ops_.size(); }
 
     /**
-     * @brief The built-in real-arithmetic vocabulary.
+     * @brief The built-in vocabulary: reals, truth values, sets and functions.
      *
-     * Reals, truth values, sets and functions; the full table, with precedences, is in docs/architecture/core.md.
+     * The full table, with precedences, is in docs/architecture/core.md.
      * -x^2 means -(x^2), and 2^3^2 means 2^(3^2).
      */
     static const Signature& standard();

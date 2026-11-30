@@ -19,7 +19,11 @@ namespace core {
  */
 const Interpretation<double>& real_interpretation();
 
-/** @brief Evaluate over the reals. Variables are read from `env` (default: none bound). */
+/**
+ * @brief Evaluate over the reals. Variables are read from `env` (default: none bound).
+ * @throws std::out_of_range for an unbound variable or an operator with no meaning over the reals;
+ *         std::invalid_argument for a bad domain (see real_interpretation).
+ */
 double evaluate_real(const Expression& expr, const Environment<double>& env = Environment<double>());
 
 } // namespace core

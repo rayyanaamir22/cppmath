@@ -33,7 +33,7 @@ private:
 };
 
 /**
- * @brief The whole standard vocabulary interpreted over `Value`: reals, truth values and sets.
+ * @brief The whole standard vocabulary interpreted over `Value`: reals, truth values, sets and functions.
  *
  *  - **Arithmetic, functions, `sum`/`prod`:** exactly as `real_interpretation()` (same domain errors).
  *  - **Relations** `< <= > >=` compare Reals; `=` and `!=` also Bools and Sets (structurally, see `Value::equals`).
@@ -56,7 +56,7 @@ private:
 const Interpretation<Value>& value_interpretation();
 
 /**
- * @brief Evaluate `expr` over reals, bools and sets, reading variables from `env`.
+ * @brief Evaluate `expr` over reals, bools, sets and functions, reading variables from `env`.
  *
  * @code
  *   auto e = core::parse::Parser().parse("x in [0, 1) U {5}");

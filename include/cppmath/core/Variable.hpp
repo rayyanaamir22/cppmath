@@ -9,9 +9,8 @@ namespace core {
  *
  * Names are identifiers (see `is_identifier`): a letter or '_' followed by letters, digits, '_'.
  * Letters may be Latin, Greek or Cyrillic, and subscript digits are allowed: `x₁`, `θ`.
- * Note that a name equal to an Atom symbol of the Signature in use (such as
- * "pi" or "e" in the standard one) would be read back as that constant, so
- * `build::var` rejects those.
+ * A reserved word of the Signature in use (`pi`, `sin`, `in`, ...) would be read back as
+ * something else, so `build::var` rejects those (see `Signature::is_reserved_word`).
  */
 class Variable : public Expression {
 public:

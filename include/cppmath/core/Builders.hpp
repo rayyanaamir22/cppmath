@@ -9,13 +9,14 @@ namespace core {
 /**
  * @brief Convenience constructors for trees over Signature::standard().
  *
- * These replace the old one-class-per-operator design: `add(x, num(1))`
- * builds an Apply of the "add" operator. They live in their own namespace so
- * `using namespace cppmath::core::build;` does not clash with <cmath>.
+ * `add(x, num(1))` builds an Apply of the "add" operator. They live in their own namespace
+ * so that names like `sin` stay apart from <cmath>'s. Every builder throws
+ * `std::invalid_argument` if an argument is null or has the wrong sort, and the binder
+ * builders also if the variable is invalid or a reserved word.
  */
 namespace build {
 
-/** @brief A number; negatives become neg(literal) so they round-trip through the parser. */
+/** @brief A number; negatives become neg(literal) so they round-trip through the parser. @throws std::invalid_argument if v is not finite. */
 ExprPtr num(double v);
 /** @brief A Real variable. @throws std::invalid_argument for invalid names or reserved words (`pi`, `e`, `sin`, `sum`, ...). */
 ExprPtr var(const std::string& name);
@@ -83,7 +84,7 @@ ExprPtr set_union(ExprPtr a, ExprPtr b);
 ExprPtr intersection(ExprPtr a, ExprPtr b);
 /// complement(a)
 ExprPtr complement(ExprPtr a);
-/// a \\ b: the elements of a that are not in b.
+/// `a \ b`: the elements of a that are not in b.
 ExprPtr difference(ExprPtr a, ExprPtr b);
 /// `a subset b` (every element of a is in b; sort Bool).
 ExprPtr subset(ExprPtr a, ExprPtr b);

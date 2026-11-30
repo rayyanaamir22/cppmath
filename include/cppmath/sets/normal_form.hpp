@@ -41,7 +41,7 @@ bool equivalent(const Set& a, const Set& b);
 /** @brief Whether every element of a is in b. @throws std::invalid_argument as for normalize, unless a is finite. */
 bool is_subset(const Set& a, const Set& b);
 
-/** @brief The elements of a that are not in b. */
+/** @brief The elements of a that are not in b; an unsimplified intersection if a PredicateSet is involved. */
 std::unique_ptr<Set> difference(const Set& a, const Set& b);
 
 /**

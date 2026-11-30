@@ -18,6 +18,7 @@ Set (abstract)
 ├── FiniteSet
 ├── UnionSet
 ├── IntersectionSet
+├── PredicateSet
 ├── EmptySet (singleton)
 └── UniversalSet (singleton)
 ```
@@ -30,7 +31,7 @@ Defines the interface for all sets:
 - `complement()`: Returns the complement within the universal set.
 - `toString()`: Returns a string representation (AST-friendly).
 - `clone()`: Deep copy.
-- `equals(const Set&)`: Mathematical equality.
+- `equals(const Set&)`: Structural equality (`{1}` and `[1, 1]` differ). For equality of elements use `equivalent`.
 
 ### 2. `IntervalSet`
 Represents a real interval, e.g., `[0, 1)`. Supports open/closed bounds. Implements all `Set` methods. String representation: `[a, b)`, `(a, b]`, etc.
@@ -41,8 +42,14 @@ Represents a finite set of real numbers, e.g., `{1, 2, 3}`. Implements all `Set`
 ### 4. `UnionSet` and `IntersectionSet`
 Composite sets representing unions and intersections of two sets. These can be nested to form complex set expressions. String representations: `(A U B)`, `(A ∩ B)`.
 
-### 5. `EmptySet` and `UniversalSet`
+### 5. `PredicateSet`
+`{x in A | P}` over an infinite domain. Only membership can be decided, one point at a time.
+
+### 6. `EmptySet` and `UniversalSet`
 Singletons representing the empty set (`∅`) and the universal set (`ℝ`).
+
+## Normal form
+`normalize` (`normal_form.hpp`) writes a set as a sorted list of disjoint pieces. That makes `equivalent`, `is_subset`, `difference` and `cardinality` set-theoretic rather than structural. It refuses a `PredicateSet`.
 
 ## Method Interactions
 - All set operations (`set_union`, `intersect`, `complement`) return new `std::unique_ptr<Set>` objects.
@@ -59,4 +66,5 @@ std::cout << u->toString(); // ([0, 1) U {1, 2})
 ```
 
 ## AST Parsing
-All set string representations are designed to be parsed by a future AST parser, enabling symbolic manipulation and calculus operations. 
+The text of interval, finite, union and intersection sets is parsed by `core::parse::Parser` and evaluated by `core::evaluate_value` (see [core.md](core.md)).
+ 

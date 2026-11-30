@@ -54,8 +54,8 @@ struct Properties {
  * Core only knows its shape: name, arity, sorts and notation.
  *
  * Invariants (checked in the constructor, throws std::invalid_argument):
- *  - Atom/Prefix/Postfix/Infix operators have fixed arity 0/1/1/2, and SetBuilder 2 (domain, predicate), so the parser can
- *    build them without extra checks.
+ *  - Atom/Prefix/Postfix/Infix operators have fixed arity 0/1/1/2, and SetBuilder 2 (domain,
+ *    predicate), so the parser can build them without extra checks.
  *  - A non-variadic operator lists exactly `arity.count` input sorts. A variadic
  *    one lists at least one; the last is reused for every extra argument.
  *  - A Bracket operator's symbol is exactly two characters: an opening delimiter from
@@ -75,10 +75,10 @@ public:
      * @param input_sorts sort of each argument (see the class invariants).
      * @param output_sort sort of the result.
      * @param notation    how it is written.
-     * @param precedence  binding strength for Infix/Prefix; higher binds tighter.
+     * @param precedence  binding strength for Infix/Prefix/Postfix; higher binds tighter.
      * @param assoc       grouping of chained Infix uses.
      * @param properties  algebraic hints for simplifiers.
-     * @param bound_sort  for Binder operators only: the sort of the variable they bind.
+     * @param bound_sort  for Binder and SetBuilder operators only: the sort of the variable they bind.
      * @throws std::invalid_argument if the invariants above are violated.
      */
     Operator(std::string name, std::string symbol, Arity arity, std::vector<Sort> input_sorts,
@@ -101,7 +101,7 @@ public:
     Assoc assoc() const { return assoc_; }
     /// Associativity/commutativity hints.
     const Properties& properties() const { return properties_; }
-    /// For Binder operators: the sort of the variable they bind (Real otherwise, unused).
+    /// For Binder and SetBuilder operators: the sort of the variable they bind (Real otherwise, unused).
     const Sort& bound_sort() const { return bound_sort_; }
 
     /// Sorts of the arguments; a variadic operator's last one repeats.

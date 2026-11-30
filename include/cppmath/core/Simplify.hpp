@@ -15,9 +15,9 @@ namespace core {
  *  - **Signs:** negations are pulled outward and cancelled: `x+(-y) → x-y`, `x-(-y) → x+y`,
  *    `(-x)*y → -(x*y)`, `(-x)*(-y) → x*y`, `x/(-y) → -(x/y)`.
  *  - **Constant folding** (only when the result is finite): `+ - * neg` of numbers; `/` when it
- *    divides exactly (`6/3 → 2`); fractions of integers exactly (`1/3 + 1/6 → (1 / 2)`, `4/6 → (2 / 3)`); `^` with a small non-negative
- *    integer exponent; and the exact values `sin(0)`, `tan(0)`, `cos(0)`, `exp(0)`, `log(1)`,
- *    `sqrt(0)`, `sqrt(1)`, `abs(number)`. Anything inexact (`sin(1)`, `1/3`) stays symbolic.
+ *    divides exactly (`6/3 → 2`); fractions of integers exactly
+ *    (`1/3 + 1/6 → (1 / 2)`, `4/6 → (2 / 3)`); `^` with a small non-negative integer exponent; and the exact values `sin(0)`, `tan(0)`, `cos(0)`, `exp(0)`, `log(1)`,
+ *    `sqrt(0)`, `sqrt(1)`, `abs(number)`. Anything inexact (`sin(1)`) stays symbolic.
  *  - **Logic and sets:** units, zeros and repeats (`p and true → p`, `A U ∅ → A`, `A ∩ A → A`), `not not p → p`,
  *    complements of complements, and `if` with a known condition or equal branches.
  *  - **Binders:** their operands are simplified, the binder itself is kept (except an integral of 0, which is 0).

@@ -11,13 +11,13 @@ enum class TokenKind {
     Number,      ///< 3, 0.25, 1e-3
     Identifier,  ///< x, sin, pi
     Operator,    ///< a non-word symbol registered in the Signature (+, -, ^, ∩, ∅, ...)
-    LParen,
-    RParen,
+    LParen,      ///< (
+    RParen,      ///< )
     LBracket,    ///< [
     RBracket,    ///< ]
     LBrace,      ///< {
     RBrace,      ///< }
-    Comma,
+    Comma,       ///< ,
     Pipe,        ///< | (in {x in A | P})
     End          ///< end of input (always the last token)
 };

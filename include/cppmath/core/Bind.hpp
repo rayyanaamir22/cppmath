@@ -10,15 +10,15 @@ namespace core {
 /**
  * @brief A binder applied to a variable and operands: `sum(i, 1, 10, (i ^ 2))`.
  *
- * Binds a variable over a body. This is how Σ, ∏, ∀, ∃, ∫, λ and set-builder notation appear in a tree. The operands are the arguments after
- * the bound variable: any bounds first, then the **body** as the last operand.
+ * This is how Σ, ∏, ∀, ∃, ∫, λ and set-builder notation appear in a tree. The operands are the
+ * arguments after the bound variable: any bounds first, then the **body** as the last operand.
  *
  * **Scope:** the variable is bound only inside the body. The bounds are
  * outside its scope, so in `sum(i, 1, i, i)` the second `i` is a *free* variable
  * of the whole expression while the third is bound. `free_variables`,
  * `Substitution` and `evaluate` all follow this rule.
  *
- * Invariant (checked at construction): the operator is a Binder, the operand
+ * Invariant (checked at construction): the operator is a Binder or SetBuilder, the operand
  * count and sorts agree with it, and the variable name is a valid identifier,
  * so every Bind in existence is well-sorted. The Operator is held by non-owning
  * pointer; see Signature for lifetime rules.
@@ -32,7 +32,7 @@ public:
      * @param op       a Binder or SetBuilder operator.
      * @param variable name of the variable to bind.
      * @param operands the bounds followed by the body.
-     * @throws std::invalid_argument if `op` is not a Binder, the name is not a valid
+     * @throws std::invalid_argument if `op` is not a Binder or SetBuilder, the name is not a valid
      *         identifier, an operand is null, or the operand count or sorts don't fit `op`.
      */
     Bind(const Operator& op, std::string variable, std::vector<ExprPtr> operands);

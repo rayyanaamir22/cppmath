@@ -1,6 +1,6 @@
 # core plan
 
-_Last updated 2026-11-29 · status: **active** · all 7 original milestones done; 8 of 10 roadmap items done, 2 in part_
+_Last updated 2026-11-29 · status: **active** · roadmap items 1–10: 8 done, 2 in part_
 
 `core` is the syntax layer of cppmath, and the centre of the symbolic engine. It holds immutable expression trees over a vocabulary of operators, a parser and printer for them, and pluggable interpretations that give a tree a value. Calculus, simplification, set expressions and algebraic evaluation are all *consumers* of it.
 
@@ -8,16 +8,7 @@ How it is built (layers, contracts, the standard vocabulary, design decisions): 
 
 ## Status
 
-| # | Milestone | State |
-|---|---|---|
-| 1 | Syntax metadata: `Sort`, `Operator`, `Signature`, `standard()` | done |
-| 2 | Generic terms: `Expression`, `Constant`, `Variable`, `Apply`, builders | done |
-| 3 | Traversal + semantics: `fold`, `transform`, `Substitution`, `Interpretation`, `Environment`, `evaluate`, `Function` | done |
-| 4 | Parser: `Lexer`, Pratt `Parser`, `ParseError`, canonical printer, round-trip tests | done |
-| 5 | Sets through core: relations, logic, set operators, interval/set literals, the multi-sorted `Value` | done |
-| 6 | Binders: `Bind`, scoped evaluation, capture-avoiding substitution, `sum`/`prod` | done |
-| 7 | Second carrier: F_p interpretation, `examples/core_demo.cpp` | done |
-| + | `core::simplify`; `calculus::differentiate` (in [calculus](../calculus/plan.md)) | done |
+The original seven milestones are done: syntax metadata, terms, traversal and semantics, parser, sets, binders, a second carrier. So are `simplify` and the consumers in [calculus](../calculus/plan.md), [linalg](../linalg/plan.md), [abstract_algebra](../abstract_algebra/plan.md) and [category](../category/plan.md).
 
 | Test target | Cases | Assertions | Covers |
 |---|---|---|---|
@@ -32,7 +23,7 @@ How it is built (layers, contracts, the standard vocabulary, design decisions): 
 | `test_semantics` | 15 | 254 | conditionals, integrals, quantifiers, closures, set-builder, exact rationals, simplification laws, combining like terms |
 | `test_parser` | 17 | 118 | lexer, precedence, associativity, calls, variadics, error positions, round-trips |
 
-Consumers with their own tests: `test_field_interpretation` (10 cases, [abstract_algebra](../abstract_algebra/plan.md)) and `test_diff` (11 cases, [calculus](../calculus/plan.md)).
+Consumers with their own tests: `test_field_interpretation`, `test_diff`, `test_linear`, `test_category`. The set operations are tested in `test_normal_form`.
 
 ## Roadmap
 
@@ -59,19 +50,12 @@ How each finished item works is in the [architecture doc](../../docs/architectur
 
 ## Connections
 
-- **Offers:** the AST, parser, printer and interpretations to [calculus](../calculus/plan.md), [sets](../sets/plan.md) (set text), [abstract_algebra](../abstract_algebra/plan.md) (F_p and other carriers), [algebra](../algebra/plan.md) (polynomials ↔ expressions) and [numerics](../numerics/plan.md) (root finding on expressions).
+- **Offers:** the AST, parser, printer and interpretations to [calculus](../calculus/plan.md), [sets](../sets/plan.md) (set text), [abstract_algebra](../abstract_algebra/plan.md) (F_p and other carriers), [linalg](../linalg/plan.md) (vectors and matrices), [category](../category/plan.md) (terms as arrows), [algebra](../algebra/plan.md) (polynomials ↔ expressions) and [numerics](../numerics/plan.md) (root finding on expressions).
 - **Needs:** `sets` (the only module core depends on), `utils::format_number`.
 - **Dependency rule:** other modules depend on core, never the reverse (except `sets`).
 
-## Decisions made (revisit if wrong)
-
-- **Overloads:** resolved bottom-up from argument sorts, with no inference; overloads of a symbol share precedence. `Any` stays as a wildcard that loses to an exact match.
-- **`Value`:** open, through `ValueObject`, so core never learns about vectors.
-- **Literals:** `[[` always opens a list of lists; vectors are `vec(...)`, because `[1, 2]` is an interval.
-- **∀/∃ over infinite sets:** refused. Set-builder over an infinite set is allowed, as a lazily tested set.
-- **Implicit products** need adjacency (`2x`, not `2 x`) and bind like `*`, so `1/2x` is `(1/2)*x`.
-
 ## Open questions
 
+- **Choices made that can be revisited** (reasons in the [architecture doc](../../docs/architecture/core.md)): bottom-up overloads without inference, `[[` for matrices and `vec(...)` for vectors, quantifiers refused over infinite sets, implicit products that need adjacency.
 - Exact numerics: how Integer and Rational sorts should relate to Real.
 - Whether `Sort` should eventually *be* a `sets::Set` (dependent typing like `x : [0, 1)`) or stay a pure tag.

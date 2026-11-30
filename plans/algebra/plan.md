@@ -1,39 +1,39 @@
 # algebra plan
 
-_Last updated 2026-11-20 · status: **stub** · scope below is *proposed*_
+_Last updated 2026-11-29 · status: **active**_
 
 Concrete polynomials: a `Polynomial<T>` type with arithmetic, evaluation, calculus and root finding. It is the computational counterpart of [abstract_algebra](../abstract_algebra/plan.md)'s planned `PolynomialRing`, which uses these polynomials as its elements. It also gives [core](../core/plan.md) a normal form for collecting like terms.
 
-No architecture doc yet. Create `docs/architecture/algebra.md` once `Polynomial<T>` exists.
+How it is built: [docs/architecture/algebra.md](../../docs/architecture/algebra.md).
 
 ## Status
 
-- `include/cppmath/algebra.hpp` and `src/algebra/polynomial.cpp` are empty (comments only). No tests, no Makefile rule, no users.
-- The header sits at `include/cppmath/algebra.hpp`, not in an `algebra/` folder, unlike every other module.
+- **`Polynomial<T>`** (`algebra/polynomial.hpp`): ring operations, `pow`, division with remainder, `gcd` (exact, or with a tolerance), Horner evaluation, composition, derivative, antiderivative, interpolation, canonical `toString()` that core parses.
+- **`real_roots`** (all distinct real roots, any degree) and **`evaluate_many`** (SIMD: NEON and AVX) for `double`.
+- **Expressions** (`algebra/expression.hpp`): `from_expression`, `to_expression`, and `collect`, which combines like terms with symbolic coefficients.
+- Tests: `test_polynomial` (12 cases, 12331 assertions). Benchmark: `bench_polynomial`.
 
-## Roadmap *(proposed)*
+**Known limits**
+- Nearly repeated roots may merge or be missed by `real_roots`.
+- `collect` leaves a coefficient that is zero in disguise (`a*b - b*a`) as written.
+- `FiniteFieldElement` can't be a coefficient: it has no `T(0)` without its field.
 
-- [ ] **1. Layout.** Move the header to `include/cppmath/algebra/polynomial.hpp` so it mirrors `src/algebra/polynomial.cpp`, and delete `algebra.hpp` (it has no users). Add `tests/algebra/test_polynomial.cpp` and a Makefile rule.
-- [ ] **2. `Polynomial<T>` core type.**
-  - Dense coefficient vector, lowest degree first; invariant: no trailing zero coefficients (the zero polynomial is empty).
-  - `degree()` (−1 or a sentinel for zero), `+ − ×`, scalar multiplication, equality, canonical `toString()` that core can parse (`(3 * (x ^ 2)) + ...`).
-  - *Tests:* ring identities on random samples; degree rules.
-- [ ] **3. Division and gcd.** Division with remainder over a field (`T = double` or field elements). Euclidean gcd, made monic. Throws `std::invalid_argument` on division by the zero polynomial.
-- [ ] **4. Evaluation and calculus.** Horner evaluation, derivative, antiderivative, composition `p(q(x))`.
-- [ ] **5. Expressions ↔ polynomials.**
-  - `from_expression(expr, var)` recognises a polynomial tree in one variable (coefficients may be any expression free of `var`), and throws if the tree isn't polynomial.
-  - `to_expression()` builds the tree with `core::build`.
-  - With these, core's `simplify` can collect like terms (`x + x → 2*x`, `x*x → x^2`) through the normal form ([core](../core/plan.md) roadmap item 7).
-- [ ] **6. Roots.**
-  - Closed forms for degree ≤ 2.
-  - Newton/Halley from [numerics](../numerics/plan.md) for real roots.
-  - All roots later via the companion matrix's eigenvalues ([linalg](../linalg/plan.md)).
-  - This feeds the root plan's "solving" track: `solve(p = 0, x)`.
-- [ ] **7. Interpolation:** Lagrange and Newton forms through given points.
+## Roadmap
+
+- [x] **1. Layout.** Header moved to `algebra/polynomial.hpp`; the unused `algebra.hpp` deleted.
+- [x] **2. `Polynomial<T>` core type.**
+- [x] **3. Division and gcd.**
+- [x] **4. Evaluation and calculus.**
+- [x] **5. Expressions ↔ polynomials**, including `collect`.
+- [x] **6. Real roots.**
+- [x] **7. Interpolation** (Newton form; the Lagrange form gives the same polynomial, so it isn't separate).
+- [ ] **8. Complex roots,** via the companion matrix's eigenvalues ([linalg](../linalg/plan.md) item 6) or a simultaneous iteration. Needs a complex type in results.
+- [ ] **9. Better repeated roots:** square-free factorisation (p / gcd(p, p')) to report multiplicities.
+- [ ] **10. Coefficients in run-time fields,** so `PolynomialRing` can work over `FiniteField` ([abstract_algebra](../abstract_algebra/plan.md) item 2): pass the zero and one in, or give the element type a default.
 
 ## Performance
 
-- Batch Horner evaluation of one polynomial at many points with SIMD (one lane per point). Scalar Horner is the baseline; benchmark in `benchmarks/algebra/`.
+- [x] Batch Horner evaluation with SIMD: 3.4–4.0x over scalar on an Apple M2 ([results](../../benchmarks/benchmarks.md)).
 - Multiplication: schoolbook first; Karatsuba once a benchmark shows large degrees matter.
 
 ## Connections
@@ -43,6 +43,5 @@ No architecture doc yet. Create `docs/architecture/algebra.md` once `Polynomial<
 
 ## Decisions needed
 
-- **Coefficient type:** templated `T` with `double` as the main instantiation, or only `double` at first? Templating keeps finite-field coefficients possible.
-- **Sparse polynomials** (`x^1000 + 1`): needed, or dense only?
+- **Made, revisit if wrong:** coefficients are templated (`T`), and storage is dense. `x^1000 + 1` therefore stores 1001 coefficients.
 - **Multivariate polynomials:** out of scope for now, or planned (needed for Gröbner bases, Galois theory)?

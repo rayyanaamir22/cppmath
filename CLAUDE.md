@@ -43,7 +43,7 @@ docs/architecture/<module>.md     design docs / mermaid diagrams
 plans/<module>/plan.md            what to do next: status, roadmap, decisions needed
 ```
 
-Modules: `abstract_algebra`, `algebra` (polynomials), `calculus`, `category`, `combinatorics`, `core` (symbolic expressions), `geometry`, `graph`, `linalg`, `number_theory`, `numerics`, `sets`, `stats`, `utils`. `algebra`, `geometry` and `stats` are still empty stubs; each module's status is in [PLAN.md](PLAN.md).
+Modules: `abstract_algebra`, `algebra` (polynomials), `calculus`, `category`, `combinatorics`, `core` (symbolic expressions), `geometry`, `graph`, `linalg`, `number_theory`, `numerics`, `sets`, `stats`, `utils`. `geometry` and `stats` are still empty stubs; each module's status is in [PLAN.md](PLAN.md).
 
 ## Conventions
 

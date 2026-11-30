@@ -35,7 +35,7 @@ How each finished item works is in the [architecture doc](../../docs/architectur
 - [x] **4. Conditionals:** `if`, lazy operators, short-circuiting `and`/`or`.
 - [ ] **5. Number systems (in part).** Done: `Rational`, `evaluate_exact`, exact fractions in `simplify`. Open: `Integer`/`Rational` as *sorts* (needs subsorting, so that an Integer is accepted where a Real is), arbitrary precision (with [number_theory](../number_theory/plan.md)), complex numbers.
 - [ ] **6. Sets vocabulary (in part).** Done: `\`, `subset`, `cardinality`. Open: Cartesian product, which needs sets of pairs ([sets](../sets/plan.md) items 5–6).
-- [x] **7. Simplification:** `x/x`, logic and set identities, `combine_like_terms`, `pretty`.
+- [x] **7. Simplification:** `x/x`, logic and set identities, `combine_like_terms`, `pretty`. (`algebra::collect` also collects, through polynomials in one variable: see [algebra](../algebra/plan.md).)
 - [x] **8. Equality and identity:** `equals` and `hash` ignore bound names. (No benchmark asks for hash-consing.)
 - [x] **9. Parser polish:** implicit products, UTF-8 identifiers, `Notation::Postfix`.
 - [x] **10. Category theory:** a first step, now in its own [plan](../category/plan.md).

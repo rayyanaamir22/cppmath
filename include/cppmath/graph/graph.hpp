@@ -1,95 +1,90 @@
 #pragma once
+#include <cstddef>
 #include <vector>
-#include <algorithm>
 
 /**
  * @brief Graph algorithms and data structures.
  */
 namespace cppmath {
-    namespace graph {
-    // Add graph function declarations here
+namespace graph {
 
-        /**
-         * @struct GraphNode
-         * @brief Represents a vertex in the graph, with pointers to adjacent vertices.
-         */
-        struct GraphNode {
-            size_t index; ///< Unique index of the node
-            std::vector<GraphNode*> neighbors; ///< Pointers to adjacent nodes
-        };
+/**
+ * @brief A simple graph: undirected, unweighted, no self-loops, no repeated edges.
+ *
+ * Vertices are the indices 0..num_vertices()-1 and are never removed. The adjacency
+ * list is the only representation stored; the adjacency matrix is built on request.
+ * Invariant: the list is symmetric (v is listed under u exactly when u is listed under v).
+ */
+class Graph {
+public:
+    /** @brief Constructs an empty graph. */
+    Graph() = default;
 
-        /**
-         * @class Graph
-         * @brief Represents an undirected, unweighted graph using an adjacency list.
-         *
-         * This class provides basic graph operations such as adding vertices and edges,
-         * and querying neighbors. The design is extendible for weights, labels, or algorithms.
-         */
-        class Graph {
-            public:
-                /**
-                 * @brief Constructs an empty graph.
-                 */
-                Graph();
+    /**
+     * @brief Adds a new vertex to the graph.
+     * @return The index of the newly added vertex.
+     */
+    std::size_t add_vertex();
 
-                /**
-                 * @brief Adds a new vertex to the graph.
-                 * @return The index of the newly added vertex.
-                 */
-                size_t add_vertex();
+    /**
+     * @brief Adds an undirected edge between vertices u and v. Adding an existing edge changes nothing.
+     * @throws std::out_of_range if either vertex does not exist.
+     * @throws std::invalid_argument if u == v (a simple graph has no self-loops).
+     */
+    void add_edge(std::size_t u, std::size_t v);
 
-                /**
-                 * @brief Adds an undirected edge between vertices u and v.
-                 * @param u Index of the first vertex.
-                 * @param v Index of the second vertex.
-                 *
-                 * If either vertex does not exist, the function does nothing.
-                 */
-                void add_edge(size_t u, size_t v);
+    /** @brief Whether u and v are joined by an edge. @throws std::out_of_range if either vertex does not exist. */
+    bool has_edge(std::size_t u, std::size_t v) const;
 
-                /**
-                 * @brief Returns a const reference to the neighbors of vertex v.
-                 * @param v Index of the vertex.
-                 * @return A const reference to a vector of neighbor indices.
-                 */
-                const std::vector<size_t>& neighbors(size_t v) const;
+    /**
+     * @brief The neighbours of vertex v, in the order their edges were added.
+     *
+     * The reference is valid until the next `add_vertex` or `add_edge`.
+     * @throws std::out_of_range if v does not exist.
+     */
+    const std::vector<std::size_t>& neighbors(std::size_t v) const;
 
-                /**
-                 * @brief Returns the number of vertices in the graph.
-                 */
-                size_t num_vertices() const;
+    /// Number of vertices.
+    std::size_t num_vertices() const { return m_adj_list.size(); }
+    /// Number of edges.
+    std::size_t num_edges() const { return m_edges; }
 
-                /**
-                 * @brief Returns the number of edges in the graph.
-                 */
-                size_t num_edges() const;
+    /** @brief The adjacency matrix, built from the list on each call (O(V^2) time and memory). */
+    std::vector<std::vector<bool>> adjacency_matrix() const;
 
-                /**
-                 * @brief Returns a const reference to the vector of GraphNode objects.
-                 */
-                const std::vector<GraphNode>& nodes() const;
+    /// The adjacency list: entry v holds the neighbours of v.
+    const std::vector<std::vector<std::size_t>>& adjacency_list() const { return m_adj_list; }
 
-                /**
-                 * @brief Returns a const reference to the adjacency matrix.
-                 *        The matrix is a vector of vector<bool>.
-                 */
-                const std::vector<std::vector<bool>>& adjacency_matrix() const;
+    /**
+     * @brief Vertices reachable from `start`, in breadth-first order (nearest first).
+     * @throws std::out_of_range if `start` does not exist.
+     */
+    std::vector<std::size_t> bfs(std::size_t start) const;
 
-                /**
-                 * @brief Returns a const reference to the adjacency list (vector of vectors of indices).
-                 */
-                const std::vector<std::vector<size_t>>& adjacency_list() const;
+    /**
+     * @brief Vertices reachable from `start`, in depth-first preorder (neighbours in insertion order).
+     * @throws std::out_of_range if `start` does not exist.
+     */
+    std::vector<std::size_t> dfs(std::size_t start) const;
 
-                /**
-                 * @brief Checks if the graph is a tree (connected and acyclic).
-                 * @return True if the graph is a tree, false otherwise.
-                 */
-                bool is_tree() const;
-            private:
-                std::vector<GraphNode> m_nodes; ///< List of all nodes
-                std::vector<std::vector<size_t>> m_adj_list; ///< Adjacency list (indices)
-                std::vector<std::vector<bool>> m_adj_matrix; ///< Adjacency matrix
-                size_t m_edges;
-        };
-    }
-}
+    /** @brief The connected components, each a sorted list of vertices, ordered by smallest vertex. */
+    std::vector<std::vector<std::size_t>> connected_components() const;
+
+    /** @brief Whether every two vertices are joined by a path. The empty graph is not considered connected. */
+    bool is_connected() const;
+
+    /** @brief Whether the graph contains a cycle. */
+    bool has_cycle() const;
+
+    /** @brief Whether the graph is a tree (connected and acyclic). The empty graph is not; a single vertex is. */
+    bool is_tree() const;
+
+private:
+    void check_vertex(std::size_t v) const;
+
+    std::vector<std::vector<std::size_t>> m_adj_list;
+    std::size_t m_edges = 0;
+};
+
+} // namespace graph
+} // namespace cppmath

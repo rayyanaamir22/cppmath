@@ -6,5 +6,6 @@ a.out
 test_*
 !tests/**/test_*.cpp
 *_demo
+/ml_pipeline
 benchmarks/*/bench_*
 !benchmarks/*/bench_*.cpp

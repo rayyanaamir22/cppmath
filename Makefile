@@ -13,11 +13,11 @@ BENCHMARKS := $(patsubst benchmarks/%.cpp,benchmarks/%,$(wildcard benchmarks/*/*
 
 # Define groups - manually list tests for now (can be automated later)
 TESTS = test_matrix test_graph test_root test_vector test_combo test_prime test_finite_field test_structures test_sets test_field_interpretation test_diff test_modular test_polynomial \
-	test_signature test_expression test_traversal test_evaluate test_binders test_simplify test_setexpr test_parser
+	test_signature test_expression test_traversal test_evaluate test_binders test_simplify test_setexpr test_parser test_syntax test_semantics test_linear test_category test_normal_form
 # Source groups. core is linked as a whole: its pieces depend on each other (the
 # printer behind Expression::toString, the Signature behind the builders, ...).
 CORE_SRC = $(wildcard src/core/*.cpp) $(wildcard src/core/parse/*.cpp)
-SETS_SRC = src/sets/IntervalSet.cpp src/sets/FiniteSet.cpp src/sets/UnionSet.cpp src/sets/IntersectionSet.cpp src/sets/EmptySet.cpp src/sets/UniversalSet.cpp
+SETS_SRC = src/sets/IntervalSet.cpp src/sets/FiniteSet.cpp src/sets/UnionSet.cpp src/sets/IntersectionSet.cpp src/sets/EmptySet.cpp src/sets/UniversalSet.cpp src/sets/PredicateSet.cpp src/sets/normal_form.cpp
 ALGEBRA_SRC = src/algebra/polynomial.cpp src/algebra/expression.cpp
 NUMBER_THEORY_SRC = src/number_theory/prime.cpp src/number_theory/modular.cpp
 
@@ -120,6 +120,21 @@ test_setexpr: tests/core/test_setexpr.cpp src/calculus/diff.cpp $(CORE_SRC) $(SE
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_polynomial: tests/algebra/test_polynomial.cpp $(ALGEBRA_SRC) src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_syntax: tests/core/test_syntax.cpp $(CORE_SRC) $(SETS_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_semantics: tests/core/test_semantics.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_linear: tests/linalg/test_linear.cpp src/linalg/interpretation.cpp src/linalg/vector.cpp $(CORE_SRC) $(SETS_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_category: tests/category/test_category.cpp src/category/syntactic.cpp $(CORE_SRC) $(SETS_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_normal_form: tests/sets/test_normal_form.cpp $(SETS_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_parser: tests/core/test_parser.cpp $(CORE_SRC) $(SETS_SRC)

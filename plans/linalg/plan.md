@@ -38,7 +38,7 @@ No architecture doc yet. Create `docs/architecture/linalg.md` when the SIMD help
   - Cholesky for symmetric positive-definite matrices.
   - *Tests:* reconstruct A from the factors; known solutions; singular matrices throw.
 - [ ] **6. Eigenvalues.** Power iteration (dominant eigenpair), then the QR algorithm with shifts for small dense matrices. Needed by [graph](../graph/plan.md) (spectra) and [algebra](../algebra/plan.md) (companion-matrix roots).
-- [ ] **7. Core interpretation (design; needs core's overload resolution).** Matrix and vector sorts, literals and an `Interpretation` over `Matrix<double>`, so `A * x = b` can be parsed and evaluated. Owned jointly with the [core plan](../core/plan.md), items 1–2.
+- [x] **7. Core interpretation.** `linalg/interpretation.hpp`: sorts, literals, overloads and an interpretation, so `A * x = b` parses and evaluates; `test_linear`. Determinants and solving join it once item 5 exists.
 - [ ] **8. Expression templates and parallelism.** Lazy evaluation of `a + b + c` without temporaries, and multithreaded large multiplies, each only if a benchmark justifies it.
 - [ ] **9. Benchmark discipline** (applies to every item above):
   - run each case several times and report min and median;

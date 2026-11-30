@@ -34,6 +34,8 @@ public:
     static Sort Bool() { return Sort("Bool"); }
     /// Sets of reals (sets::Set).
     static Sort Set() { return Sort("Set"); }
+    /// Functions from reals to reals (the values of `lambda`).
+    static Sort Function() { return Sort("Function"); }
     /// Wildcard: accepted by, and accepts, every sort.
     static Sort Any() { return Sort("Any"); }
 

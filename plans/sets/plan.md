@@ -25,12 +25,12 @@ How it is built (class hierarchy, immutability, text format): [docs/architecture
 
 ## Roadmap
 
-- [ ] **1. A normal form for subsets of ℝ.** Represent any finite union of intervals and points as a sorted list of disjoint, non-touching intervals (points are degenerate closed intervals).
+- [x] **1. A normal form for subsets of ℝ** (`normal_form.hpp`; `Set::complement` itself still builds nested unions). Represent any finite union of intervals and points as a sorted list of disjoint, non-touching intervals (points are degenerate closed intervals).
   - `normalize(set)` turns any composite set into it.
   - Set-theoretic equality becomes decidable (`equivalent(a, b)`), and complements stay flat.
   - *Tests:* equivalence of differently-built equal sets; complement of complement; De Morgan on random sets.
-- [ ] **2. Missing operations:** difference `A \ B`, symmetric difference, subset `A ⊆ B` and proper subset, disjointness. The core operators for them come in [core](../core/plan.md) item 6.
-- [ ] **3. Measure and size:** Lebesgue measure (total length) of a normalised set, cardinality of finite sets, and `is_finite` / `is_bounded` / `inf` / `sup`.
+- [ ] **2. Missing operations** (difference and subset are done): difference `A \ B`, symmetric difference, subset `A ⊆ B` and proper subset, disjointness. The core operators for them come in [core](../core/plan.md) item 6.
+- [ ] **3. Measure and size** (cardinality is done): Lebesgue measure (total length) of a normalised set, cardinality of finite sets, and `is_finite` / `is_bounded` / `inf` / `sup`.
 - [ ] **4. Encapsulation and clean-up:** make `FiniteSet::elements` private with a read-only accessor; replace the `double_eq` copies with `utils::approx_equal` ([utils](../utils/plan.md)); fill or delete `sets.hpp`/`sets.cpp`; add the missing tests.
 - [ ] **5. Generic elements (design):** sets of something other than reals: field elements, vectors, pairs. Template `Set<T>`, or sets of core `Value`s?
 - [ ] **6. Products and n-D regions:** Cartesian products of intervals (boxes), half-spaces, for [geometry](../geometry/plan.md) and integration domains in [calculus](../calculus/plan.md).

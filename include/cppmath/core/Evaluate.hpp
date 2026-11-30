@@ -5,7 +5,9 @@
 #include "Apply.hpp"
 #include "Constant.hpp"
 #include "Variable.hpp"
+#include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace cppmath {
@@ -30,6 +32,12 @@ public:
     void visit(const Variable& x) override { result.emplace(env_.lookup(x.name())); }
 
     void visit(const Apply& node) override {
+        if (const auto* lazy = interp_.lazy(node.op().name())) {
+            std::vector<typename Interpretation<Carrier>::Thunk> thunks;
+            for (const auto& child : node.args()) thunks.push_back([this, &child] { return eval(*child, env_); });
+            result.emplace((*lazy)(thunks));
+            return;
+        }
         std::vector<Carrier> args;
         args.reserve(node.args().size());
         for (const auto& child : node.args()) args.push_back(eval(*child, env_));
@@ -41,6 +49,22 @@ public:
         std::vector<Carrier> bounds;
         for (std::size_t i = 0; i + 1 < node.operands().size(); ++i)
             bounds.push_back(eval(*node.operands()[i], env_));
+
+        if (const auto* closure = interp_.closure(node.op().name())) {
+            // The value may outlive this evaluation, so it owns everything the body needs.
+            auto interp = std::make_shared<const Interpretation<Carrier>>(interp_);
+            auto env = std::make_shared<const Environment<Carrier>>(env_.flattened());
+            std::shared_ptr<const Expression> expr = node.body().clone();
+            const std::string var = node.variable().name();
+            result.emplace((*closure)(node, bounds, [interp, env, expr, var](const Carrier& value) {
+                Environment<Carrier> scope(env.get());
+                scope.bind(var, value);
+                Evaluator sub(*interp, scope);
+                expr->accept(sub);
+                return std::move(*sub.result);
+            }));
+            return;
+        }
 
         auto body = [&](const Carrier& value) {
             Environment<Carrier> scope(&env_);          // shadows any outer variable of the same name

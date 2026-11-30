@@ -18,7 +18,7 @@ Counting and enumeration: factorials, binomial coefficients, sequences, permutat
 - [ ] **2. More counting functions** *(proposed)*: nPk and Catalan are done; still open: multinomial coefficients, Stirling numbers of both kinds, Bell numbers, integer partitions p(n), derangements.
 - [ ] **3. Generators** *(proposed)*: iterate permutations, k-combinations and subsets in lexicographic order. These feed [abstract_algebra](../abstract_algebra/plan.md)'s Sₙ.
 - [ ] **4. Big results** *(proposed)*: an arbitrary-precision path (or `long double`/log-space approximations) for counts that don't fit 64 bits. Decide together with [number_theory](../number_theory/plan.md)'s Integer type.
-- [ ] **5. Expressions** *(proposed)*: `factorial` and `binomial` as operators in core's signature, with interpretations. A postfix `n!` needs `Notation::Postfix` ([core](../core/plan.md) item 9).
+- [ ] **5. Expressions** *(proposed)*: `binomial` as an operator in core's signature, with interpretations. The postfix `n!` is done (`factorial` in [core](../core/plan.md)).
 
 ## Performance
 

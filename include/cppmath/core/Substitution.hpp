@@ -43,9 +43,8 @@ private:
  *
  * That is, `first` happens before `second`. (Kleisli composition for the term monad.)
  *
- * The equality is exact for expressions without binders. With binders it holds up to
- * renaming of bound variables (`alpha_equivalent`), because capture avoidance may pick a
- * different fresh name along the two routes.
+ * With binders the two sides may name bound variables differently (capture avoidance picks fresh names), which
+ * `equals` ignores.
  */
 Substitution compose(const Substitution& first, const Substitution& second);
 

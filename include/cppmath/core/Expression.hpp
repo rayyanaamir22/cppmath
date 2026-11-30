@@ -26,7 +26,7 @@ public:
     virtual Sort sort() const = 0;
     /** @brief Deep copy. */
     virtual ExprPtr clone() const = 0;
-    /** @brief Structural equality (same shape, operators by name, same leaves). */
+    /** @brief Structural equality (same shape, operators by name, same leaves), up to renaming bound variables. */
     virtual bool equals(const Expression& other) const = 0;
     /** @brief Hash consistent with equals(). */
     virtual std::size_t hash() const = 0;

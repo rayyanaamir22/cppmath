@@ -31,14 +31,39 @@ ExprPtr num(double v) {
 }
 
 namespace {
-ExprPtr make_binder(const char* op_name, const std::string& variable, ExprPtr lo, ExprPtr hi, ExprPtr body) {
+ExprPtr make_bind(const char* op_name, const std::string& variable, std::vector<ExprPtr> operands) {
     if (Signature::standard().is_reserved_word(variable))
         throw std::invalid_argument("'" + variable + "' is a reserved word and cannot be bound");
+    return std::make_unique<Bind>(Signature::standard().get(op_name), variable, std::move(operands));
+}
+ExprPtr make_binder(const char* op_name, const std::string& variable, ExprPtr lo, ExprPtr hi, ExprPtr body) {
     std::vector<ExprPtr> operands;
     operands.push_back(std::move(lo));
     operands.push_back(std::move(hi));
     operands.push_back(std::move(body));
-    return std::make_unique<Bind>(Signature::standard().get(op_name), variable, std::move(operands));
+    return make_bind(op_name, variable, std::move(operands));
+}
+ExprPtr make_binder(const char* op_name, const std::string& variable, ExprPtr domain, ExprPtr condition) {
+    std::vector<ExprPtr> operands;
+    operands.push_back(std::move(domain));
+    operands.push_back(std::move(condition));
+    return make_bind(op_name, variable, std::move(operands));
+}
+
+// Picks the overload of `symbol` that fits the arguments, as the parser does.
+ExprPtr make_overloaded(Notation notation, const char* symbol, std::vector<ExprPtr> args) {
+    std::vector<Sort> sorts;
+    for (const auto& a : args) {
+        if (!a) throw std::invalid_argument(std::string("null argument to '") + symbol + "'");
+        sorts.push_back(a->sort());
+    }
+    return std::make_unique<Apply>(Signature::standard().resolve(notation, symbol, sorts), std::move(args));
+}
+ExprPtr make_overloaded(const char* symbol, ExprPtr a, ExprPtr b) {
+    std::vector<ExprPtr> args;
+    args.push_back(std::move(a));
+    args.push_back(std::move(b));
+    return make_overloaded(Notation::Infix, symbol, std::move(args));
 }
 } // namespace
 
@@ -81,8 +106,8 @@ ExprPtr intersection(ExprPtr a, ExprPtr b) { return make("intersection", std::mo
 ExprPtr complement(ExprPtr a) { return make("complement", std::move(a)); }
 ExprPtr in(ExprPtr x, ExprPtr set) { return make("in", std::move(x), std::move(set)); }
 
-ExprPtr eq(ExprPtr a, ExprPtr b) { return make("eq", std::move(a), std::move(b)); }
-ExprPtr ne(ExprPtr a, ExprPtr b) { return make("ne", std::move(a), std::move(b)); }
+ExprPtr eq(ExprPtr a, ExprPtr b) { return make_overloaded("=", std::move(a), std::move(b)); }
+ExprPtr ne(ExprPtr a, ExprPtr b) { return make_overloaded("!=", std::move(a), std::move(b)); }
 ExprPtr lt(ExprPtr a, ExprPtr b) { return make("lt", std::move(a), std::move(b)); }
 ExprPtr le(ExprPtr a, ExprPtr b) { return make("le", std::move(a), std::move(b)); }
 ExprPtr gt(ExprPtr a, ExprPtr b) { return make("gt", std::move(a), std::move(b)); }
@@ -113,6 +138,36 @@ ExprPtr sum(const std::string& variable, ExprPtr lo, ExprPtr hi, ExprPtr body) {
 ExprPtr prod(const std::string& variable, ExprPtr lo, ExprPtr hi, ExprPtr body) {
     return make_binder("prod", variable, std::move(lo), std::move(hi), std::move(body));
 }
+
+ExprPtr integral(const std::string& variable, ExprPtr lo, ExprPtr hi, ExprPtr body) {
+    return make_binder("integral", variable, std::move(lo), std::move(hi), std::move(body));
+}
+ExprPtr forall(const std::string& variable, ExprPtr domain, ExprPtr condition) {
+    return make_binder("forall", variable, std::move(domain), std::move(condition));
+}
+ExprPtr exists(const std::string& variable, ExprPtr domain, ExprPtr condition) {
+    return make_binder("exists", variable, std::move(domain), std::move(condition));
+}
+ExprPtr set_builder(const std::string& variable, ExprPtr domain, ExprPtr condition) {
+    return make_binder("set_builder", variable, std::move(domain), std::move(condition));
+}
+ExprPtr lambda(const std::string& variable, ExprPtr body) {
+    std::vector<ExprPtr> operands;
+    operands.push_back(std::move(body));
+    return make_bind("lambda", variable, std::move(operands));
+}
+ExprPtr apply(ExprPtr f, ExprPtr argument) { return make("apply", std::move(f), std::move(argument)); }
+ExprPtr conditional(ExprPtr condition, ExprPtr a, ExprPtr b) {
+    std::vector<ExprPtr> args;
+    args.push_back(std::move(condition));
+    args.push_back(std::move(a));
+    args.push_back(std::move(b));
+    return make_overloaded(Notation::FunctionCall, "if", std::move(args));
+}
+ExprPtr factorial(ExprPtr n) { return make("factorial", std::move(n)); }
+ExprPtr difference(ExprPtr a, ExprPtr b) { return make("difference", std::move(a), std::move(b)); }
+ExprPtr subset(ExprPtr a, ExprPtr b) { return make("subset", std::move(a), std::move(b)); }
+ExprPtr cardinality(ExprPtr a) { return make("cardinality", std::move(a)); }
 
 } // namespace build
 } // namespace core

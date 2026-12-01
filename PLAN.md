@@ -2,7 +2,7 @@
 
 cppmath is a personal C++17 math library that grows with a math-major's coursework, and doubles as a project for learning low-level acceleration. This file states what the project is for and how the work fits together. What to do in each module lives in [`plans/<module>/plan.md`](plans/). Build instructions and conventions are in [CLAUDE.md](CLAUDE.md); an overview is in [README.md](README.md).
 
-_Last reviewed: 2026-11-29._
+_Last reviewed: 2026-12-01._
 
 ## Central goals
 
@@ -44,7 +44,7 @@ Work that spans modules, in priority order. Each step names the plan that owns i
 1. **Overload resolution** (done): several operators per symbol, chosen by sort.
 2. **A matrix interpretation** (done): matrices and vectors as expression values (`linalg/interpretation.hpp`).
 3. **Calculus:** partial derivatives, Taylor polynomials, then integration with a numerical fallback ([calculus](plans/calculus/plan.md) items 1–5, [numerics](plans/numerics/plan.md) item 2).
-4. **Polynomials** (done): `Polynomial<T>`, conversion to and from expressions, like-term collection (`algebra::collect`), real roots ([algebra](plans/algebra/plan.md) items 1–7).
+4. **Polynomials** (done): `Polynomial<T>`, conversion to and from expressions, like-term collection (`algebra::collect`), real and complex roots with multiplicities ([algebra](plans/algebra/plan.md) items 1–10).
 5. **Solving:** `solve(equation, x)` that dispatches by shape:
    - linear systems → [linalg](plans/linalg/plan.md) decompositions;
    - polynomial equations → [algebra](plans/algebra/plan.md) roots;

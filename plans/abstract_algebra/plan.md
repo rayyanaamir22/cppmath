@@ -31,7 +31,7 @@ How it is built (CRTP hierarchy, operations as objects): [docs/architecture/abst
   - Replace `int value()` with a per-type representation (decision below).
   - Hand out elements whose parent is the real structure (`enable_shared_from_this`, or structures always held by `shared_ptr`).
   - *Done when:* every header compiles on its own (`clang++ -fsyntax-only` per header) and the tests pass unchanged.
-- [ ] **2. Polynomial rings.** `PolynomialRing<R>`: a `Ring` whose elements are [algebra](../algebra/plan.md)'s `Polynomial<T>` over a ring or field R. Tests: the ring axioms on samples, and division with remainder over a field.
+- [ ] **2. Polynomial rings** (the elements are ready: `FiniteFieldPolynomial`). `PolynomialRing<R>`: a `Ring` whose elements are [algebra](../algebra/plan.md)'s `Polynomial<T>` over a ring or field R. Tests: the ring axioms on samples, and division with remainder over a field.
 - [ ] **3. Quotient structures.**
   - Z/nZ as a quotient of Z, replacing the hard-coded `IntegerMod4` with `IntegerMod<n>` or a runtime n.
   - Quotient groups G/N for a normal subgroup N.

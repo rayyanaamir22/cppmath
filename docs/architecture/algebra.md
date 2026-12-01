@@ -4,14 +4,17 @@ Concrete one-variable polynomials and their conversion to and from [core](core.m
 
 | Header | Contents |
 |---|---|
-| `algebra/polynomial.hpp` | `Polynomial<T>` (header-only), `gcd`, `interpolate`; `real_roots` and `evaluate_many` for `double` |
+| `algebra/polynomial.hpp` | `Polynomial<T, Ring>` and `NumberRing` (header-only), `gcd`, `interpolate`; `real_roots` and `evaluate_many` for `double` |
+| `algebra/roots.hpp` | `square_free_factors`, `complex_roots`, `real_roots_with_multiplicity` |
 | `algebra/expression.hpp` | `from_expression`, `to_expression`, `collect` |
 
 ## Representation
 
 Dense coefficients, lowest degree first, with no trailing zeros. So the zero polynomial is the empty list (degree -1), and equality is list equality. Zero tests are exact; with `double` a rounding residue is a nonzero coefficient, which is why `gcd` has an overload with a tolerance.
 
-`T` needs `T(0)`, `T(1)`, `+ - *`, unary `-` and `==`. Operations that divide also need `/` and refuse integer types at compile time. The tests run the same class over `long long`, `double` and a hand-written field mod 7. A type whose zero depends on run-time data, such as `FiniteFieldElement` (which needs its field), doesn't fit yet.
+**Coefficient rings.** A `FiniteFieldElement` can't be made without its field, and the zero polynomial has no coefficient to ask. So `Polynomial<T, Ring>` stores a ring object that supplies zero, one and the operations. The default `NumberRing<T>` is empty and uses `T(0)`, `T(1)` and T's operators; `Polynomial<double>` never mentions it. `FiniteFieldCoefficients` holds the field. Mixing polynomials over different rings throws.
+
+Operations that divide need a field and refuse integer types at compile time.
 
 ## Expressions
 
@@ -25,6 +28,13 @@ Dependencies point from algebra to core. Core's `simplify` therefore can't call 
 ## Real roots
 
 Degrees 1 and 2 use closed forms, the quadratic in the form that avoids cancellation. Above that, the roots of p' (found recursively) split the line into pieces where p is monotone, so each piece holds at most one root, which bisection finds to the last bit. A value within rounding error of zero counts as zero; that is how roots of even multiplicity, which never change sign, are found. Nearly repeated roots are ill-conditioned in any method and may merge or be missed.
+
+## Multiplicities and complex roots
+
+- **Exact:** gcd(p, p') holds every repeated root once less often than p, so repeated gcds sort the roots by multiplicity without finding them (`square_free_factors`). It needs characteristic 0 or above the degree.
+- **Complex roots:** Aberth's method moves all approximations at once, each by a Newton step that the others repel. Starting points come from the Newton polygon of the coefficients, and coefficients and variable are rescaled by powers of two, so very large and very small roots work.
+- **Multiplicities in floating point:** rounding splits a root of multiplicity m into m approximations about ε^(1/m) apart. The closest are merged step by step. After each merge, all roots are refitted together by Gauss–Newton (Zeng's method): with the multiplicities fixed, the problem is well conditioned again. The last merge that reproduces p's coefficients within the tolerance wins.
+- **Scale of "reproduces":** errors are relative to the Newton polygon's height at each coefficient. The more obvious scale, the coefficients of ∏(x + |z|), is exponentially too generous when roots lie around a circle, and led to false merges.
 
 ## SIMD
 

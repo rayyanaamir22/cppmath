@@ -1,6 +1,6 @@
 # algebra plan
 
-_Last updated 2026-11-29 · status: **active**_
+_Last updated 2026-12-01 · status: **active**_
 
 Concrete polynomials: a `Polynomial<T>` type with arithmetic, evaluation, calculus and root finding. It is the computational counterpart of [abstract_algebra](../abstract_algebra/plan.md)'s planned `PolynomialRing`, which uses these polynomials as its elements. It also gives [core](../core/plan.md) a normal form for collecting like terms.
 
@@ -11,12 +11,14 @@ How it is built: [docs/architecture/algebra.md](../../docs/architecture/algebra.
 - **`Polynomial<T>`** (`algebra/polynomial.hpp`): ring operations, `pow`, division with remainder, `gcd` (exact, or with a tolerance), Horner evaluation, composition, derivative, antiderivative, interpolation, canonical `toString()` that core parses.
 - **`real_roots`** (all distinct real roots, any degree) and **`evaluate_many`** (SIMD: NEON and AVX) for `double`.
 - **Expressions** (`algebra/expression.hpp`): `from_expression`, `to_expression`, and `collect`, which combines like terms with symbolic coefficients.
-- Tests: `test_polynomial` (12 cases, 12331 assertions). Benchmark: `bench_polynomial`.
+- **Roots with multiplicities** (`algebra/roots.hpp`): `square_free_factors` (exact), `complex_roots`, `real_roots_with_multiplicity` (from `double` or exact `Rational` coefficients).
+- **Coefficient rings:** `Polynomial<T, Ring>` carries its ring, so it works over F_p (`FiniteFieldPolynomial` in [abstract_algebra](../abstract_algebra/plan.md)).
+- Tests: `test_polynomial` (12 cases), `test_roots` (7), `test_field_polynomial` (4). Benchmark: `bench_polynomial`.
 
 **Known limits**
-- Nearly repeated roots may merge or be missed by `real_roots`.
+- `real_roots` may merge or miss nearly repeated roots; `complex_roots` has an explicit tolerance instead.
+- Exact factorisation over `Rational` overflows (and throws) at moderate degrees, until there are big integers ([number_theory](../number_theory/plan.md) item 5).
 - `collect` leaves a coefficient that is zero in disguise (`a*b - b*a`) as written.
-- `FiniteFieldElement` can't be a coefficient: it has no `T(0)` without its field.
 
 ## Roadmap
 
@@ -27,9 +29,10 @@ How it is built: [docs/architecture/algebra.md](../../docs/architecture/algebra.
 - [x] **5. Expressions ↔ polynomials**, including `collect`.
 - [x] **6. Real roots.**
 - [x] **7. Interpolation** (Newton form; the Lagrange form gives the same polynomial, so it isn't separate).
-- [ ] **8. Complex roots,** via the companion matrix's eigenvalues ([linalg](../linalg/plan.md) item 6) or a simultaneous iteration. Needs a complex type in results.
-- [ ] **9. Better repeated roots:** square-free factorisation (p / gcd(p, p')) to report multiplicities.
-- [ ] **10. Coefficients in run-time fields,** so `PolynomialRing` can work over `FiniteField` ([abstract_algebra](../abstract_algebra/plan.md) item 2): pass the zero and one in, or give the element type a default.
+- [x] **8. Complex roots,** by Aberth's method (no eigenvalues needed).
+- [x] **9. Repeated roots:** square-free factorisation, and multiplicities.
+- [x] **10. Coefficients in run-time fields:** the polynomial carries its ring.
+- [ ] **11. Square-free factorisation in small characteristic** *(proposed)*: p-th roots of polynomials, for when the characteristic is at most the degree (today it throws). Needed for factoring over F_p and GF(pⁿ).
 
 ## Performance
 
@@ -39,9 +42,9 @@ How it is built: [docs/architecture/algebra.md](../../docs/architecture/algebra.
 ## Connections
 
 - **Offers:** element type for [abstract_algebra](../abstract_algebra/plan.md)'s `PolynomialRing`; normal form for [core](../core/plan.md) `simplify`; polynomial calculus for [calculus](../calculus/plan.md) (Taylor polynomials).
-- **Needs:** [core](../core/plan.md) (expression conversion), [numerics](../numerics/plan.md) and [linalg](../linalg/plan.md) (roots).
+- **Needs:** [core](../core/plan.md) (expression conversion), `core::Rational` (exact roots).
 
 ## Decisions needed
 
 - **Made, revisit if wrong:** coefficients are templated (`T`), and storage is dense. `x^1000 + 1` therefore stores 1001 coefficients.
-- **Multivariate polynomials:** out of scope for now, or planned (needed for Gröbner bases, Galois theory)?
+- **Multivariate polynomials:** out of scope for now. Later (for Gröbner bases, Galois theory)?

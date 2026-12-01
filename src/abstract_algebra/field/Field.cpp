@@ -11,7 +11,8 @@ using namespace cppmath::abstract_algebra::example;
 // --- Addition ---
 Addition::Addition() : cppmath::abstract_algebra::AlgebraicOperation<FiniteFieldElement, FiniteField>("Addition", 2) {} // base class AlgebraicOperation constructor for Addition
 FiniteFieldElement Addition::operate(const FiniteFieldElement& a, const FiniteFieldElement& b, const FiniteField& field) const { // Implements operate for Addition
-    int sum = (a.int_value() + b.int_value()) % field.modulus(); // Computes sum modulo field modulus
+    // In long long: for large p the sum or product of two representatives doesn't fit an int.
+    int sum = static_cast<int>((static_cast<long long>(a.int_value()) + b.int_value()) % field.modulus());
     return FiniteFieldElement(a.parent_structure(), sum); // Returns new FiniteFieldElement with computed sum
 }
 bool Addition::is_associative(const FiniteField&) const { return true; }
@@ -24,7 +25,7 @@ FiniteFieldElement Addition::identity(const FiniteField& field) const {
 // --- Multiplication ---
 Multiplication::Multiplication() : cppmath::abstract_algebra::AlgebraicOperation<FiniteFieldElement, FiniteField>("Multiplication", 2) {}
 FiniteFieldElement Multiplication::operate(const FiniteFieldElement& a, const FiniteFieldElement& b, const FiniteField& field) const {
-    int prod = (a.int_value() * b.int_value()) % field.modulus();
+    int prod = static_cast<int>(static_cast<long long>(a.int_value()) * b.int_value() % field.modulus());
     return FiniteFieldElement(a.parent_structure(), prod);
 }
 bool Multiplication::is_associative(const FiniteField&) const { return true; }
@@ -48,7 +49,8 @@ int checked_prime(int p) {
 int reduce_mod(const std::shared_ptr<const FiniteField>& parent, int value) {
     if (!parent) throw std::invalid_argument("FiniteFieldElement: parent field must not be null");
     int m = parent->modulus();
-    return ((value % m) + m) % m;
+    value %= m;
+    return value < 0 ? value + m : value;   // not (value + m) % m, which overflows for large m
 }
 } // namespace
 

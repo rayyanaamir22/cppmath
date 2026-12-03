@@ -4,6 +4,7 @@
 #include <random>
 #include <stdexcept>
 #include "cppmath/abstract_algebra/field/FieldCoefficients.hpp"
+#include "cppmath/algebra/factor.hpp"
 #include "cppmath/algebra/roots.hpp"
 
 using namespace cppmath::abstract_algebra::example;
@@ -162,4 +163,24 @@ TEST_CASE("square-free factorisation in characteristic p") {
         }
     }
     CHECK_THROWS_AS(square_free_factors(P::zero(ring(3))), std::invalid_argument);
+}
+
+TEST_CASE("factoring over FiniteField") {
+    auto f = ring(7);
+    const P x = P::x(f), one = P::constant(f.one(), f);
+    CHECK(is_irreducible(x * x + one));                                      // -1 is not a square mod 7
+    CHECK_FALSE(is_irreducible(x * x - P::constant(f.integer(2), f)));      // but 2 = 3^2
+    const auto all = factor(x.pow(7) - x);                                   // the 7 linear factors x - a
+    REQUIRE(all.size() == 7);
+    for (std::size_t a = 0; a < 7; ++a) {
+        CHECK(all[a].first.degree() == 1);
+        CHECK(all[a].second == 1);
+    }
+    const P g = (x * x + one).pow(3) * (x - one).pow(7) * P::constant(f.integer(4), f);
+    const auto parts = factor(g);
+    REQUIRE(parts.size() == 2);
+    CHECK(parts[0].first == x - one);
+    CHECK(parts[0].second == 7);
+    CHECK(parts[1].first == x * x + one);
+    CHECK(parts[1].second == 3);
 }

@@ -12,7 +12,7 @@ endif
 BENCHMARKS := $(patsubst benchmarks/%.cpp,benchmarks/%,$(wildcard benchmarks/*/*.cpp))
 
 # Define groups - manually list tests for now (can be automated later)
-TESTS = test_matrix test_graph test_root test_vector test_combo test_prime test_finite_field test_structures test_sets test_field_interpretation test_diff test_modular test_polynomial test_roots test_field_polynomial test_quaternion test_rotation \
+TESTS = test_matrix test_graph test_root test_vector test_combo test_prime test_finite_field test_structures test_sets test_field_interpretation test_diff test_modular test_polynomial test_roots test_factor test_field_polynomial test_quaternion test_rotation \
 	test_signature test_expression test_traversal test_evaluate test_binders test_simplify test_setexpr test_parser test_syntax test_semantics test_linear test_category test_normal_form
 # Source groups. core is linked as a whole: its pieces depend on each other (the
 # printer behind Expression::toString, the Signature behind the builders, ...).
@@ -134,6 +134,9 @@ test_quaternion: tests/abstract_algebra/test_quaternion.cpp $(QUATERNION_SRC) $(
 test_rotation: tests/geometry/test_rotation.cpp $(GEOMETRY_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
+test_factor: tests/algebra/test_factor.cpp
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
 test_roots: tests/algebra/test_roots.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
@@ -163,6 +166,10 @@ test_parser: tests/core/test_parser.cpp $(CORE_SRC) $(SETS_SRC)
 
 clean:
 	rm -f $(TESTS) $(EXAMPLES) $(BENCHMARKS)
+	@# Also binaries this Makefile doesn't list: built on another branch, or under an old name (*_demo). Only
+	@# executables are removed, so a source file that happens to match a pattern is safe.
+	find . -maxdepth 1 -type f -perm -u+x \( -name 'test_*' -o -name 'example_*' -o -name '*_demo' -o -name 'ml_pipeline' \) -delete
+	find benchmarks -type f -perm -u+x -name 'bench_*' ! -name '*.cpp' -delete
 
 # Pattern rule for benchmarks (benchmarks/<subdir>/<file>.cpp -> benchmarks/<subdir>/<file>)
 # Per-benchmark deps: add a rule below if a benchmark needs sources.

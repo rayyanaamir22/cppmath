@@ -36,7 +36,7 @@ How it is built (CRTP hierarchy, operations as objects): [docs/architecture/abst
 - [ ] **3. Quotient structures.**
   - Z/nZ as a quotient of Z, replacing the hard-coded `IntegerMod4` with `IntegerMod<n>` or a runtime n.
   - Quotient groups G/N for a normal subgroup N.
-  - F_p[x]/(f) for an irreducible f, giving the finite fields GF(pⁿ). Uses item 2 and [number_theory](../number_theory/plan.md) for irreducibility tests.
+  - F_p[x]/(f) for an irreducible f, giving the finite fields GF(pⁿ). Uses item 2, and `algebra::is_irreducible` to find the f (`algebra/factor.hpp`).
 - [ ] **4. General symmetric groups Sₙ.** Generalise `SymmetricGroup3`, using [combinatorics](../combinatorics/plan.md)'s permutation generation; cycle notation, sign and order of an element.
 - [ ] **5. Modules over rings,** generalising `VectorSpace` from fields to rings.
 - [ ] **6. Field extensions and Galois groups:** degree, minimal polynomials, automorphisms of small extensions (exploratory).

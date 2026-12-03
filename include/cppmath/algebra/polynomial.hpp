@@ -19,7 +19,9 @@ namespace algebra {
  * (see `abstract_algebra::example::FiniteFieldCoefficients`).
  *
  * A ring of prime characteristic p may also provide `characteristic()` (returning p) and `pth_root(a)` (the b with
- * b^p = a). `square_free_factors` uses them for multiplicities that p divides.
+ * b^p = a). `square_free_factors` uses them for multiplicities that p divides. A finite field with q elements
+ * additionally provides `size()` (returning q) and `element(k)` (its k-th element, for 0 <= k < q), which
+ * `factor` and `is_irreducible` need.
  */
 template <class T>
 struct NumberRing {

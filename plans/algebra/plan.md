@@ -13,7 +13,8 @@ How it is built: [docs/architecture/algebra.md](../../docs/architecture/algebra.
 - **Expressions** (`algebra/expression.hpp`): `from_expression`, `to_expression`, and `collect`, which combines like terms with symbolic coefficients.
 - **Roots with multiplicities** (`algebra/roots.hpp`): `square_free_factors` (exact), `complex_roots`, `real_roots_with_multiplicity` (from `double` or exact `Rational` coefficients).
 - **Coefficient rings:** `Polynomial<T, Ring>` carries its ring, so it works over F_p (`FiniteFieldPolynomial` in [abstract_algebra](../abstract_algebra/plan.md)).
-- Tests: `test_polynomial` (12 cases), `test_roots` (7), `test_field_polynomial` (4). Benchmark: `bench_polynomial`.
+- **Factoring over finite fields** (`algebra/factor.hpp`): `factor`, `distinct_degree_factors`, `is_irreducible`.
+- Tests: `test_polynomial` (12 cases), `test_roots` (7), `test_factor` (4), `test_field_polynomial` (6). Benchmark: `bench_polynomial`.
 
 **Known limits**
 - `real_roots` may merge or miss nearly repeated roots; `complex_roots` has an explicit tolerance instead.
@@ -33,7 +34,8 @@ How it is built: [docs/architecture/algebra.md](../../docs/architecture/algebra.
 - [x] **9. Repeated roots:** square-free factorisation, and multiplicities.
 - [x] **10. Coefficients in run-time fields:** the polynomial carries its ring.
 - [x] **11. Square-free factorisation in characteristic p:** multiplicities that p divides, through p-th roots, for rings that provide `characteristic()` and `pth_root` (F_p does).
-- [ ] **12. Factoring over F_p** *(proposed)*: distinct-degree, then equal-degree factorisation (Cantor–Zassenhaus), giving irreducibility tests for GF(pⁿ) ([abstract_algebra](../abstract_algebra/plan.md) item 3).
+- [x] **12. Factoring over finite fields:** `factor`, `distinct_degree_factors` and `is_irreducible` (`algebra/factor.hpp`), by Cantor–Zassenhaus and Rabin's test. Gives the irreducible polynomials that GF(pⁿ) needs ([abstract_algebra](../abstract_algebra/plan.md) item 3).
+- [ ] **13. Factoring over ℚ** *(proposed)*: factor mod a suitable prime, lift by Hensel's lemma, and recombine (Zassenhaus). Needs big integers ([number_theory](../number_theory/plan.md) item 5), since the coefficients grow.
 
 ## Performance
 

@@ -6,6 +6,7 @@ Concrete one-variable polynomials and their conversion to and from [core](core.m
 |---|---|
 | `algebra/polynomial.hpp` | `Polynomial<T, Ring>` and `NumberRing` (header-only), `gcd`, `interpolate`; `real_roots` and `evaluate_many` for `double` |
 | `algebra/roots.hpp` | `square_free_factors`, `complex_roots`, `real_roots_with_multiplicity` |
+| `algebra/factor.hpp` | `factor`, `distinct_degree_factors`, `is_irreducible` over finite fields |
 | `algebra/expression.hpp` | `from_expression`, `to_expression`, `collect` |
 
 ## Representation
@@ -35,6 +36,17 @@ Degrees 1 and 2 use closed forms, the quadratic in the form that avoids cancella
 - **Complex roots:** Aberth's method moves all approximations at once, each by a Newton step that the others repel. Starting points come from the Newton polygon of the coefficients, and coefficients and variable are rescaled by powers of two, so very large and very small roots work.
 - **Multiplicities in floating point:** rounding splits a root of multiplicity m into m approximations about ε^(1/m) apart. The closest are merged step by step. After each merge, all roots are refitted together by Gauss–Newton (Zeng's method): with the multiplicities fixed, the problem is well conditioned again. The last merge that reproduces p's coefficients within the tolerance wins.
 - **Scale of "reproduces":** errors are relative to the Newton polygon's height at each coefficient. The more obvious scale, the coefficients of ∏(x + |z|), is exponentially too generous when roots lie around a circle, and led to false merges.
+
+## Factoring over finite fields
+
+Over F_q every factorisation is computable, because x^(q^d) − x is the product of all monic irreducibles of degree dividing d. `factor` runs the classic pipeline:
+1. **Square-free factorisation** splits off multiplicities.
+2. **Distinct degree:** gcd(f, x^(q^d) − x) for d = 1, 2, … collects the factors of degree d. Powers are taken modulo f, so degrees stay small.
+3. **Equal degree (Cantor–Zassenhaus):** for a random a, a^((q^d − 1)/2) is ±1 modulo each factor, so a gcd with it minus 1 splits off about half of them. In characteristic 2 a trace map plays the same role. The exponent can exceed 64 bits, so it is computed as ((q − 1)/2)(1 + q + … + q^(d−1)) with repeated Frobenius steps a ↦ a^q.
+
+The randomness uses a fixed seed, so results are reproducible; only the running time depends on it. `is_irreducible` uses Rabin's test instead. The tests count irreducibles by brute force against Gauss's formula (1/n) Σ μ(d) q^(n/d).
+
+A finite-field coefficient ring provides `size()` and `element(k)` on top of `characteristic()` and `pth_root`. A test ring for GF(4) checks that nothing assumes q is prime.
 
 ## SIMD
 

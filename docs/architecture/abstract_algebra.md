@@ -49,4 +49,13 @@ classDiagram
 - `AlgebraicOperation` is a template for operations (e.g., addition, multiplication, group operation) and is used by the structures to define their core operations.
 - There are no separate "finite" base classes; concrete implementations (like `FiniteField`) are specific classes, not part of the abstract hierarchy.
 
-This modular design allows for extensibility and code reuse across different algebraic structures, with operations abstracted and injected as needed. 
+This modular design allows for extensibility and code reuse across different algebraic structures, with operations abstracted and injected as needed.
+
+## Quaternions
+
+`quaternion/Quaternion.hpp` is a value type: four doubles with the Hamilton product and the rotation operations. `quaternion/Quaternions.hpp` puts it into the hierarchy:
+- `Quaternions` is a `Ring<Quaternions, Quaternion>` with an `inverse`: ℍ is a division ring, not a `Field`, because multiplication doesn't commute.
+- `UnitQuaternions` is a `Group<UnitQuaternions, Quaternion>`: the 3-sphere, which covers the rotation group twice (q and -q).
+
+Unlike the example structures, the element type isn't an `AlgebraicElement` subclass. A quaternion is fully described by its coefficients, so it needs neither a parent pointer nor an integer `value()`, and arithmetic stays cheap enough for rotations. The structure templates accept any element type, so nothing else had to change.
+

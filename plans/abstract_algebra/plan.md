@@ -1,6 +1,6 @@
 # abstract_algebra plan
 
-_Last updated 2026-11-20 · status: **active**_
+_Last updated 2026-12-03 · status: **active**_
 
 Models algebraic structures the way the coursework defines them. A structure is a carrier set together with operations: groups, rings, fields, vector spaces and Lie algebras, each with its element type. It is the "faithful mathematics" pillar of cppmath, and the place where concrete carriers for core's interpretations come from (F_p today).
 
@@ -10,9 +10,10 @@ How it is built (CRTP hierarchy, operations as objects): [docs/architecture/abst
 
 - **Abstract layer:** `AlgebraicStructure`, `AlgebraicElement`, `AlgebraicOperation`; CRTP `Group`, `Ring`, `Field`, `VectorSpace`, `Lie` and their element types.
 - **Identities:** each identity lives on its operation (`has_identity()`, `identity(structure)`). `identity()` is the additive/primary one; `Ring::one()` / `Field::one()` give the multiplicative one.
+- **Quaternions** (`quaternion/`): the value type `Quaternion` (Hamilton product, inverse, rotations, `slerp`), the division ring `Quaternions` (ℍ) and the group `UnitQuaternions`. Their elements are plain `Quaternion` values, not `AlgebraicElement` subclasses (see the element-representation decision).
 - **Example types** (namespace `example`): `SymmetricGroup3`, `IntegerMod4`, `FiniteField` (prime moduli only), `R2VectorSpace`, `NumericVectorSpace`, `HeisenbergLie`.
 - **Core interop:** `finite_field_interpretation` in `field/FieldInterpretation.hpp` evaluates core expressions in F_p.
-- **Tests:** `test_finite_field`, `test_structures`, `test_field_interpretation`. Examples: `field_demo`, `group_demo`, `ring_demo`, `vsp_demo`, `lie_demo`.
+- **Tests:** `test_finite_field`, `test_structures`, `test_field_interpretation`, `test_field_polynomial`, `test_quaternion`. Examples: `field_demo`, `group_demo`, `ring_demo`, `vsp_demo`, `lie_demo`, and in `examples/abstract_algebra/`: `quaternion_demo` (the algebra) and `gimbal_lock_demo` (rotations against Euler angles).
 
 **Known issues**
 - `field/Field.hpp` and `field/FieldElement.hpp` include each other. It compiles only because of include guards and include order.
@@ -43,6 +44,8 @@ How it is built (CRTP hierarchy, operations as objects): [docs/architecture/abst
 - [ ] **8. More core interpretations:** Z/nZ (a ring, so `div` is undefined where there is no inverse) and group words (`a * b^-1`) evaluated in a finite group.
 - [ ] **9. Reconnect `linalg::Vector` and `VectorSpace`:** for example, `Vector` as the element type of a `RealVectorSpace<n>` whose structure supplies the operations. Decided together with linalg.
 - [ ] **10. Category theory (exploratory):** structures as objects and homomorphisms as morphisms. Ties to core's Signature/Interpretation view; see the [core plan](../core/plan.md) item 10.
+- [x] **11. Quaternions:** ℍ as a division ring, unit quaternions as a group and as rotations of ℝ³.
+- [ ] **12. A `DivisionRing` level** *(proposed)*: between `Ring` and `Field`, so ℍ isn't just a `Ring` with an extra `inverse`. Then octonions (not associative) would show where the tower ℝ ⊂ ℂ ⊂ ℍ ⊂ 𝕆 stops being a ring.
 
 ## Performance
 
@@ -56,7 +59,7 @@ How it is built (CRTP hierarchy, operations as objects): [docs/architecture/abst
 
 ## Decisions needed
 
-- **Element representation:** replace `int value()` with what? A template value type, or no common accessor at all?
+- **Element representation:** replace `int value()` with what? A template value type, or no common accessor at all? Quaternions already use plain values, which works with the existing structure templates.
 - **Library vs examples:** which structures graduate from `example::` into the library proper (Z/nZ, GF(pⁿ), Sₙ)?
 - **Dependency direction with number_theory:** `abstract_algebra` → `number_theory` seems natural (fields need primality and inverses).
 - **Rings vs fields:** should `Field` derive from `Ring` (it doesn't today), so field code can be used where a ring is expected?

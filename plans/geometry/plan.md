@@ -1,12 +1,13 @@
 # geometry plan
 
-_Last updated 2026-11-20 · status: **stub** · scope below is *proposed*_
+_Last updated 2026-12-03 · status: **early** · scope beyond rotations is *proposed*_
 
 Euclidean geometry in ℝⁿ: points, lines, planes, polygons, convex hulls and transformations, built on [linalg](../linalg/plan.md)'s vectors and matrices. A natural SIMD target (many points transformed at once), and later a source of n-dimensional regions for [sets](../sets/plan.md) and integration domains.
 
 ## Status
 
-- `include/cppmath/geometry/geometry.hpp` and `src/geometry/geometry.cpp` are empty (comments only). No tests or Makefile rule.
+- `geometry/rotation.hpp`: rotation matrices about the axes, Euler angles (Z-Y-X) in both directions with gimbal lock handled, the Euler-rate axes whose determinant shows the lock, and 3 × 3 helpers (`compose`, `transpose`, `apply`, `determinant`, `angle_between`). `test_rotation`; used by `gimbal_lock_demo`.
+- The old empty `geometry.hpp` / `geometry.cpp` are gone.
 
 ## Roadmap *(proposed)*
 
@@ -15,7 +16,7 @@ Euclidean geometry in ℝⁿ: points, lines, planes, polygons, convex hulls and 
 - [ ] **3. Robust predicates.** Orientation (`orient2d`) and in-circle tests, with an explicit ε policy and a note on exact or adaptive arithmetic.
 - [ ] **4. Polygons (2-D).** Shoelace area (signed), centroid, perimeter, point-in-polygon (winding number), convexity test.
 - [ ] **5. Convex hull.** Andrew's monotone chain in 2-D (O(n log n)); test against brute force on random point sets.
-- [ ] **6. Transformations.** Affine and homogeneous transforms as `linalg::Matrix` (rotation, scaling, translation, reflection), composition by matrix multiplication.
+- [ ] **6. Transformations** (rotations done). Affine and homogeneous transforms as `linalg::Matrix` (rotation, scaling, translation, reflection), composition by matrix multiplication.
 - [ ] **7. Later.** Triangulation (ear clipping), closest pair, segment-intersection sweep, 3-D convex hull.
 
 ## Performance

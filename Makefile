@@ -12,16 +12,18 @@ endif
 BENCHMARKS := $(patsubst benchmarks/%.cpp,benchmarks/%,$(wildcard benchmarks/*/*.cpp))
 
 # Define groups - manually list tests for now (can be automated later)
-TESTS = test_matrix test_graph test_root test_vector test_combo test_prime test_finite_field test_structures test_sets test_field_interpretation test_diff test_modular test_polynomial test_roots test_field_polynomial \
+TESTS = test_matrix test_graph test_root test_vector test_combo test_prime test_finite_field test_structures test_sets test_field_interpretation test_diff test_modular test_polynomial test_roots test_field_polynomial test_quaternion test_rotation \
 	test_signature test_expression test_traversal test_evaluate test_binders test_simplify test_setexpr test_parser test_syntax test_semantics test_linear test_category test_normal_form
 # Source groups. core is linked as a whole: its pieces depend on each other (the
 # printer behind Expression::toString, the Signature behind the builders, ...).
 CORE_SRC = $(wildcard src/core/*.cpp) $(wildcard src/core/parse/*.cpp)
 SETS_SRC = src/sets/IntervalSet.cpp src/sets/FiniteSet.cpp src/sets/UnionSet.cpp src/sets/IntersectionSet.cpp src/sets/EmptySet.cpp src/sets/UniversalSet.cpp src/sets/PredicateSet.cpp src/sets/normal_form.cpp
+QUATERNION_SRC = src/abstract_algebra/quaternion/Quaternion.cpp
+GEOMETRY_SRC = src/geometry/rotation.cpp src/linalg/vector.cpp
 ALGEBRA_SRC = src/algebra/polynomial.cpp src/algebra/roots.cpp src/algebra/expression.cpp
 NUMBER_THEORY_SRC = src/number_theory/prime.cpp src/number_theory/modular.cpp
 
-EXAMPLES = field_demo vector_demo group_demo ring_demo vsp_demo lie_demo set_demo matrix_demo graph_demo ml_pipeline core_demo
+EXAMPLES = field_demo vector_demo group_demo ring_demo vsp_demo lie_demo set_demo matrix_demo graph_demo ml_pipeline core_demo quaternion_demo gimbal_lock_demo
 
 all: $(TESTS) $(EXAMPLES)
 
@@ -38,6 +40,12 @@ ring_demo: examples/ring_demo.cpp src/abstract_algebra/ring/Ring.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 vsp_demo: examples/vsp_demo.cpp src/abstract_algebra/vector/VectorSpace.cpp
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+quaternion_demo: examples/abstract_algebra/quaternion_demo.cpp $(QUATERNION_SRC) src/linalg/vector.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+gimbal_lock_demo: examples/abstract_algebra/gimbal_lock_demo.cpp $(QUATERNION_SRC) $(GEOMETRY_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 lie_demo: examples/lie_demo.cpp src/abstract_algebra/lie/Lie.cpp
@@ -117,6 +125,12 @@ test_diff: tests/calculus/test_diff.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_setexpr: tests/core/test_setexpr.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_quaternion: tests/abstract_algebra/test_quaternion.cpp $(QUATERNION_SRC) $(GEOMETRY_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_rotation: tests/geometry/test_rotation.cpp $(GEOMETRY_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_roots: tests/algebra/test_roots.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)

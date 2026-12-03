@@ -21,7 +21,7 @@ git submodule update --init --recursive
 ```sh
 make test             # build and run all tests
 make test_matrix      # build a single test, then ./test_matrix
-make all              # tests + examples (./group_demo, ./set_demo, ...)
+make all              # tests + examples (./example_group, ./example_set, ...)
 make run-benchmarks   # -O3 benchmarks, SIMD vs scalar
 make clean
 ```

@@ -2,7 +2,7 @@
 
 cppmath is a personal C++17 math library that grows with a math-major's coursework, and doubles as a project for learning low-level acceleration. This file states what the project is for and how the work fits together. What to do in each module lives in [`plans/<module>/plan.md`](plans/). Build instructions and conventions are in [CLAUDE.md](CLAUDE.md); an overview is in [README.md](README.md).
 
-_Last reviewed: 2026-12-01._
+_Last reviewed: 2026-12-05._
 
 ## Central goals
 
@@ -22,14 +22,14 @@ _Last reviewed: 2026-12-01._
 | `core` | symbolic expressions: AST, parser, printer, interpretations, substitution, simplify | active | [plan](plans/core/plan.md) | [architecture](docs/architecture/core.md) |
 | `calculus` | differentiation; integration, limits, series next | active | [plan](plans/calculus/plan.md) | (see core's doc) |
 | `sets` | subsets of ℝ: intervals, finite sets, unions, intersections | active | [plan](plans/sets/plan.md) | [architecture](docs/architecture/sets.md) |
-| `abstract_algebra` | groups, rings, fields, vector spaces, Lie algebras | active | [plan](plans/abstract_algebra/plan.md) | [architecture](docs/architecture/abstract_algebra.md) |
+| `abstract_algebra` | groups, rings, fields, vector spaces, Lie algebras, quaternions | active | [plan](plans/abstract_algebra/plan.md) | [architecture](docs/architecture/abstract_algebra.md) |
 | `linalg` | vectors, matrices, decompositions; the SIMD reference module | active | [plan](plans/linalg/plan.md) | n/a |
 | `algebra` | concrete polynomials: arithmetic, roots, expression conversion | active | [plan](plans/algebra/plan.md) | [architecture](docs/architecture/algebra.md) |
-| `number_theory` | primes, gcd, modular arithmetic | active | [plan](plans/number_theory/plan.md) | n/a |
+| `number_theory` | primes, gcd, modular arithmetic, big integers | active | [plan](plans/number_theory/plan.md) | n/a |
 | `combinatorics` | counting and enumeration | early | [plan](plans/combinatorics/plan.md) | n/a |
 | `numerics` | root finding, quadrature, ODEs | early | [plan](plans/numerics/plan.md) | n/a |
 | `graph` | graphs, traversal, paths, spectra | early | [plan](plans/graph/plan.md) | n/a |
-| `geometry` | points, polygons, hulls, transforms in ℝⁿ | stub | [plan](plans/geometry/plan.md) | n/a |
+| `geometry` | points, polygons, hulls, transforms in ℝⁿ; rotations and Euler angles so far | early | [plan](plans/geometry/plan.md) | n/a |
 | `stats` | descriptive statistics, distributions, regression | stub | [plan](plans/stats/plan.md) | n/a |
 | `category` | category theory on core: the syntactic category and its functors | early | [plan](plans/category/plan.md) | [architecture](docs/architecture/category.md) |
 | `utils` | shared helpers (number formatting; SIMD, comparison, benchmarking next) | support | [plan](plans/utils/plan.md) | n/a |
@@ -44,7 +44,7 @@ Work that spans modules, in priority order. Each step names the plan that owns i
 1. **Overload resolution** (done): several operators per symbol, chosen by sort.
 2. **A matrix interpretation** (done): matrices and vectors as expression values (`linalg/interpretation.hpp`).
 3. **Calculus:** partial derivatives, Taylor polynomials, then integration with a numerical fallback ([calculus](plans/calculus/plan.md) items 1–5, [numerics](plans/numerics/plan.md) item 2).
-4. **Polynomials** (done): `Polynomial<T>`, conversion to and from expressions, like-term collection (`algebra::collect`), real and complex roots with multiplicities ([algebra](plans/algebra/plan.md) items 1–10).
+4. **Polynomials** (done): `Polynomial<T>`, conversion to and from expressions, like-term collection (`algebra::collect`), real and complex roots with multiplicities, factoring over finite fields and ℚ ([algebra](plans/algebra/plan.md) items 1–13).
 5. **Solving:** `solve(equation, x)` that dispatches by shape:
    - linear systems → [linalg](plans/linalg/plan.md) decompositions;
    - polynomial equations → [algebra](plans/algebra/plan.md) roots;
@@ -60,7 +60,7 @@ Work that spans modules, in priority order. Each step names the plan that owns i
 6. **`constexpr` tables** ([combinatorics](plans/combinatorics/plan.md), [number_theory](plans/number_theory/plan.md)) and Cayley tables ([abstract_algebra](plans/abstract_algebra/plan.md)), each benchmarked.
 
 ### 3. Abstract algebra
-Clean-up → polynomial rings (needs [algebra](plans/algebra/plan.md)) → quotient structures and GF(pⁿ) → Sₙ → modules → Galois theory → representations (needs [linalg](plans/linalg/plan.md)). See [abstract_algebra](plans/abstract_algebra/plan.md). Category theory is exploratory: see [category](plans/category/plan.md).
+Clean-up → polynomial rings (needs [algebra](plans/algebra/plan.md)) → quotient structures and GF(pⁿ) → Sₙ → modules → Galois theory → representations (needs [linalg](plans/linalg/plan.md)) → Lie groups and Lie algebras, starting from the quaternions. See [abstract_algebra](plans/abstract_algebra/plan.md). Category theory is exploratory: see [category](plans/category/plan.md).
 
 ### 4. Correctness backlog
 Small fixes worth clearing before building on the modules, each listed in its module's plan:

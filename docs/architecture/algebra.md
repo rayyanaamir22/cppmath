@@ -6,6 +6,8 @@ Concrete one-variable polynomials and their conversion to and from [core](core.m
 |---|---|
 | `algebra/polynomial.hpp` | `Polynomial<T, Ring>` and `NumberRing` (header-only), `gcd`, `interpolate`; `real_roots` and `evaluate_many` for `double` |
 | `algebra/roots.hpp` | `square_free_factors`, `complex_roots`, `real_roots_with_multiplicity` |
+| `algebra/factor.hpp` | `factor`, `distinct_degree_factors`, `is_irreducible` over finite fields |
+| `algebra/factor_rational.hpp` | `factor_rational`, `is_irreducible_rational` over ℚ |
 | `algebra/expression.hpp` | `from_expression`, `to_expression`, `collect` |
 
 ## Representation
@@ -31,10 +33,31 @@ Degrees 1 and 2 use closed forms, the quadratic in the form that avoids cancella
 
 ## Multiplicities and complex roots
 
-- **Exact:** gcd(p, p') holds every repeated root once less often than p, so repeated gcds sort the roots by multiplicity without finding them (`square_free_factors`). It needs characteristic 0 or above the degree.
+- **Exact:** gcd(p, p') holds every repeated root once less often than p, so repeated gcds sort the roots by multiplicity without finding them (`square_free_factors`). In characteristic p this misses factors repeated a multiple of p times, since (x − a)^p has derivative 0. What is left is then a p-th power (in characteristic p, (a + b)^p = a^p + b^p), so the algorithm takes its p-th root, factors that, and multiplies the multiplicities by p. A coefficient ring opts in by providing `characteristic()` and `pth_root`; without them that case throws.
 - **Complex roots:** Aberth's method moves all approximations at once, each by a Newton step that the others repel. Starting points come from the Newton polygon of the coefficients, and coefficients and variable are rescaled by powers of two, so very large and very small roots work.
 - **Multiplicities in floating point:** rounding splits a root of multiplicity m into m approximations about ε^(1/m) apart. The closest are merged step by step. After each merge, all roots are refitted together by Gauss–Newton (Zeng's method): with the multiplicities fixed, the problem is well conditioned again. The last merge that reproduces p's coefficients within the tolerance wins.
 - **Scale of "reproduces":** errors are relative to the Newton polygon's height at each coefficient. The more obvious scale, the coefficients of ∏(x + |z|), is exponentially too generous when roots lie around a circle, and led to false merges.
+
+## Factoring over finite fields
+
+Over F_q every factorisation is computable, because x^(q^d) − x is the product of all monic irreducibles of degree dividing d. `factor` runs the classic pipeline:
+1. **Square-free factorisation** splits off multiplicities.
+2. **Distinct degree:** gcd(f, x^(q^d) − x) for d = 1, 2, … collects the factors of degree d. Powers are taken modulo f, so degrees stay small.
+3. **Equal degree (Cantor–Zassenhaus):** for a random a, a^((q^d − 1)/2) is ±1 modulo each factor, so a gcd with it minus 1 splits off about half of them. In characteristic 2 a trace map plays the same role. The exponent can exceed 64 bits, so it is computed as ((q − 1)/2)(1 + q + … + q^(d−1)) with repeated Frobenius steps a ↦ a^q.
+
+The randomness uses a fixed seed, so results are reproducible; only the running time depends on it. `is_irreducible` uses Rabin's test instead. The tests count irreducibles by brute force against Gauss's formula (1/n) Σ μ(d) q^(n/d).
+
+A finite-field coefficient ring provides `size()` and `element(k)` on top of `characteristic()` and `pth_root`. A test ring for GF(4) checks that nothing assumes q is prime.
+
+## Factoring over ℚ
+
+`factor_rational` uses Zassenhaus's algorithm on big integers (`number_theory::BigInteger`), because the intermediate coefficients outgrow 64 bits even when the answer is small.
+1. **Square-free parts** over ℚ, with `BigRational` coefficients. Each part is scaled to a primitive integer polynomial. By Gauss's lemma, factoring that over ℤ is the same as over ℚ.
+2. **A prime p** that keeps the leading coefficient and square-freeness. Of the first few, take the one with the fewest factors mod p, since step 4 grows with that count. Then factor with `factor` over F_p.
+3. **Hensel lifting** turns f ≡ g h (mod p) into f ≡ G H (mod p^k), one p-adic digit at a time. Each step solves σh + τg ≡ e (mod p) using the Bézout coefficients of g and h. Factors are split off one at a time. The power k makes p^k exceed twice Mignotte's bound |lc| 2^n |f|₁ on the coefficients of lc times any true factor.
+4. **Recombination:** lc times the product of a subset of the lifted factors, in representatives between −p^k/2 and p^k/2, equals lc times a true factor exactly when the subset is right. Each candidate is tested by exact division, smallest subsets first. This can be exponential, but only when many factors mod p combine into few over ℚ.
+
+The tests check it on x^n − 1 for n ≤ 36, which must split into the cyclotomic polynomials Φ_d of degree φ(d), and on polynomials that split modulo every prime but not over ℚ (x⁴ + 1, Swinnerton-Dyer).
 
 ## SIMD
 

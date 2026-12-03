@@ -8,7 +8,7 @@ Graph theory: graphs as vertices and edges, their traversal, connectivity, paths
 
 - `graph.hpp`: `Graph` (simple, undirected, unweighted), stored as an adjacency list only. `add_vertex`, `add_edge`, `has_edge`, `neighbors`, `adjacency_matrix` (built on request), `bfs`, `dfs`, `connected_components`, `is_connected`, `has_cycle`, `is_tree`.
 - Invalid vertices throw `std::out_of_range`, and self-loops `std::invalid_argument`.
-- Tests: `test_graph`. Example: `graph_demo`.
+- Tests: `test_graph`. Example: `example_graph`.
 
 **Known limits**
 - `has_edge` (and so `add_edge`) is linear in the degree of the vertex.

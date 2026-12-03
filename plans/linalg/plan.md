@@ -14,7 +14,7 @@ No architecture doc yet. Create `docs/architecture/linalg.md` when the SIMD help
   - Bounds-checked `operator[]`.
 - **`Matrix<T>`:** header-only, row-major flat storage, unchecked `operator()`, naive triple-loop `operator*` that throws on a dimension mismatch.
 - **Empty files:** `src/linalg/decomposition.cpp`; `src/linalg/matrix.cpp` (intentionally, since Matrix is header-only).
-- **Tests and demos:** `test_vector`, `test_matrix`, `bench_vector_simd`; examples `vector_demo`, `matrix_demo`, `ml_pipeline`.
+- **Tests and demos:** `test_vector`, `test_matrix`, `bench_vector_simd`; examples `example_vector`, `example_matrix`, `example_ml_pipeline`.
 
 **Known issues** *(moved from the root plan)*
 - **SIMD never runs on the dev machine.** The paths are AVX-only, so on Apple Silicon (arm64) `vectorize = true` falls back to scalar, and `bench_vector_simd` compares scalar with itself (identical timings).
@@ -44,6 +44,7 @@ No architecture doc yet. Create `docs/architecture/linalg.md` when the SIMD help
   - run each case several times and report min and median;
   - prevent dead-code elimination;
   - record machine, compiler, flags and numbers in [benchmarks/benchmarks.md](../../benchmarks/benchmarks.md).
+- [ ] **10. Matrix exponential and logarithm** *(proposed)*: exp by scaling and squaring with a Padé approximant, log by inverse scaling and squaring. For matrix Lie groups ([abstract_algebra](../abstract_algebra/plan.md) item 13) and linear ODEs x' = Ax ([numerics](../numerics/plan.md)). *Tests:* exp of a skew-symmetric matrix is a rotation; exp(A) exp(−A) = I; closed forms for diagonal and nilpotent matrices.
 
 ## Performance
 

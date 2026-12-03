@@ -17,6 +17,11 @@ namespace algebra {
  * A *coefficient ring* tells Polynomial how to compute with its coefficients. This one has no data.
  * A ring known only at run time, such as F_p, is a class with the same methods that holds what it needs
  * (see `abstract_algebra::example::FiniteFieldCoefficients`).
+ *
+ * A ring of prime characteristic p may also provide `characteristic()` (returning p) and `pth_root(a)` (the b with
+ * b^p = a). `square_free_factors` uses them for multiplicities that p divides. A finite field with q elements
+ * additionally provides `size()` (returning q) and `element(k)` (its k-th element, for 0 <= k < q), which
+ * `factor` and `is_irreducible` need.
  */
 template <class T>
 struct NumberRing {

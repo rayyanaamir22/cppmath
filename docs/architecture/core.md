@@ -153,7 +153,7 @@ An `Interpretation<Carrier>` embeds numerals and gives operators meaning by name
 | `abstract_algebra::example::finite_field_interpretation` | `+ - * /` in Z/pZ. `^` is left undefined: its exponent would be reduced mod p, so `x^7` in F₇ would be `x^0` |
 | `category::Morphism` | terms as arrows, interpretations as functors |
 
-`examples/core_demo.cpp` shows parsing, evaluation in ℝ and F₇, binders, substitution, differentiation and sets.
+`examples/core/core.cpp` (`example_core`) shows parsing, evaluation in ℝ and F₇, binders, substitution, differentiation and sets.
 
 ## Errors
 

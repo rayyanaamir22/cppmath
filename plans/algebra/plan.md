@@ -1,6 +1,6 @@
 # algebra plan
 
-_Last updated 2026-12-01 · status: **active**_
+_Last updated 2026-12-05 · status: **active** · every roadmap item done_
 
 Concrete polynomials: a `Polynomial<T>` type with arithmetic, evaluation, calculus and root finding. It is the computational counterpart of [abstract_algebra](../abstract_algebra/plan.md)'s planned `PolynomialRing`, which uses these polynomials as its elements. It also gives [core](../core/plan.md) a normal form for collecting like terms.
 
@@ -13,11 +13,14 @@ How it is built: [docs/architecture/algebra.md](../../docs/architecture/algebra.
 - **Expressions** (`algebra/expression.hpp`): `from_expression`, `to_expression`, and `collect`, which combines like terms with symbolic coefficients.
 - **Roots with multiplicities** (`algebra/roots.hpp`): `square_free_factors` (exact), `complex_roots`, `real_roots_with_multiplicity` (from `double` or exact `Rational` coefficients).
 - **Coefficient rings:** `Polynomial<T, Ring>` carries its ring, so it works over F_p (`FiniteFieldPolynomial` in [abstract_algebra](../abstract_algebra/plan.md)).
-- Tests: `test_polynomial` (12 cases), `test_roots` (7), `test_field_polynomial` (4). Benchmark: `bench_polynomial`.
+- **Factoring over finite fields** (`algebra/factor.hpp`): `factor`, `distinct_degree_factors`, `is_irreducible`.
+- **Factoring over ℚ** (`algebra/factor_rational.hpp`): `factor_rational`, `is_irreducible_rational`, on `RationalPolynomial` (big rationals).
+- Tests: `test_polynomial` (12 cases), `test_roots` (7), `test_factor` (4), `test_factor_rational` (4), `test_field_polynomial` (6). Benchmark: `bench_polynomial`.
 
 **Known limits**
 - `real_roots` may merge or miss nearly repeated roots; `complex_roots` has an explicit tolerance instead.
-- Exact factorisation over `Rational` overflows (and throws) at moderate degrees, until there are big integers ([number_theory](../number_theory/plan.md) item 5).
+- With `core::Rational` (64-bit) coefficients, exact square-free factorisation overflows and throws at moderate degrees; `RationalPolynomial` (big rationals) doesn't, at some cost in speed.
+- Recombination in `factor_rational` is exponential in the worst case (many factors modulo every prime, as for Swinnerton-Dyer polynomials); lattice reduction (van Hoeij) would avoid it.
 - `collect` leaves a coefficient that is zero in disguise (`a*b - b*a`) as written.
 
 ## Roadmap
@@ -32,7 +35,9 @@ How it is built: [docs/architecture/algebra.md](../../docs/architecture/algebra.
 - [x] **8. Complex roots,** by Aberth's method (no eigenvalues needed).
 - [x] **9. Repeated roots:** square-free factorisation, and multiplicities.
 - [x] **10. Coefficients in run-time fields:** the polynomial carries its ring.
-- [ ] **11. Square-free factorisation in small characteristic** *(proposed)*: p-th roots of polynomials, for when the characteristic is at most the degree (today it throws). Needed for factoring over F_p and GF(pⁿ).
+- [x] **11. Square-free factorisation in characteristic p:** multiplicities that p divides, through p-th roots, for rings that provide `characteristic()` and `pth_root` (F_p does).
+- [x] **12. Factoring over finite fields:** `factor`, `distinct_degree_factors` and `is_irreducible` (`algebra/factor.hpp`), by Cantor–Zassenhaus and Rabin's test. Gives the irreducible polynomials that GF(pⁿ) needs ([abstract_algebra](../abstract_algebra/plan.md) item 3).
+- [x] **13. Factoring over ℚ:** `factor_rational` and `is_irreducible_rational` (`algebra/factor_rational.hpp`), by Zassenhaus's algorithm, on [number_theory](../number_theory/plan.md)'s `BigInteger` and `BigRational`.
 
 ## Performance
 
@@ -42,7 +47,7 @@ How it is built: [docs/architecture/algebra.md](../../docs/architecture/algebra.
 ## Connections
 
 - **Offers:** element type for [abstract_algebra](../abstract_algebra/plan.md)'s `PolynomialRing`; normal form for [core](../core/plan.md) `simplify`; polynomial calculus for [calculus](../calculus/plan.md) (Taylor polynomials).
-- **Needs:** [core](../core/plan.md) (expression conversion), `core::Rational` (exact roots).
+- **Needs:** [core](../core/plan.md) (expression conversion), `core::Rational` (exact roots), [number_theory](../number_theory/plan.md) (`BigInteger`, `BigRational`).
 
 ## Decisions needed
 

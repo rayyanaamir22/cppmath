@@ -1,4 +1,4 @@
-#include "../include/cppmath/abstract_algebra/vector/VectorSpace.hpp"
+#include "cppmath/abstract_algebra/vector/VectorSpace.hpp"
 #include <iostream>
 #include <memory>
 #include <vector>

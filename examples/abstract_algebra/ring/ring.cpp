@@ -1,4 +1,4 @@
-#include "../include/cppmath/abstract_algebra/ring/Ring.hpp"
+#include "cppmath/abstract_algebra/ring/Ring.hpp"
 #include <iostream>
 #include <memory>
 

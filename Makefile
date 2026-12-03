@@ -12,50 +12,60 @@ endif
 BENCHMARKS := $(patsubst benchmarks/%.cpp,benchmarks/%,$(wildcard benchmarks/*/*.cpp))
 
 # Define groups - manually list tests for now (can be automated later)
-TESTS = test_matrix test_graph test_root test_vector test_combo test_prime test_finite_field test_structures test_sets test_field_interpretation test_diff test_modular test_polynomial test_roots test_field_polynomial \
+TESTS = test_matrix test_graph test_root test_vector test_combo test_prime test_finite_field test_structures test_sets test_field_interpretation test_diff test_modular test_big_integer test_polynomial test_roots test_factor test_factor_rational test_field_polynomial test_quaternion test_rotation \
 	test_signature test_expression test_traversal test_evaluate test_binders test_simplify test_setexpr test_parser test_syntax test_semantics test_linear test_category test_normal_form
 # Source groups. core is linked as a whole: its pieces depend on each other (the
 # printer behind Expression::toString, the Signature behind the builders, ...).
 CORE_SRC = $(wildcard src/core/*.cpp) $(wildcard src/core/parse/*.cpp)
 SETS_SRC = src/sets/IntervalSet.cpp src/sets/FiniteSet.cpp src/sets/UnionSet.cpp src/sets/IntersectionSet.cpp src/sets/EmptySet.cpp src/sets/UniversalSet.cpp src/sets/PredicateSet.cpp src/sets/normal_form.cpp
-ALGEBRA_SRC = src/algebra/polynomial.cpp src/algebra/roots.cpp src/algebra/expression.cpp
+QUATERNION_SRC = src/abstract_algebra/quaternion/Quaternion.cpp
+GEOMETRY_SRC = src/geometry/rotation.cpp src/linalg/vector.cpp
+ALGEBRA_SRC = src/algebra/polynomial.cpp src/algebra/roots.cpp src/algebra/expression.cpp src/algebra/factor_rational.cpp $(BIG_NUMBER_SRC)
 NUMBER_THEORY_SRC = src/number_theory/prime.cpp src/number_theory/modular.cpp
+BIG_NUMBER_SRC = src/number_theory/big_integer.cpp src/number_theory/big_rational.cpp
 
-EXAMPLES = field_demo vector_demo group_demo ring_demo vsp_demo lie_demo set_demo matrix_demo graph_demo ml_pipeline core_demo
+# Examples: examples/<module>/[<part>/]<name>.cpp builds ./example_<name>, so the binaries sort together.
+EXAMPLES = example_field example_group example_lie example_ring example_vector_space example_quaternion example_gimbal_lock example_core example_graph example_matrix example_ml_pipeline example_vector example_set
 
 all: $(TESTS) $(EXAMPLES)
 
-field_demo: examples/field_demo.cpp src/abstract_algebra/field/Field.cpp
+example_field: examples/abstract_algebra/field/field.cpp src/abstract_algebra/field/Field.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-vector_demo: examples/vector_demo.cpp src/linalg/vector.cpp
+example_group: examples/abstract_algebra/group/group.cpp src/abstract_algebra/group/Group.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-group_demo: examples/group_demo.cpp src/abstract_algebra/group/Group.cpp
+example_lie: examples/abstract_algebra/lie/lie.cpp src/abstract_algebra/lie/Lie.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-ring_demo: examples/ring_demo.cpp src/abstract_algebra/ring/Ring.cpp
+example_ring: examples/abstract_algebra/ring/ring.cpp src/abstract_algebra/ring/Ring.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-vsp_demo: examples/vsp_demo.cpp src/abstract_algebra/vector/VectorSpace.cpp
+example_vector_space: examples/abstract_algebra/vector/vector_space.cpp src/abstract_algebra/vector/VectorSpace.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-lie_demo: examples/lie_demo.cpp src/abstract_algebra/lie/Lie.cpp
+example_quaternion: examples/abstract_algebra/quaternion/quaternion.cpp $(QUATERNION_SRC) src/linalg/vector.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-matrix_demo: examples/matrix_demo.cpp
+example_gimbal_lock: examples/abstract_algebra/quaternion/gimbal_lock.cpp $(QUATERNION_SRC) $(GEOMETRY_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-graph_demo: examples/graph_demo.cpp src/graph/graph.cpp
+example_core: examples/core/core.cpp src/abstract_algebra/field/Field.cpp src/abstract_algebra/field/FieldInterpretation.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-ml_pipeline: examples/ml_pipeline.cpp
+example_graph: examples/graph/graph.cpp src/graph/graph.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-core_demo: examples/core_demo.cpp src/abstract_algebra/field/Field.cpp src/abstract_algebra/field/FieldInterpretation.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC)
+example_matrix: examples/linalg/matrix.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-set_demo: examples/set_demo.cpp src/sets/IntervalSet.cpp src/sets/FiniteSet.cpp src/sets/UnionSet.cpp src/sets/IntersectionSet.cpp src/sets/EmptySet.cpp src/sets/UniversalSet.cpp
+example_ml_pipeline: examples/linalg/ml_pipeline.cpp
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+example_vector: examples/linalg/vector.cpp src/linalg/vector.cpp
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+example_set: examples/sets/set.cpp src/sets/IntervalSet.cpp src/sets/FiniteSet.cpp src/sets/UnionSet.cpp src/sets/IntersectionSet.cpp src/sets/EmptySet.cpp src/sets/UniversalSet.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test: $(TESTS)
@@ -78,6 +88,9 @@ test_combo: tests/combinatorics/test_combo.cpp src/combinatorics/combo.cpp $(NUM
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_prime: tests/number_theory/test_prime.cpp $(NUMBER_THEORY_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_big_integer: tests/number_theory/test_big_integer.cpp $(BIG_NUMBER_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_modular: tests/number_theory/test_modular.cpp $(NUMBER_THEORY_SRC)
@@ -119,6 +132,18 @@ test_diff: tests/calculus/test_diff.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS
 test_setexpr: tests/core/test_setexpr.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
+test_quaternion: tests/abstract_algebra/test_quaternion.cpp $(QUATERNION_SRC) $(GEOMETRY_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_rotation: tests/geometry/test_rotation.cpp $(GEOMETRY_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_factor: tests/algebra/test_factor.cpp
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_factor_rational: tests/algebra/test_factor_rational.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
 test_roots: tests/algebra/test_roots.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
@@ -148,6 +173,10 @@ test_parser: tests/core/test_parser.cpp $(CORE_SRC) $(SETS_SRC)
 
 clean:
 	rm -f $(TESTS) $(EXAMPLES) $(BENCHMARKS)
+	@# Also binaries this Makefile doesn't list: built on another branch, or under an old name (*_demo). Only
+	@# executables are removed, so a source file that happens to match a pattern is safe.
+	find . -maxdepth 1 -type f -perm -u+x \( -name 'test_*' -o -name 'example_*' -o -name '*_demo' -o -name 'ml_pipeline' \) -delete
+	find benchmarks -type f -perm -u+x -name 'bench_*' ! -name '*.cpp' -delete
 
 # Pattern rule for benchmarks (benchmarks/<subdir>/<file>.cpp -> benchmarks/<subdir>/<file>)
 # Per-benchmark deps: add a rule below if a benchmark needs sources.

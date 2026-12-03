@@ -1,4 +1,4 @@
-#include "../include/cppmath/abstract_algebra/field/Field.hpp"
+#include "cppmath/abstract_algebra/field/Field.hpp"
 #include <iostream>
 #include <memory>
 

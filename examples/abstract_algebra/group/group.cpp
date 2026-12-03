@@ -1,4 +1,4 @@
-#include "../include/cppmath/abstract_algebra/group/Group.hpp"
+#include "cppmath/abstract_algebra/group/Group.hpp"
 #include <iostream>
 #include <memory>
 

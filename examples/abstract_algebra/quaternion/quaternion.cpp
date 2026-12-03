@@ -1,4 +1,4 @@
-// quaternion_demo: Hamilton's quaternions as an algebraic structure.
+// quaternion: Hamilton's quaternions as an algebraic structure.
 // A division ring that is not a field: every nonzero element is invertible, but ij != ji.
 #include <cmath>
 #include <iomanip>

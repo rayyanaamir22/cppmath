@@ -6,7 +6,7 @@ Euclidean geometry in ℝⁿ: points, lines, planes, polygons, convex hulls and 
 
 ## Status
 
-- `geometry/rotation.hpp`: rotation matrices about the axes, Euler angles (Z-Y-X) in both directions with gimbal lock handled, the Euler-rate axes whose determinant shows the lock, and 3 × 3 helpers (`compose`, `transpose`, `apply`, `determinant`, `angle_between`). `test_rotation`; used by `gimbal_lock_demo`.
+- `geometry/rotation.hpp`: rotation matrices about the axes, Euler angles (Z-Y-X) in both directions with gimbal lock handled, the Euler-rate axes whose determinant shows the lock, and 3 × 3 helpers (`compose`, `transpose`, `apply`, `determinant`, `angle_between`). `test_rotation`; used by `example_gimbal_lock`.
 - The old empty `geometry.hpp` / `geometry.cpp` are gone.
 
 ## Roadmap *(proposed)*

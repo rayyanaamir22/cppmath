@@ -37,7 +37,7 @@ Each module has its pieces at the same path under several roots:
 include/cppmath/<module>/...hpp   public headers
 src/<module>/...cpp               implementations
 tests/<module>/test_*.cpp         doctest tests
-examples/[<module>/]<topic>_demo.cpp   runnable demos (print to stdout)
+examples/<module>/[<part>/]<name>.cpp   runnable examples (print to stdout); built as ./example_<name>
 benchmarks/<module>/bench_*.cpp   timing harnesses (std::chrono)
 docs/architecture/<module>.md     design docs / mermaid diagrams
 plans/<module>/plan.md            what to do next: status, roadmap, decisions needed

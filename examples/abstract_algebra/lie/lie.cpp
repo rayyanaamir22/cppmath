@@ -1,4 +1,4 @@
-#include "../include/cppmath/abstract_algebra/lie/Lie.hpp"
+#include "cppmath/abstract_algebra/lie/Lie.hpp"
 #include <iostream>
 #include <memory>
 

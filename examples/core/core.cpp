@@ -1,4 +1,4 @@
-// core_demo: parse one expression and evaluate it in two different algebras.
+// core: parse one expression and evaluate it in two different algebras.
 #include <iomanip>
 #include <iostream>
 #include <memory>

@@ -60,7 +60,7 @@ Work that spans modules, in priority order. Each step names the plan that owns i
 6. **`constexpr` tables** ([combinatorics](plans/combinatorics/plan.md), [number_theory](plans/number_theory/plan.md)) and Cayley tables ([abstract_algebra](plans/abstract_algebra/plan.md)), each benchmarked.
 
 ### 3. Abstract algebra
-Clean-up → polynomial rings (needs [algebra](plans/algebra/plan.md)) → quotient structures and GF(pⁿ) → Sₙ → modules → Galois theory → representations (needs [linalg](plans/linalg/plan.md)). See [abstract_algebra](plans/abstract_algebra/plan.md). Category theory is exploratory: see [category](plans/category/plan.md).
+Clean-up → polynomial rings (needs [algebra](plans/algebra/plan.md)) → quotient structures and GF(pⁿ) → Sₙ → modules → Galois theory → representations (needs [linalg](plans/linalg/plan.md)) → Lie groups and Lie algebras, starting from the quaternions. See [abstract_algebra](plans/abstract_algebra/plan.md). Category theory is exploratory: see [category](plans/category/plan.md).
 
 ### 4. Correctness backlog
 Small fixes worth clearing before building on the modules, each listed in its module's plan:

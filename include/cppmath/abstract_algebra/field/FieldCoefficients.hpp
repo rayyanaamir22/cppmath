@@ -50,6 +50,10 @@ public:
         if (a.parent_structure()->modulus() != field_->modulus())
             throw std::invalid_argument("FiniteFieldCoefficients: the element belongs to another field");
     }
+    /// The characteristic p.
+    int characteristic() const { return field_->modulus(); }
+    /** @brief The b with b^p = a, which is a itself: a^p = a for every a in F_p (Fermat). */
+    FiniteFieldElement pth_root(const FiniteFieldElement& a) const { return a; }
     /// Same modulus.
     bool operator==(const FiniteFieldCoefficients& o) const { return field_->modulus() == o.field_->modulus(); }
 

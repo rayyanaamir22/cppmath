@@ -79,6 +79,17 @@ TEST_CASE("square-free factorisation") {
     REQUIRE(s.size() == 2);
     CHECK(s[1].first == S::from_roots({F5(1)}));
     CHECK_THROWS_AS(square_free_factors(S::monomial(F5(1), 5)), std::invalid_argument);   // (x^5)' = 0
+
+    // the same field, with a ring that can take 5th roots (in F_5, a^5 = a)
+    struct F5Ring : NumberRing<F5> {
+        int characteristic() const { return 5; }
+        F5 pth_root(const F5& a) const { return a; }
+    };
+    using R = Polynomial<F5, F5Ring>;
+    auto r = square_free_factors(R::from_roots({F5(2), F5(2), F5(2), F5(2), F5(2), F5(4)}));   // (x - 2)^5 (x - 4)
+    REQUIRE(r.size() == 2);
+    CHECK(r[0].first == R::from_roots({F5(4)}));  CHECK(r[0].second == 1);
+    CHECK(r[1].first == R::from_roots({F5(2)}));  CHECK(r[1].second == 5);
 }
 
 TEST_CASE("complex roots: known values") {

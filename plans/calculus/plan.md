@@ -14,7 +14,7 @@ How differentiation works (rule table keyed by operator name, chain rule, `simpl
   - Differentiates under `sum` when its bounds don't depend on `var`.
   - The result is simplified.
 - **Errors:** relations, logic, sets and `prod` have no rule and throw `std::invalid_argument`.
-- **Tests:** `test_diff` (11 cases), including agreement with numerical derivatives on 23 functions and second derivatives. `core_demo` shows it.
+- **Tests:** `test_diff` (11 cases), including agreement with numerical derivatives on 23 functions and second derivatives. `example_core` shows it.
 
 ## Roadmap
 

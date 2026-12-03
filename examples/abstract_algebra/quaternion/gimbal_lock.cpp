@@ -1,4 +1,4 @@
-// gimbal_lock_demo: why Euler angles fail at pitch = +-90 degrees, and why quaternions don't.
+// gimbal_lock: why Euler angles fail at pitch = +-90 degrees, and why quaternions don't.
 //
 // Euler angles describe an orientation by three turns: yaw about z, pitch about the new y, roll about the newest x.
 // That is a coordinate system on the set of rotations, and like latitude and longitude at the North Pole it has a

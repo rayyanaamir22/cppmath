@@ -23,47 +23,48 @@ GEOMETRY_SRC = src/geometry/rotation.cpp src/linalg/vector.cpp
 ALGEBRA_SRC = src/algebra/polynomial.cpp src/algebra/roots.cpp src/algebra/expression.cpp
 NUMBER_THEORY_SRC = src/number_theory/prime.cpp src/number_theory/modular.cpp
 
-EXAMPLES = field_demo vector_demo group_demo ring_demo vsp_demo lie_demo set_demo matrix_demo graph_demo ml_pipeline core_demo quaternion_demo gimbal_lock_demo
+# Examples: examples/<module>/[<part>/]<name>.cpp builds ./example_<name>, so the binaries sort together.
+EXAMPLES = example_field example_group example_lie example_ring example_vector_space example_quaternion example_gimbal_lock example_core example_graph example_matrix example_ml_pipeline example_vector example_set
 
 all: $(TESTS) $(EXAMPLES)
 
-field_demo: examples/field_demo.cpp src/abstract_algebra/field/Field.cpp
+example_field: examples/abstract_algebra/field/field.cpp src/abstract_algebra/field/Field.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-vector_demo: examples/vector_demo.cpp src/linalg/vector.cpp
+example_group: examples/abstract_algebra/group/group.cpp src/abstract_algebra/group/Group.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-group_demo: examples/group_demo.cpp src/abstract_algebra/group/Group.cpp
+example_lie: examples/abstract_algebra/lie/lie.cpp src/abstract_algebra/lie/Lie.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-ring_demo: examples/ring_demo.cpp src/abstract_algebra/ring/Ring.cpp
+example_ring: examples/abstract_algebra/ring/ring.cpp src/abstract_algebra/ring/Ring.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-vsp_demo: examples/vsp_demo.cpp src/abstract_algebra/vector/VectorSpace.cpp
+example_vector_space: examples/abstract_algebra/vector/vector_space.cpp src/abstract_algebra/vector/VectorSpace.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-quaternion_demo: examples/abstract_algebra/quaternion_demo.cpp $(QUATERNION_SRC) src/linalg/vector.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
+example_quaternion: examples/abstract_algebra/quaternion/quaternion.cpp $(QUATERNION_SRC) src/linalg/vector.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-gimbal_lock_demo: examples/abstract_algebra/gimbal_lock_demo.cpp $(QUATERNION_SRC) $(GEOMETRY_SRC)
+example_gimbal_lock: examples/abstract_algebra/quaternion/gimbal_lock.cpp $(QUATERNION_SRC) $(GEOMETRY_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-lie_demo: examples/lie_demo.cpp src/abstract_algebra/lie/Lie.cpp
+example_core: examples/core/core.cpp src/abstract_algebra/field/Field.cpp src/abstract_algebra/field/FieldInterpretation.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-matrix_demo: examples/matrix_demo.cpp
+example_graph: examples/graph/graph.cpp src/graph/graph.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-graph_demo: examples/graph_demo.cpp src/graph/graph.cpp
+example_matrix: examples/linalg/matrix.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-ml_pipeline: examples/ml_pipeline.cpp
+example_ml_pipeline: examples/linalg/ml_pipeline.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-core_demo: examples/core_demo.cpp src/abstract_algebra/field/Field.cpp src/abstract_algebra/field/FieldInterpretation.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC)
+example_vector: examples/linalg/vector.cpp src/linalg/vector.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-set_demo: examples/set_demo.cpp src/sets/IntervalSet.cpp src/sets/FiniteSet.cpp src/sets/UnionSet.cpp src/sets/IntersectionSet.cpp src/sets/EmptySet.cpp src/sets/UniversalSet.cpp
+example_set: examples/sets/set.cpp src/sets/IntervalSet.cpp src/sets/FiniteSet.cpp src/sets/UnionSet.cpp src/sets/IntersectionSet.cpp src/sets/EmptySet.cpp src/sets/UniversalSet.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test: $(TESTS)

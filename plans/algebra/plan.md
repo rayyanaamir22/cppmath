@@ -1,6 +1,6 @@
 # algebra plan
 
-_Last updated 2026-12-01 · status: **active**_
+_Last updated 2026-12-04 · status: **active**_
 
 Concrete polynomials: a `Polynomial<T>` type with arithmetic, evaluation, calculus and root finding. It is the computational counterpart of [abstract_algebra](../abstract_algebra/plan.md)'s planned `PolynomialRing`, which uses these polynomials as its elements. It also gives [core](../core/plan.md) a normal form for collecting like terms.
 
@@ -32,7 +32,8 @@ How it is built: [docs/architecture/algebra.md](../../docs/architecture/algebra.
 - [x] **8. Complex roots,** by Aberth's method (no eigenvalues needed).
 - [x] **9. Repeated roots:** square-free factorisation, and multiplicities.
 - [x] **10. Coefficients in run-time fields:** the polynomial carries its ring.
-- [ ] **11. Square-free factorisation in small characteristic** *(proposed)*: p-th roots of polynomials, for when the characteristic is at most the degree (today it throws). Needed for factoring over F_p and GF(pⁿ).
+- [x] **11. Square-free factorisation in characteristic p:** multiplicities that p divides, through p-th roots, for rings that provide `characteristic()` and `pth_root` (F_p does).
+- [ ] **12. Factoring over F_p** *(proposed)*: distinct-degree, then equal-degree factorisation (Cantor–Zassenhaus), giving irreducibility tests for GF(pⁿ) ([abstract_algebra](../abstract_algebra/plan.md) item 3).
 
 ## Performance
 

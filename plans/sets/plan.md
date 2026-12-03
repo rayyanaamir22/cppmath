@@ -12,7 +12,7 @@ How it is built (class hierarchy, immutability, text format): [docs/architecture
 - Operations return new sets; `toString()` text parses through core. Numbers print with `utils::format_number`.
 - `FiniteSet` is immutable through `with_element` / `without_element`.
 - Tolerance: 1e-9 for membership and equality.
-- Tests: `test_sets` (15 cases), plus `test_setexpr` in core (round-trips of this module's text). Example: `set_demo`.
+- Tests: `test_sets` (15 cases), plus `test_setexpr` in core (round-trips of this module's text). Example: `example_set`.
 
 **Known limits**
 - **Structural equality:** `equals` is structural, not set-theoretic: `{1}` ≠ `[1, 1]`, and `[0, 1] U [2, 3]` built two ways may differ.

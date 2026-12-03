@@ -4,6 +4,7 @@
 #include <random>
 #include <stdexcept>
 #include "cppmath/abstract_algebra/field/FieldCoefficients.hpp"
+#include "cppmath/algebra/roots.hpp"
 
 using namespace cppmath::abstract_algebra::example;
 using namespace cppmath::algebra;
@@ -94,4 +95,71 @@ TEST_CASE("large moduli don't overflow") {
     CHECK(f.add(a, b).int_value() == p - 3);
     CHECK(f.mul(b, f.div(f.one(), b)).int_value() == 1);
     CHECK(P::from_roots({a, b}, f) == poly(f, {2, 3, 1}));
+}
+
+namespace {
+// How many times (x - a) divides f.
+unsigned multiplicity(P f, const E& a) {
+    const P linear = P(std::vector<E>{f.ring().neg(a), f.ring().one()}, f.ring());
+    unsigned m = 0;
+    while (!f.is_zero() && (f % linear).is_zero()) {
+        f = f / linear;
+        ++m;
+    }
+    return m;
+}
+
+void check_factorisation(const P& f) {
+    const auto& ring = f.ring();
+    const auto factors = square_free_factors(f);
+    P product = P::constant(f.leading(), ring);
+    for (std::size_t a = 0; a < factors.size(); ++a) {
+        const P& g = factors[a].first;
+        CHECK(g.degree() > 0);
+        CHECK(g.leading().equals(ring.one()));
+        CHECK(gcd(g, g.derivative()) == P::constant(ring.one(), ring));          // no repeated root
+        if (a > 0) CHECK(factors[a - 1].second < factors[a].second);
+        for (std::size_t b = 0; b < a; ++b) CHECK(gcd(g, factors[b].first) == P::constant(ring.one(), ring));
+        product = product * g.pow(factors[a].second);
+    }
+    CHECK(product == f);
+    // each root of f in F_p turns up in the factor of its multiplicity
+    for (int v = 0; v < ring.characteristic(); ++v) {
+        const E a = ring.integer(v);
+        unsigned found = 0;
+        for (const auto& factor : factors)
+            if (ring.is_zero(factor.first(a))) found = factor.second;
+        CHECK(found == multiplicity(f, a));
+    }
+}
+}
+
+TEST_CASE("square-free factorisation in characteristic p") {
+    for (int p : {2, 3, 5, 7}) {
+        auto f = ring(p);
+        INFO("p = " << p);
+        const P x = P::x(f), one = P::constant(f.one(), f);
+        const auto factors = square_free_factors(x.pow(p));                     // (x^p)' = 0
+        REQUIRE(factors.size() == 1);
+        CHECK(factors[0].first == x);
+        CHECK(factors[0].second == static_cast<unsigned>(p));
+        check_factorisation(x.pow(p));
+        check_factorisation(x.pow(p * p) * (x - one));                         // multiplicity p^2
+        check_factorisation((x - one).pow(p + 1));
+        check_factorisation(x.pow(p) - x);                                     // every element, once each
+        check_factorisation((x * x + x + one).pow(p) * (x + one).pow(2 * p + 1));
+
+        std::mt19937 rng(static_cast<unsigned>(p));
+        for (int n = 0; n < 150; ++n) {
+            P g = P::constant(f.integer(1 + static_cast<int>(rng() % (p - 1))), f);
+            for (unsigned k = rng() % 4; k > 0; --k) {
+                std::vector<int> c(2 + rng() % 2);
+                for (int& v : c) v = static_cast<int>(rng() % p);
+                c.back() = 1;
+                g = g * poly(f, c).pow(1 + rng() % (2 * p + 2));
+            }
+            check_factorisation(g);
+        }
+    }
+    CHECK_THROWS_AS(square_free_factors(P::zero(ring(3))), std::invalid_argument);
 }

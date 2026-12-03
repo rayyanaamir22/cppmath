@@ -1,6 +1,7 @@
 #pragma once
 #include "cppmath/algebra/polynomial.hpp"
 #include "cppmath/core/Rational.hpp"
+#include <algorithm>
 #include <complex>
 #include <stdexcept>
 #include <type_traits>
@@ -13,37 +14,77 @@
 namespace cppmath {
 namespace algebra {
 
+namespace detail {
+// Whether a coefficient ring can tell its characteristic p and take p-th roots of its elements (see NumberRing).
+template <class Ring, class T, class = void>
+struct has_pth_roots : std::false_type {};
+template <class Ring, class T>
+struct has_pth_roots<Ring, T, std::void_t<decltype(std::declval<const Ring&>().characteristic()),
+                                          decltype(std::declval<const Ring&>().pth_root(std::declval<const T&>()))>>
+    : std::true_type {};
+
+// The polynomial whose p-th power is f, given that f' = 0, so that only powers x^(kp) occur. In characteristic p,
+// (a + b)^p = a^p + b^p, so the p-th power of the sum of c_k x^k is the sum of c_k^p x^(kp).
+template <class T, class Ring>
+Polynomial<T, Ring> pth_root(const Polynomial<T, Ring>& f, unsigned p) {
+    std::vector<T> c;
+    for (std::size_t k = 0; k * p < f.coefficients().size(); ++k) c.push_back(f.ring().pth_root(f.coefficients()[k * p]));
+    return Polynomial<T, Ring>(std::move(c), f.ring());
+}
+
+template <class T, class Ring>
+void square_free(const Polynomial<T, Ring>& f, unsigned scale, std::vector<std::pair<Polynomial<T, Ring>, unsigned>>& out) {
+    // Factors whose multiplicity m the characteristic doesn't divide: (x - a)^m has derivative m (x - a)^(m-1),
+    // so gcd(f, f') keeps each with multiplicity one less, and comparing the two sorts them by multiplicity.
+    Polynomial<T, Ring> rest = gcd(f, f.derivative());   // f itself if f' = 0
+    Polynomial<T, Ring> distinct = f.monic() / rest;     // each of those factors once
+    for (unsigned m = 1; distinct.degree() > 0; ++m) {
+        Polynomial<T, Ring> higher = gcd(distinct, rest);   // those of multiplicity above m
+        Polynomial<T, Ring> exactly = distinct / higher;
+        if (exactly.degree() > 0) out.emplace_back(std::move(exactly), m * scale);
+        rest = rest / higher;
+        distinct = std::move(higher);
+    }
+    // What is left has only factors whose multiplicity the characteristic p divides: (x - a)^p has derivative 0, so
+    // the derivative couldn't see them. It is a p-th power; factor its p-th root and multiply the multiplicities by p.
+    if (rest.degree() > 0) {
+        if constexpr (has_pth_roots<Ring, T>::value) {
+            const auto p = static_cast<unsigned>(f.ring().characteristic());
+            square_free(pth_root(rest, p), scale * p, out);
+        } else {
+            throw std::invalid_argument("square_free_factors: a factor's multiplicity is a multiple of the characteristic, "
+                                        "and the coefficient ring has no characteristic() and pth_root()");
+        }
+    }
+}
+} // namespace detail
+
 /**
  * @brief The square-free factorisation: monic, pairwise coprime factors f_m without repeated roots, such that
  *        p = leading(p) * f_1 * f_2^2 * f_3^3 * ...
  *
- * The roots of f_m are exactly the roots of p of multiplicity m. Found without knowing any root, from
- * gcd(p, p'), which keeps every root with its multiplicity lowered by one.
+ * The roots of f_m (in any extension field) are exactly the roots of p of multiplicity m. Found without knowing any
+ * root, from gcd(p, p'), which keeps every root with its multiplicity lowered by one.
+ *
+ * In characteristic p that misses factors repeated a multiple of p times: (x - a)^p has derivative 0. What is left
+ * over is then a p-th power, so the algorithm takes its p-th root and starts again. That needs the coefficient ring
+ * to provide `characteristic()` and `pth_root(a)`, as `abstract_algebra::example::FiniteFieldCoefficients` does.
  *
  * Needs an exact field (`core::Rational`, F_p, ...); it does not compile for floating-point or integer types.
  * @return the pairs (f_m, m) with f_m not constant, by ascending m; none for a constant.
- * @throws std::invalid_argument if p is zero, or the field's characteristic is at most the degree of p, where p'
- *         no longer sees every repeated root (x^p has derivative 0 in F_p).
+ * @throws std::invalid_argument if p is zero, or if a factor's multiplicity is a multiple of the characteristic and
+ *         the ring can't take p-th roots.
  * @throws std::out_of_range from `core::Rational`, if the numbers outgrow it.
  */
 template <class T, class Ring>
 std::vector<std::pair<Polynomial<T, Ring>, unsigned>> square_free_factors(const Polynomial<T, Ring>& p) {
     static_assert(!std::is_arithmetic<T>::value, "square_free_factors needs an exact field, such as core::Rational");
     if (p.is_zero()) throw std::invalid_argument("square_free_factors: the zero polynomial has no factorisation");
-    for (int n = 1; n <= p.degree(); ++n)
-        if (p.ring().is_zero(p.ring().integer(n)))
-            throw std::invalid_argument("square_free_factors: the characteristic must be 0 or exceed the degree");
-
     std::vector<std::pair<Polynomial<T, Ring>, unsigned>> factors;
-    Polynomial<T, Ring> rest = gcd(p, p.derivative());         // f_2 f_3^2 f_4^3 ...
-    Polynomial<T, Ring> distinct = p.monic() / rest;           // f_1 f_2 f_3 ...
-    for (unsigned m = 1; distinct.degree() > 0; ++m) {
-        Polynomial<T, Ring> higher = gcd(distinct, rest);      // the roots of multiplicity above m
-        Polynomial<T, Ring> exactly = distinct / higher;
-        if (exactly.degree() > 0) factors.emplace_back(std::move(exactly), m);
-        rest = rest / higher;
-        distinct = std::move(higher);
-    }
+    detail::square_free(p, 1, factors);
+    // Each round finds multiplicities the characteristic doesn't divide, and the next round multiplies by p, so no
+    // multiplicity is found twice. Sorting is all that's left.
+    std::sort(factors.begin(), factors.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
     return factors;
 }
 

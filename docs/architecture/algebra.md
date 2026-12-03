@@ -7,6 +7,7 @@ Concrete one-variable polynomials and their conversion to and from [core](core.m
 | `algebra/polynomial.hpp` | `Polynomial<T, Ring>` and `NumberRing` (header-only), `gcd`, `interpolate`; `real_roots` and `evaluate_many` for `double` |
 | `algebra/roots.hpp` | `square_free_factors`, `complex_roots`, `real_roots_with_multiplicity` |
 | `algebra/factor.hpp` | `factor`, `distinct_degree_factors`, `is_irreducible` over finite fields |
+| `algebra/factor_rational.hpp` | `factor_rational`, `is_irreducible_rational` over ℚ |
 | `algebra/expression.hpp` | `from_expression`, `to_expression`, `collect` |
 
 ## Representation
@@ -47,6 +48,16 @@ Over F_q every factorisation is computable, because x^(q^d) − x is the product
 The randomness uses a fixed seed, so results are reproducible; only the running time depends on it. `is_irreducible` uses Rabin's test instead. The tests count irreducibles by brute force against Gauss's formula (1/n) Σ μ(d) q^(n/d).
 
 A finite-field coefficient ring provides `size()` and `element(k)` on top of `characteristic()` and `pth_root`. A test ring for GF(4) checks that nothing assumes q is prime.
+
+## Factoring over ℚ
+
+`factor_rational` uses Zassenhaus's algorithm on big integers (`number_theory::BigInteger`), because the intermediate coefficients outgrow 64 bits even when the answer is small.
+1. **Square-free parts** over ℚ, with `BigRational` coefficients. Each part is scaled to a primitive integer polynomial. By Gauss's lemma, factoring that over ℤ is the same as over ℚ.
+2. **A prime p** that keeps the leading coefficient and square-freeness. Of the first few, take the one with the fewest factors mod p, since step 4 grows with that count. Then factor with `factor` over F_p.
+3. **Hensel lifting** turns f ≡ g h (mod p) into f ≡ G H (mod p^k), one p-adic digit at a time. Each step solves σh + τg ≡ e (mod p) using the Bézout coefficients of g and h. Factors are split off one at a time. The power k makes p^k exceed twice Mignotte's bound |lc| 2^n |f|₁ on the coefficients of lc times any true factor.
+4. **Recombination:** lc times the product of a subset of the lifted factors, in representatives between −p^k/2 and p^k/2, equals lc times a true factor exactly when the subset is right. Each candidate is tested by exact division, smallest subsets first. This can be exponential, but only when many factors mod p combine into few over ℚ.
+
+The tests check it on x^n − 1 for n ≤ 36, which must split into the cyclotomic polynomials Φ_d of degree φ(d), and on polynomials that split modulo every prime but not over ℚ (x⁴ + 1, Swinnerton-Dyer).
 
 ## SIMD
 

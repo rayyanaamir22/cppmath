@@ -2,7 +2,7 @@
 
 cppmath is a personal C++17 math library that grows with a math-major's coursework, and doubles as a project for learning low-level acceleration. This file states what the project is for and how the work fits together. What to do in each module lives in [`plans/<module>/plan.md`](plans/). Build instructions and conventions are in [CLAUDE.md](CLAUDE.md); an overview is in [README.md](README.md).
 
-_Last reviewed: 2026-12-03._
+_Last reviewed: 2026-12-05._
 
 ## Central goals
 
@@ -25,7 +25,7 @@ _Last reviewed: 2026-12-03._
 | `abstract_algebra` | groups, rings, fields, vector spaces, Lie algebras, quaternions | active | [plan](plans/abstract_algebra/plan.md) | [architecture](docs/architecture/abstract_algebra.md) |
 | `linalg` | vectors, matrices, decompositions; the SIMD reference module | active | [plan](plans/linalg/plan.md) | n/a |
 | `algebra` | concrete polynomials: arithmetic, roots, expression conversion | active | [plan](plans/algebra/plan.md) | [architecture](docs/architecture/algebra.md) |
-| `number_theory` | primes, gcd, modular arithmetic | active | [plan](plans/number_theory/plan.md) | n/a |
+| `number_theory` | primes, gcd, modular arithmetic, big integers | active | [plan](plans/number_theory/plan.md) | n/a |
 | `combinatorics` | counting and enumeration | early | [plan](plans/combinatorics/plan.md) | n/a |
 | `numerics` | root finding, quadrature, ODEs | early | [plan](plans/numerics/plan.md) | n/a |
 | `graph` | graphs, traversal, paths, spectra | early | [plan](plans/graph/plan.md) | n/a |
@@ -44,7 +44,7 @@ Work that spans modules, in priority order. Each step names the plan that owns i
 1. **Overload resolution** (done): several operators per symbol, chosen by sort.
 2. **A matrix interpretation** (done): matrices and vectors as expression values (`linalg/interpretation.hpp`).
 3. **Calculus:** partial derivatives, Taylor polynomials, then integration with a numerical fallback ([calculus](plans/calculus/plan.md) items 1–5, [numerics](plans/numerics/plan.md) item 2).
-4. **Polynomials** (done): `Polynomial<T>`, conversion to and from expressions, like-term collection (`algebra::collect`), real and complex roots with multiplicities ([algebra](plans/algebra/plan.md) items 1–10).
+4. **Polynomials** (done): `Polynomial<T>`, conversion to and from expressions, like-term collection (`algebra::collect`), real and complex roots with multiplicities, factoring over finite fields and ℚ ([algebra](plans/algebra/plan.md) items 1–13).
 5. **Solving:** `solve(equation, x)` that dispatches by shape:
    - linear systems → [linalg](plans/linalg/plan.md) decompositions;
    - polynomial equations → [algebra](plans/algebra/plan.md) roots;

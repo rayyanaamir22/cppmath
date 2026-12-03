@@ -1,6 +1,6 @@
 # number_theory plan
 
-_Last updated 2026-11-29 · status: **active**_
+_Last updated 2026-12-05 · status: **active**_
 
 Integers and their arithmetic: primes, divisibility, modular arithmetic and factorisation. It supplies [abstract_algebra](../abstract_algebra/plan.md) (finite fields need primality and inverses) and [combinatorics](../combinatorics/plan.md) (gcd for exact binomials), and is the natural home of an exact `Integer` for [core](../core/plan.md).
 
@@ -8,7 +8,8 @@ Integers and their arithmetic: primes, divisibility, modular arithmetic and fact
 
 - `prime.hpp`: `is_prime` (deterministic Miller–Rabin, exact for 64 bits), `generate_primes` (odd-only sieve), `next_prime`, `gcd`, `lcm`, `gcd_lcm`, `prime_factorization` (trial division).
 - `modular.hpp`: `extended_gcd`, `mul_mod`, `pow_mod`, `mod_inverse`, `chinese_remainder` (any moduli), `euler_phi`.
-- Tests: `test_prime`, `test_modular`.
+- `big_integer.hpp`, `big_rational.hpp`: `BigInteger` (any size; Knuth's long division) and `BigRational`, used by [algebra](../algebra/plan.md)'s factoring over ℚ.
+- Tests: `test_prime`, `test_modular`, `test_big_integer`.
 
 **Known limits**
 - **Slow factoring:** `prime_factorization` takes up to 2³² steps on a product of two large primes (item 4).
@@ -21,7 +22,7 @@ Integers and their arithmetic: primes, divisibility, modular arithmetic and fact
 - [x] **2. Modular arithmetic.** Done here; `FiniteField` switching to it waits on the dependency decision below.
 - [ ] **3. More arithmetic functions:** CRT and Euler φ are done; still open: Möbius μ, divisor count and sum, Jacobi/Legendre symbols, primitive roots.
 - [ ] **4. Fast primality and factoring:** deterministic Miller–Rabin is done; still open: Pollard's rho with Brent's cycle detection, a segmented sieve for large ranges.
-- [ ] **5. Exact integers (design):** an `Integer` type (arbitrary precision, or checked 64-bit first) shared with [combinatorics](../combinatorics/plan.md) and offered to [core](../core/plan.md) as an exact numeric sort (core roadmap item 5), with `Rational` on top.
+- [ ] **5. Exact integers (in part).** Done: `BigInteger` and `BigRational`, arbitrary precision. Open: Karatsuba multiplication (with a benchmark against schoolbook) for very large numbers; using them in [combinatorics](../combinatorics/plan.md) (binomials past 64 bits) and as exact sorts in [core](../core/plan.md) (item 5), where `core::Rational` is 64-bit.
 
 ## Performance
 

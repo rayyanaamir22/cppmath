@@ -74,7 +74,8 @@ Doc comments are mandatory for the public API. In VS Code the C/C++ extension (c
 
 See [docs/architecture/abstract_algebra.md](docs/architecture/abstract_algebra.md).
 - Structures are `template<typename Derived, typename ElementType>` (CRTP) and inherit `AlgebraicStructure<ElementType>`.
-- Each structure has a matching element type that inherits `AlgebraicElement<Derived, StructureType>`.
+- Elements come in two styles. Discrete structures (`FiniteGroup`, the ring and field examples) use element types that inherit `AlgebraicElement<Derived, StructureType>`. Continuous ones (`LieGroup`, `LieAlgebra`, quaternions) use plain values, compared to a tolerance.
+- Groups provide `inverse`, `equal` and `compose` at the structure level, so algorithms in `group/GroupAlgorithms.hpp` work for every group.
 - Operations are `AlgebraicOperation<ElementType, StructureType>` subclasses, exposed through pure virtual accessors (`operation()`, `addition_op()`, `multiplication_op()`, `scalar_multiplication_op()`).
 - Concrete finite structures (e.g. `FiniteField` mod p, S3) are examples. They are not part of the abstract hierarchy.
 

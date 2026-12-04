@@ -5,8 +5,8 @@
 #include <memory>
 #include <stdexcept>
 #include "cppmath/abstract_algebra/field/Field.hpp"   // first: Field.hpp and FieldElement.hpp include each other
-#include "cppmath/abstract_algebra/group/Group.hpp"
-#include "cppmath/abstract_algebra/lie/Lie.hpp"
+#include "cppmath/abstract_algebra/group/SymmetricGroup3.hpp"
+#include "cppmath/abstract_algebra/lie/Heisenberg.hpp"
 #include "cppmath/abstract_algebra/ring/Ring.hpp"
 #include "cppmath/abstract_algebra/vector/VectorSpace.hpp"
 
@@ -116,13 +116,12 @@ TEST_CASE("NumericScalarMultiplication rejects an empty scalar vector") {
 }
 
 TEST_CASE("Lie: the bracket has no identity element") {
-    HeisenbergLie h;
+    HeisenbergAlgebra h;
     CHECK_FALSE(h.bracket_op().has_identity(h));
     CHECK_THROWS_AS(h.bracket_op().identity(h), std::logic_error);
-    CHECK(h.identity().x() == 0.0);   // the zero vector is still the structure's identity()
+    CHECK(h.identity() == HeisenbergElement{0, 0, 0});   // the zero vector is still the structure's identity()
 
-    auto self = std::make_shared<HeisenbergLie>();
-    HeisenbergElement X(self, 1, 0, 0), Y(self, 0, 1, 0);
-    CHECK(X.bracket(Y, h).z() == doctest::Approx(1.0));
-    CHECK(Y.bracket(X, h).z() == doctest::Approx(-1.0));
+    const HeisenbergElement X{1, 0, 0}, Y{0, 1, 0};
+    CHECK(h.bracket(X, Y).z == doctest::Approx(1.0));
+    CHECK(h.bracket(Y, X).z == doctest::Approx(-1.0));
 }

@@ -1,4 +1,4 @@
-#include "cppmath/abstract_algebra/group/Group.hpp"
+#include "cppmath/abstract_algebra/group/SymmetricGroup3.hpp"
 #include <iostream>
 #include <memory>
 

@@ -1,7 +1,6 @@
-// Implementation for Group class
-// ... existing code ... 
+// The example group S_3
 
-#include "../../../include/cppmath/abstract_algebra/group/Group.hpp"
+#include "cppmath/abstract_algebra/group/SymmetricGroup3.hpp"
 #include <algorithm>
 #include <stdexcept>
 #include <memory>
@@ -30,7 +29,7 @@ SymmetricGroup3Element PermutationComposition::identity(const SymmetricGroup3& g
 }
 
 // --- SymmetricGroup3 ---
-SymmetricGroup3::SymmetricGroup3() : Group("S_3", 6), op_() {}
+SymmetricGroup3::SymmetricGroup3() : FiniteGroup("S_3", 6), op_() {}
 
 const cppmath::abstract_algebra::AlgebraicOperation<SymmetricGroup3Element, SymmetricGroup3>& SymmetricGroup3::operation() const { return op_; }
 bool SymmetricGroup3::is_abelian() const { return false; }

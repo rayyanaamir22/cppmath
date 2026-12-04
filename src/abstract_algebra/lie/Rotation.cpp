@@ -36,6 +36,7 @@ double SO2::inverse(const double& a) const { return wrap(-a); }
 double SO2::exp(const double& x) const { return wrap(x); }
 double SO2::log(const double& g) const { return wrap(g); }
 double SO2::distance(const double& a, const double& b) const { return std::fabs(wrap(a - b)); }
+double SO2::adjoint(const double&, const double& x) const { return x; }
 bool SO2::contains(const double& a) const { return std::isfinite(a); }
 std::vector<double> SO2::elements() const {
     std::vector<double> out;
@@ -113,6 +114,8 @@ linalg::Vector SO3::log(const geometry::Matrix3& r) const {
 }
 
 double SO3::distance(const geometry::Matrix3& a, const geometry::Matrix3& b) const { return geometry::angle_between(a, b); }
+
+linalg::Vector SO3::adjoint(const geometry::Matrix3& r, const linalg::Vector& omega) const { return geometry::apply(r, omega); }
 
 bool SO3::contains(const geometry::Matrix3& r) const {
     if (r.rows() != 3 || r.cols() != 3) return false;

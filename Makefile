@@ -19,14 +19,14 @@ TESTS = test_matrix test_graph test_root test_vector test_combo test_prime test_
 CORE_SRC = $(wildcard src/core/*.cpp) $(wildcard src/core/parse/*.cpp)
 SETS_SRC = src/sets/IntervalSet.cpp src/sets/FiniteSet.cpp src/sets/UnionSet.cpp src/sets/IntersectionSet.cpp src/sets/EmptySet.cpp src/sets/UniversalSet.cpp src/sets/PredicateSet.cpp src/sets/normal_form.cpp
 QUATERNION_SRC = src/abstract_algebra/quaternion/Quaternion.cpp
-LIE_SRC = src/abstract_algebra/lie/Rotation.cpp src/abstract_algebra/lie/Heisenberg.cpp $(QUATERNION_SRC) $(GEOMETRY_SRC)
+LIE_SRC = src/abstract_algebra/lie/Rotation.cpp src/abstract_algebra/lie/Heisenberg.cpp src/abstract_algebra/lie/DoubleCover.cpp $(QUATERNION_SRC) $(GEOMETRY_SRC)
 GEOMETRY_SRC = src/geometry/rotation.cpp src/linalg/vector.cpp
 ALGEBRA_SRC = src/algebra/polynomial.cpp src/algebra/roots.cpp src/algebra/expression.cpp src/algebra/factor_rational.cpp $(BIG_NUMBER_SRC)
 NUMBER_THEORY_SRC = src/number_theory/prime.cpp src/number_theory/modular.cpp
 BIG_NUMBER_SRC = src/number_theory/big_integer.cpp src/number_theory/big_rational.cpp
 
 # Examples: examples/<module>/[<part>/]<name>.cpp builds ./example_<name>, so the binaries sort together.
-EXAMPLES = example_field example_group example_lie example_ring example_rotation example_vector_space example_quaternion example_gimbal_lock example_core example_graph example_matrix example_ml_pipeline example_vector example_set
+EXAMPLES = example_field example_group example_lie example_ring example_adjoint example_rotation example_vector_space example_quaternion example_gimbal_lock example_core example_graph example_matrix example_ml_pipeline example_vector example_set
 
 all: $(TESTS) $(EXAMPLES)
 
@@ -34,6 +34,9 @@ example_field: examples/abstract_algebra/field/field.cpp src/abstract_algebra/fi
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 example_group: examples/abstract_algebra/group/group.cpp src/abstract_algebra/group/SymmetricGroup3.cpp
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+example_adjoint: examples/abstract_algebra/lie/adjoint.cpp $(LIE_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 example_rotation: examples/abstract_algebra/lie/rotation.cpp $(LIE_SRC)

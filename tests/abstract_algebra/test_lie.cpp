@@ -4,6 +4,8 @@
 #include <cmath>
 #include <random>
 #include <stdexcept>
+#include "cppmath/abstract_algebra/group/GroupAlgorithms.hpp"
+#include "cppmath/abstract_algebra/lie/DoubleCover.hpp"
 #include "cppmath/abstract_algebra/lie/Heisenberg.hpp"
 #include "cppmath/abstract_algebra/lie/LieAlgorithms.hpp"
 #include "cppmath/abstract_algebra/lie/Rotation.hpp"
@@ -163,4 +165,123 @@ TEST_CASE("integrating a body-frame angular velocity") {
     CHECK(so3.distance(fine, coarse) <= 1e-3);
     CHECK(so3.contains(integrate(so3, so3.identity(), varying, 0, 100, 100000)));   // no drift off the group
     CHECK_THROWS_AS(integrate(so3, so3.identity(), varying, 0, 1, 0), std::invalid_argument);
+}
+
+namespace {
+// The largest difference between two matrices of the same shape.
+double max_diff(const cppmath::linalg::Matrix<double>& a, const cppmath::linalg::Matrix<double>& b) {
+    double worst = 0;
+    for (std::size_t i = 0; i < a.rows(); ++i)
+        for (std::size_t j = 0; j < a.cols(); ++j) worst = std::max(worst, std::fabs(a(i, j) - b(i, j)));
+    return worst;
+}
+template <class G>
+double bch_error(const G& group, const typename G::algebra_element& x, const typename G::algebra_element& y, unsigned order) {
+    const auto& a = group.algebra();
+    return a.norm(a.subtract(group.log(group.compose(group.exp(x), group.exp(y))), bch(a, x, y, order)));
+}
+}
+
+TEST_CASE("d. Baker-Campbell-Hausdorff") {
+    HeisenbergGroup h;
+    const HeisenbergAlgebra& a = h.algebra();
+    for (int n = 0; n < 50; ++n) {                         // nilpotent: exact from order 2, however large X and Y are
+        const HeisenbergElement x{uniform(-20, 20), uniform(-20, 20), uniform(-20, 20)}, y{uniform(-20, 20), uniform(-20, 20), 0};
+        CHECK(bch_error(h, x, y, 1) > 1e-6);
+        for (unsigned order : {2u, 3u, 4u}) CHECK(bch_error(h, x, y, order) <= 1e-9 * (1 + a.norm(x) * a.norm(y)));
+    }
+    // so(3) and su(2): halving X and Y divides the error of order n by about 2^(n+1)
+    SO3 so3;
+    UnitQuaternions su2;
+    for (int n = 0; n < 20; ++n) {
+        const Vector x = random_vector(1), y = random_vector(1);
+        for (unsigned order = 1; order <= 4; ++order) {
+            const double big = bch_error(so3, x * 0.04, y * 0.04, order), small = bch_error(so3, x * 0.02, y * 0.02, order);
+            if (order > 1) CHECK(big < bch_error(so3, x * 0.04, y * 0.04, order - 1));   // each order improves
+            CHECK(small <= big / std::pow(2.0, order + 1) * 1.6 + 1e-15);
+        }
+        const Q p = Q::pure(x) * 0.03, q = Q::pure(y) * 0.03;
+        CHECK(bch_error(su2, p, q, 4) < bch_error(su2, p, q, 2));
+        CHECK(bch_error(su2, p, q, 4) < 1e-8);
+    }
+    CHECK_THROWS_AS(bch(so3.algebra(), Vector{1, 0, 0}, Vector{0, 1, 0}, 5), std::invalid_argument);
+}
+
+TEST_CASE("e. adjoint representations and the Killing form") {
+    const SO3Algebra so3a;
+    const SU2Algebra su2a;
+    const HeisenbergAlgebra ha;
+    cppmath::linalg::Matrix<double> minus2(3, 3), minus8(3, 3), zero(3, 3);
+    for (std::size_t i = 0; i < 3; ++i) { minus2(i, i) = -2; minus8(i, i) = -8; }
+    CHECK(max_diff(killing_form(so3a), minus2) <= 1e-15);   // negative definite: SO(3) is compact
+    CHECK(max_diff(killing_form(su2a), minus8) <= 1e-15);   // the same algebra with the bracket doubled
+    CHECK(max_diff(killing_form(ha), zero) == 0);           // nilpotent
+    CHECK(killing(SO2Algebra(), 1.0, 2.0) == 0);
+
+    for (int n = 0; n < 30; ++n) {
+        const Vector x = random_vector(2), y = random_vector(2), z = random_vector(2);
+        // ad is a homomorphism into matrices, and the Killing form is invariant
+        const auto lhs = ad_matrix(so3a, so3a.bracket(x, y));
+        const auto rhs = ad_matrix(so3a, x) * ad_matrix(so3a, y);
+        const auto rhs2 = ad_matrix(so3a, y) * ad_matrix(so3a, x);
+        for (std::size_t i = 0; i < 3; ++i)
+            for (std::size_t j = 0; j < 3; ++j) CHECK(lhs(i, j) == doctest::Approx(rhs(i, j) - rhs2(i, j)));
+        CHECK(killing(so3a, so3a.bracket(z, x), y) + killing(so3a, x, so3a.bracket(z, y)) == doctest::Approx(0).epsilon(1e-12).scale(100));
+    }
+
+    SO3 so3;
+    UnitQuaternions su2;
+    HeisenbergGroup h;
+    for (int n = 0; n < 50; ++n) {
+        const Matrix3 g = so3.exp(random_vector(2)), k = so3.exp(random_vector(2));
+        const Vector x = random_vector(2), y = random_vector(2);
+        // exact adjoint against its definition
+        const Vector exact = so3.adjoint(g, x), numeric = numerical_adjoint(so3, g, x);
+        for (std::size_t i = 0; i < 3; ++i) CHECK(exact[i] == doctest::Approx(numeric[i]).epsilon(1e-7));
+        // Ad_g is an automorphism; Ad_{gk} = Ad_g Ad_k; g exp(X) g⁻¹ = exp(Ad_g X)
+        const Vector b1 = so3.adjoint(g, so3.algebra().bracket(x, y)), b2 = so3.algebra().bracket(so3.adjoint(g, x), so3.adjoint(g, y));
+        for (std::size_t i = 0; i < 3; ++i) CHECK(b1[i] == doctest::Approx(b2[i]));
+        CHECK(max_diff(adjoint_matrix(so3, so3.compose(g, k)), adjoint_matrix(so3, g) * adjoint_matrix(so3, k)) <= 1e-12);
+        CHECK(so3.equal(so3.compose(so3.compose(g, so3.exp(x)), so3.inverse(g)), so3.exp(so3.adjoint(g, x))));
+
+        const Q q = su2.exp(Q::pure(random_vector(1.5))), v = Q::pure(random_vector(2));
+        CHECK(su2.adjoint(q, v).approx_equal(numerical_adjoint(su2, q, v), 1e-8));
+        const HeisenbergGroupElement hg{uniform(-3, 3), uniform(-3, 3), uniform(-3, 3)};
+        const HeisenbergElement hx{uniform(-3, 3), uniform(-3, 3), uniform(-3, 3)};
+        const auto he = h.adjoint(hg, hx), hn = numerical_adjoint(h, hg, hx);
+        CHECK(he.z == doctest::Approx(hn.z).epsilon(1e-8));
+    }
+    // ad is the derivative of Ad: (Ad_exp(hY) X - X)/h tends to [Y, X]
+    const Vector x{0.3, -1, 0.5}, y{1, 0.2, -0.4};
+    const double step = 1e-6;
+    const Vector difference = (so3.adjoint(so3.exp(y * step), x) - x) / step, bracket = so3.algebra().bracket(y, x);
+    for (std::size_t i = 0; i < 3; ++i) CHECK(difference[i] == doctest::Approx(bracket[i]).epsilon(1e-5));
+}
+
+TEST_CASE("f. the double cover SU(2) -> SO(3)") {
+    UnitQuaternions su2;
+    SO3 so3;
+    std::vector<Q> units;
+    for (int n = 0; n < 10; ++n) units.push_back(su2.exp(Q::pure(random_vector(2))));
+    units.push_back(Q(-1));
+    CHECK(is_homomorphism(su2, so3, double_cover, units));
+    CHECK(is_lie_algebra_homomorphism(su2.algebra(), so3.algebra(), double_cover_algebra, random_elements(su2.algebra(), 6, 2)));
+    // q and -q: the kernel is {1, -1}
+    for (const Q& q : units) CHECK(so3.equal(double_cover(q), double_cover(-q)));
+    const auto in_kernel = kernel(su2, so3, double_cover);   // among the sample Q₈
+    REQUIRE(in_kernel.size() == 2);
+    CHECK(in_kernel[0] == Q(1));
+    CHECK(in_kernel[1] == Q(-1));
+    // the differential is v -> 2v, and the group map follows the algebra map: f(exp v) = exp(df v)
+    for (const auto& v : random_elements(su2.algebra(), 10, 1.4)) {
+        const Vector d = differential(su2, so3, double_cover, v), expected = double_cover_algebra(v);
+        for (std::size_t i = 0; i < 3; ++i) CHECK(d[i] == doctest::Approx(expected[i]).epsilon(1e-8));
+        CHECK(so3.equal(double_cover(su2.exp(v)), so3.exp(double_cover_algebra(v))));
+    }
+    // q -> the rotation of q²: it fixes the identity, but (pq)² differs from p²q², so it is not a homomorphism
+    const auto not_hom = [](const Q& q) { return double_cover(q * q); };
+    CHECK_FALSE(is_homomorphism(su2, so3, not_hom, units));
+    // SO(2) -> SO(3), rotations about z, is a homomorphism
+    SO2 so2;
+    CHECK(is_homomorphism(so2, so3, [](double t) { return cppmath::geometry::rotation_z(t); }, so2.elements()));
 }

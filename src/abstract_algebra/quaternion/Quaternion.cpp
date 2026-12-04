@@ -187,6 +187,11 @@ double UnitQuaternions::distance(const Quaternion& a, const Quaternion& b) const
     return std::atan2(std::hypot(d.x(), std::hypot(d.y(), d.z())), d.w());
 }
 
+Quaternion UnitQuaternions::adjoint(const Quaternion& q, const Quaternion& v) const {
+    const Quaternion r = q * Quaternion(0, v.x(), v.y(), v.z()) * q.inverse();
+    return {0, r.x(), r.y(), r.z()};   // the real part is 0 up to rounding; keep it exactly 0
+}
+
 bool UnitQuaternions::contains(const Quaternion& q) const { return std::fabs(q.norm() - 1) <= tolerance(); }
 
 std::vector<Quaternion> UnitQuaternions::elements() const {

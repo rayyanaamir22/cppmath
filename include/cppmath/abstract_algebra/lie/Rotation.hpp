@@ -44,6 +44,8 @@ public:
     double log(const double& g) const override;
     /** @brief The angle between the two rotations, in [0, π]. */
     double distance(const double& a, const double& b) const override;
+    /** @brief x itself: SO(2) is abelian, so conjugating changes nothing. */
+    double adjoint(const double& g, const double& x) const override;
     /** @brief Whether the angle is finite. */
     bool contains(const double& a) const override;
     /** @brief A sample: multiples of π/4. */
@@ -96,6 +98,8 @@ public:
     linalg::Vector log(const geometry::Matrix3& r) const override;
     /** @brief The angle of the rotation from a to b, in [0, π]. @throws std::invalid_argument unless both are 3 × 3. */
     double distance(const geometry::Matrix3& a, const geometry::Matrix3& b) const override;
+    /** @brief R ω: the angular velocity ω turned by R (since R hat(ω) Rᵀ = hat(R ω)). @throws std::invalid_argument on wrong sizes. */
+    linalg::Vector adjoint(const geometry::Matrix3& r, const linalg::Vector& omega) const override;
     /** @brief Whether r is 3 × 3, orthogonal and of determinant 1, each to within 1e-9. */
     bool contains(const geometry::Matrix3& r) const override;
     /** @brief A sample: the identity and quarter and half turns about each axis. */

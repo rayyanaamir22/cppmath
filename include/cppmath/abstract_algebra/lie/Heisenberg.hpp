@@ -69,6 +69,8 @@ public:
     HeisenbergElement log(const HeisenbergGroupElement& g) const override;
     /** @brief The Euclidean distance between the entries. */
     double distance(const HeisenbergGroupElement& a, const HeisenbergGroupElement& b) const override;
+    /** @brief g X g⁻¹ = (x, y, z + a y - b x) for g = (a, b, c): only the central coordinate moves. */
+    HeisenbergElement adjoint(const HeisenbergGroupElement& g, const HeisenbergElement& x) const override;
     /** @brief Whether every entry is finite. */
     bool contains(const HeisenbergGroupElement& g) const override;
     /** @brief A sample: the 27 elements with entries in {-1, 0, 1}. */

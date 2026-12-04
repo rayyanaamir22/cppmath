@@ -93,3 +93,25 @@ TEST_CASE("generic algorithms agree across representations") {
     CHECK(so3.equal(commutator(so3, ra, rb), commutator(su2, qa, qb).to_matrix()));
     CHECK(so3.equal(conjugate(so3, ra, rb), conjugate(su2, qa, qb).to_matrix()));
 }
+
+TEST_CASE("homomorphisms and kernels of finite groups") {
+    SymmetricGroup3 s3;
+    QuaternionGroup q8;
+    // the sign of a permutation, into {1, -1} inside Q₈
+    const auto sign = [](const SymmetricGroup3Element& p) {
+        const auto& v = p.permutation();
+        int inversions = 0;
+        for (int i = 0; i < 3; ++i)
+            for (int j = i + 1; j < 3; ++j) inversions += v[i] > v[j];
+        return inversions % 2 ? Q(-1) : Q(1);
+    };
+    CHECK(is_homomorphism(s3, q8, sign, s3.elements()));
+    CHECK(kernel(s3, q8, sign).size() == 3);              // the alternating group A₃
+    const auto not_hom = [](const SymmetricGroup3Element& p) { return p.permutation()[0] == 0 ? Q(1) : Q::i(); };
+    CHECK_FALSE(is_homomorphism(s3, q8, not_hom, s3.elements()));
+    // conjugation by a fixed element is a homomorphism (an inner automorphism) with trivial kernel
+    const auto g = q8.elements()[2];
+    const auto inner = [&](const Q& a) { return conjugate(q8, g, a); };
+    CHECK(is_homomorphism(q8, q8, inner, q8.elements()));
+    CHECK(kernel(q8, q8, inner).size() == 1);
+}

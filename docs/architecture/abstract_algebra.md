@@ -64,6 +64,14 @@ A finite group of plain values is fine too: `example::QuaternionGroup` (Q₈) is
   - `check_lie_axioms`: bilinearity, antisymmetry and Jacobi on samples.
   - `body_velocity`: log(c(t)⁻¹ c(t + h))/h, a curve's velocity moved back to the identity.
   - `integrate`: g ← g·exp(ω dt), with ω at the step's midpoint. The result stays in the group however long it runs, and it is exact for constant ω because t ↦ exp(tω) is a one-parameter subgroup. `example_rotation` compares it with integrating Euler angles near gimbal lock.
+- **Structure** (`lie/LieAlgorithms.hpp`, `lie/DoubleCover.hpp`):
+  - `bch`: the Baker–Campbell–Hausdorff series to order 4. On a nilpotent algebra (Heisenberg) order 2 is exact.
+  - `LieGroup::adjoint`: Ad_g, exact in every group (R ω for SO(3), q v q⁻¹ for SU(2)). `numerical_adjoint` computes it from its definition, as a check.
+  - `ad_matrix` and `adjoint_matrix`: the two adjoint representations, as matrices in the algebra's basis.
+  - `killing` and `killing_form`: −2I on so(3), −8I on su(2) (its bracket is doubled), 0 on the Heisenberg algebra.
+  - `is_homomorphism` and `kernel`: for any groups, so they also apply to finite ones (sign: S₃ → {±1}, kernel A₃).
+  - `differential` and `is_lie_algebra_homomorphism`: the algebra side of a homomorphism.
+  - `double_cover` (SU(2) → SO(3), kernel {±1}) and `double_cover_algebra` (v ↦ 2v): `example_adjoint` shows the lift of a 360° turn ending at −1.
 - **Saving boilerplate:** `LieBracket` and `LieGroupProduct` wrap a function as an `AlgebraicOperation`, so a new algebra or group doesn't need its own operation class.
 
 ## Quaternions

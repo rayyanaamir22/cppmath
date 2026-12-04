@@ -55,5 +55,36 @@ bool check_group_axioms(const G& group, const std::vector<typename G::element_ty
     return true;
 }
 
+/**
+ * @brief Whether f: G → H respects the operations on these samples: f(ab) = f(a) f(b) for every pair, and f(e) = e.
+ *
+ * @param from    the group G.
+ * @param to      the group H.
+ * @param f       the map, from G's elements to H's.
+ * @param samples elements of G to check on (all of them, for a finite G, to prove it).
+ */
+template <class G, class H, class F>
+bool is_homomorphism(const G& from, const H& to, F f, const std::vector<typename G::element_type>& samples) {
+    if (!to.equal(f(from.identity()), to.identity())) return false;
+    for (const auto& a : samples)
+        for (const auto& b : samples)
+            if (!to.equal(f(from.compose(a, b)), to.compose(f(a), f(b)))) return false;
+    return true;
+}
+
+/**
+ * @brief The elements of G that f sends to the identity of H: the kernel of a homomorphism, a normal subgroup.
+ *
+ * Looks through `from.elements()`: for a finite group that is the kernel; for an infinite one, only the kernel's
+ * elements among the sample.
+ */
+template <class G, class H, class F>
+std::vector<typename G::element_type> kernel(const G& from, const H& to, F f) {
+    std::vector<typename G::element_type> out;
+    for (const auto& a : from.elements())
+        if (to.equal(f(a), to.identity())) out.push_back(a);
+    return out;
+}
+
 } // namespace abstract_algebra
 } // namespace cppmath

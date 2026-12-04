@@ -38,6 +38,10 @@ double HeisenbergGroup::distance(const HeisenbergGroupElement& a, const Heisenbe
     return std::hypot(a.x - b.x, std::hypot(a.y - b.y, a.z - b.z));
 }
 
+HeisenbergElement HeisenbergGroup::adjoint(const HeisenbergGroupElement& g, const HeisenbergElement& x) const {
+    return {x.x, x.y, x.z + g.x * x.y - g.y * x.x};   // g X g⁻¹ as matrices
+}
+
 bool HeisenbergGroup::contains(const HeisenbergGroupElement& g) const {
     return std::isfinite(g.x) && std::isfinite(g.y) && std::isfinite(g.z);
 }

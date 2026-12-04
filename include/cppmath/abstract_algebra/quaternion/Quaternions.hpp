@@ -124,6 +124,8 @@ public:
     Quaternion log(const Quaternion& q) const override;
     /** @brief The angle between a and b on the 3-sphere, in [0, π] (so distance(q, -q) = π). */
     double distance(const Quaternion& a, const Quaternion& b) const override;
+    /** @brief q v q⁻¹, which rotates the vector part of v. */
+    Quaternion adjoint(const Quaternion& q, const Quaternion& v) const override;
     /** @brief Whether the norm is 1, to within the tolerance. */
     bool contains(const Quaternion& q) const override;
     /** @brief A sample: the quaternion group Q₈ = {±1, ±i, ±j, ±k}, a finite subgroup. */

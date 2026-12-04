@@ -78,6 +78,13 @@ public:
     virtual algebra_element log(const Element& g) const = 0;
     /** @brief A distance between elements, zero exactly for equal ones. */
     virtual double distance(const Element& a, const Element& b) const = 0;
+    /**
+     * @brief The adjoint action Ad_g(X): the velocity of t ↦ g exp(tX) g⁻¹ at 0, that is, X seen from the frame g.
+     *
+     * For a matrix group it is g X g⁻¹. Ad_g is a Lie algebra automorphism, Ad_{gh} = Ad_g Ad_h, and
+     * g exp(X) g⁻¹ = exp(Ad_g X).
+     */
+    virtual algebra_element adjoint(const Element& g, const algebra_element& x) const = 0;
 
     /// The dimension of the group as a manifold, which is that of its algebra.
     std::size_t dimension() const { return algebra().dimension(); }

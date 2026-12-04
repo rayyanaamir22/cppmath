@@ -12,30 +12,34 @@ endif
 BENCHMARKS := $(patsubst benchmarks/%.cpp,benchmarks/%,$(wildcard benchmarks/*/*.cpp))
 
 # Define groups - manually list tests for now (can be automated later)
-TESTS = test_matrix test_graph test_root test_vector test_combo test_prime test_finite_field test_structures test_sets test_field_interpretation test_diff test_modular test_big_integer test_polynomial test_roots test_factor test_factor_rational test_field_polynomial test_quaternion test_rotation \
+TESTS = test_matrix test_graph test_root test_vector test_combo test_prime test_finite_field test_structures test_sets test_field_interpretation test_diff test_modular test_big_integer test_polynomial test_roots test_factor test_factor_rational test_field_polynomial test_quaternion test_group test_lie test_rotation \
 	test_signature test_expression test_traversal test_evaluate test_binders test_simplify test_setexpr test_parser test_syntax test_semantics test_linear test_category test_normal_form
 # Source groups. core is linked as a whole: its pieces depend on each other (the
 # printer behind Expression::toString, the Signature behind the builders, ...).
 CORE_SRC = $(wildcard src/core/*.cpp) $(wildcard src/core/parse/*.cpp)
 SETS_SRC = src/sets/IntervalSet.cpp src/sets/FiniteSet.cpp src/sets/UnionSet.cpp src/sets/IntersectionSet.cpp src/sets/EmptySet.cpp src/sets/UniversalSet.cpp src/sets/PredicateSet.cpp src/sets/normal_form.cpp
 QUATERNION_SRC = src/abstract_algebra/quaternion/Quaternion.cpp
+LIE_SRC = src/abstract_algebra/lie/Rotation.cpp src/abstract_algebra/lie/Heisenberg.cpp $(QUATERNION_SRC) $(GEOMETRY_SRC)
 GEOMETRY_SRC = src/geometry/rotation.cpp src/linalg/vector.cpp
 ALGEBRA_SRC = src/algebra/polynomial.cpp src/algebra/roots.cpp src/algebra/expression.cpp src/algebra/factor_rational.cpp $(BIG_NUMBER_SRC)
 NUMBER_THEORY_SRC = src/number_theory/prime.cpp src/number_theory/modular.cpp
 BIG_NUMBER_SRC = src/number_theory/big_integer.cpp src/number_theory/big_rational.cpp
 
 # Examples: examples/<module>/[<part>/]<name>.cpp builds ./example_<name>, so the binaries sort together.
-EXAMPLES = example_field example_group example_lie example_ring example_vector_space example_quaternion example_gimbal_lock example_core example_graph example_matrix example_ml_pipeline example_vector example_set
+EXAMPLES = example_field example_group example_lie example_ring example_rotation example_vector_space example_quaternion example_gimbal_lock example_core example_graph example_matrix example_ml_pipeline example_vector example_set
 
 all: $(TESTS) $(EXAMPLES)
 
 example_field: examples/abstract_algebra/field/field.cpp src/abstract_algebra/field/Field.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_group: examples/abstract_algebra/group/group.cpp src/abstract_algebra/group/Group.cpp
+example_group: examples/abstract_algebra/group/group.cpp src/abstract_algebra/group/SymmetricGroup3.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_lie: examples/abstract_algebra/lie/lie.cpp src/abstract_algebra/lie/Lie.cpp
+example_rotation: examples/abstract_algebra/lie/rotation.cpp $(LIE_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+example_lie: examples/abstract_algebra/lie/lie.cpp src/abstract_algebra/lie/Heisenberg.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 example_ring: examples/abstract_algebra/ring/ring.cpp src/abstract_algebra/ring/Ring.cpp
@@ -105,7 +109,7 @@ test_signature: tests/core/test_signature.cpp $(CORE_SRC) $(SETS_SRC)
 test_field_interpretation: tests/abstract_algebra/field/test_field_interpretation.cpp src/abstract_algebra/field/Field.cpp src/abstract_algebra/field/FieldInterpretation.cpp $(CORE_SRC) $(SETS_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_structures: tests/abstract_algebra/test_structures.cpp src/abstract_algebra/field/Field.cpp src/abstract_algebra/group/Group.cpp src/abstract_algebra/lie/Lie.cpp src/abstract_algebra/ring/Ring.cpp src/abstract_algebra/vector/VectorSpace.cpp
+test_structures: tests/abstract_algebra/test_structures.cpp src/abstract_algebra/field/Field.cpp src/abstract_algebra/group/SymmetricGroup3.cpp src/abstract_algebra/lie/Heisenberg.cpp src/abstract_algebra/ring/Ring.cpp src/abstract_algebra/vector/VectorSpace.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_sets: tests/sets/test_sets.cpp $(SETS_SRC)
@@ -133,6 +137,12 @@ test_setexpr: tests/core/test_setexpr.cpp src/calculus/diff.cpp $(CORE_SRC) $(SE
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_quaternion: tests/abstract_algebra/test_quaternion.cpp $(QUATERNION_SRC) $(GEOMETRY_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_group: tests/abstract_algebra/test_group.cpp src/abstract_algebra/group/SymmetricGroup3.cpp $(LIE_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_lie: tests/abstract_algebra/test_lie.cpp $(LIE_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_rotation: tests/geometry/test_rotation.cpp $(GEOMETRY_SRC)

@@ -127,5 +127,15 @@ inline Quaternion operator*(double s, const Quaternion& q) { return q * s; }
  */
 Quaternion slerp(const Quaternion& a, const Quaternion& b, double t);
 
+/** @brief The exponential e^q = e^w (cos|v| + sin|v| v/|v|), for q = w + v with v pure. exp(p + q) = exp(p) exp(q) only when pq = qp. */
+Quaternion exp(const Quaternion& q);
+/**
+ * @brief The principal logarithm: ln|q| + θ v/|v| with θ in [0, π], so that exp(log q) = q.
+ *
+ * For a negative real q every direction works; this returns ln|q| + πi.
+ * @throws std::invalid_argument for 0.
+ */
+Quaternion log(const Quaternion& q);
+
 } // namespace abstract_algebra
 } // namespace cppmath

@@ -1,5 +1,5 @@
 #pragma once
-#include "../AlgebraicElement.hpp"
+#include "cppmath/abstract_algebra/AlgebraicElement.hpp"
 
 namespace cppmath {
 namespace abstract_algebra {

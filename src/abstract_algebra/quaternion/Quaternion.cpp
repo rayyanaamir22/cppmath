@@ -121,6 +121,23 @@ std::string Quaternion::toString() const {
     return out + ")";
 }
 
+Quaternion exp(const Quaternion& q) {
+    const double s = std::hypot(q.x(), std::hypot(q.y(), q.z()));
+    const double scale = std::exp(q.w());
+    if (s == 0) return Quaternion(scale);
+    const double f = scale * std::sin(s) / s;
+    return {scale * std::cos(s), q.x() * f, q.y() * f, q.z() * f};
+}
+
+Quaternion log(const Quaternion& q) {
+    if (q == Quaternion(0)) throw std::invalid_argument("log: the quaternion is 0");
+    const double s = std::hypot(q.x(), std::hypot(q.y(), q.z()));
+    const double real = std::log(q.norm());
+    if (s == 0) return q.w() > 0 ? Quaternion(real) : Quaternion(real, 3.14159265358979323846, 0, 0);
+    const double f = std::atan2(s, q.w()) / s;   // the angle θ in [0, π] with q = |q| (cos θ + sin θ v/|v|)
+    return {real, q.x() * f, q.y() * f, q.z() * f};
+}
+
 Quaternion slerp(const Quaternion& a, const Quaternion& b, double t) {
     const Quaternion p = a.normalized();
     Quaternion q = b.normalized();
@@ -146,16 +163,51 @@ std::vector<Quaternion> Quaternions::elements() const {
             Quaternion::j(), -Quaternion::j(), Quaternion::k(), -Quaternion::k()};
 }
 
-UnitQuaternions::UnitQuaternions(double tolerance) : Group("Sp(1)", 0), tolerance_(tolerance) {
-    if (!(tolerance >= 0)) throw std::invalid_argument("UnitQuaternions: the tolerance must not be negative");
+SU2Algebra::SU2Algebra()
+    : LieAlgebra("su(2)", 0), bracket_("SU2Bracket", [](const Quaternion& p, const Quaternion& q) { return p * q - q * p; }) {}
+
+Quaternion SU2Algebra::from_coordinates(const std::vector<double>& c) const {
+    if (c.size() != 3) throw std::invalid_argument("su(2): needs 3 coordinates");
+    return {0, c[0], c[1], c[2]};
 }
 
-bool UnitQuaternions::contains(const Quaternion& q) const { return std::fabs(q.norm() - 1) <= tolerance_; }
+bool SU2Algebra::contains(const Quaternion& q) const { return q.w() == 0 && LieAlgebra::contains(q); }
+
+UnitQuaternions::UnitQuaternions(double tolerance) : LieGroup("Sp(1)", tolerance) {}
+
+Quaternion UnitQuaternions::exp(const Quaternion& v) const { return abstract_algebra::exp(Quaternion(0, v.x(), v.y(), v.z())); }
+
+Quaternion UnitQuaternions::log(const Quaternion& q) const {
+    const Quaternion l = abstract_algebra::log(q.normalized());
+    return {0, l.x(), l.y(), l.z()};
+}
+
+double UnitQuaternions::distance(const Quaternion& a, const Quaternion& b) const {
+    const Quaternion d = a.conjugate() * b;   // the rotation from a to b, so its angle from 1
+    return std::atan2(std::hypot(d.x(), std::hypot(d.y(), d.z())), d.w());
+}
+
+bool UnitQuaternions::contains(const Quaternion& q) const { return std::fabs(q.norm() - 1) <= tolerance(); }
 
 std::vector<Quaternion> UnitQuaternions::elements() const {
     return {Quaternion(1), Quaternion(-1), Quaternion::i(), -Quaternion::i(),
             Quaternion::j(), -Quaternion::j(), Quaternion::k(), -Quaternion::k()};
 }
+
+namespace example {
+
+bool QuaternionGroup::contains(const Quaternion& q) const {
+    for (const Quaternion& e : elements())
+        if (e == q) return true;
+    return false;
+}
+
+std::vector<Quaternion> QuaternionGroup::elements() const {
+    return {Quaternion(1), Quaternion(-1), Quaternion::i(), -Quaternion::i(),
+            Quaternion::j(), -Quaternion::j(), Quaternion::k(), -Quaternion::k()};
+}
+
+} // namespace example
 
 } // namespace abstract_algebra
 } // namespace cppmath

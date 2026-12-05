@@ -43,7 +43,7 @@ How each finished item works is in the [architecture doc](../../docs/architectur
 - [ ] **12. Symbolic integration:** `integral` is evaluated numerically; antiderivatives belong to [calculus](../calculus/plan.md) item 5.
 - [x] **14. LaTeX syntax** (issue #17): `parse::LatexParser` and `latex()`, round-tripping; still open: `\forall`/`\exists`, `\lambda`, `\begin{cases}` as `if`. (Inverse functions: item 15.)
 - [x] **15. Pattern matching and inverse trigonometry** for [identities](../identities/plan.md): `core/Match.hpp`; `asin acos atan` (`\arcsin`, `\sin^{-1}`), with exact values; `simplify` decides numeric comparisons and exact log ratios.
-- [x] **16. Derivatives of unknown functions:** the `diff(y, x, ...)` operator (a multi-index, for ODEs and PDEs), `\frac{dy}{dx}` and `\partial` in LaTeX, primes in identifiers (`y'`), for [diffeq](../diffeq/plan.md).
+- [x] **16. Derivatives of unknown functions:** the `diff(y, x, ...)` operator (a multi-index, for ODEs and PDEs), `\frac{dy}{dx}` and `\partial` in LaTeX, primes in identifiers (`y'`), for [diffeq](../diffeq/plan.md). Also `sinh`, `cosh` (separation of variables) and `0 / x → 0` in `simplify`.
 - [ ] **13. Set equality** *(proposed)*: `=` on sets is structural, so `{1} = [1, 1]` is false. `sets::equivalent` could now decide it properly.
 
 ## Performance

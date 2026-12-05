@@ -11,7 +11,7 @@ namespace core {
  * and a few functions); the input is never modified.
  *
  *  - **Identities:** `x+0 → x`, `x-0 → x`, `0-x → -x`, `x*1 → x`, `x*0 → 0`, `x*(-1) → -x`,
- *    `x/1 → x`, `x/x → 1`, `x^1 → x`, `x^0 → 1`, `1^x → 1`, `x-x → 0`, `-(-x) → x`.
+ *    `x/1 → x`, `x/x → 1`, `0/x → 0`, `x^1 → x`, `x^0 → 1`, `1^x → 1`, `x-x → 0`, `-(-x) → x`.
  *  - **Signs:** negations are pulled outward and cancelled: `x+(-y) → x-y`, `x-(-y) → x+y`,
  *    `(-x)*y → -(x*y)`, `(-x)*(-y) → x*y`, `x/(-y) → -(x/y)`.
  *  - **Constant folding** (only when the result is finite): `+ - * neg` of numbers; `/` when it

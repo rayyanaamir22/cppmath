@@ -35,13 +35,29 @@ How it is built: [docs/architecture/diffeq.md](../../docs/architecture/diffeq.md
 
 ## PDEs
 
-- **Representation and classification:** the same `diff` node with several independent variables (`u_t = k u_{xx}`).
-  - Classified by order and linearity.
-  - For second order, the principal part's discriminant B² − AC makes it elliptic, parabolic or hyperbolic. It is computed symbolically, so it may vary with position.
-- **Method of lines:** finite differences in space turn a PDE into an ODE system in t for item 3 (or item 8, since heat equations are stiff and want banded LU). The stencil u[i−1] − 2u[i] + u[i+1] is the natural SIMD kernel, with a scalar path and a benchmark.
-- **Characteristics** (first-order PDEs): the characteristic curves solve an ODE system (items 3 and 5).
-- **Separation of variables:** u = X(x) T(t) gives ODEs and a Sturm–Liouville eigenproblem. Fourier coefficients need quadrature ([numerics](../numerics/plan.md) item 2).
+Partial differential equations share the `diff` node (several independent variables), `differentiate` with dependencies, and the vector-state integrators. They are solved numerically on grids, or exactly by separation of variables and characteristics.
+
+- [x] **P1. Representation and classification:**
+  - `Pde`, with mixed partials in a canonical order (Clairaut);
+  - subscript sugar `u_t`, `u_xx`;
+  - order, linearity, and for second order the type (elliptic, parabolic or hyperbolic, from B² − AC, which may depend on position);
+  - `PdeProblem` with a domain, initial conditions, and Dirichlet, Neumann or periodic boundaries.
+- [x] **P2. Finite-difference building blocks:** the second-difference stencil with AVX and NEON paths (test against the scalar path, `bench_stencil`), and a tridiagonal (Thomas) solver.
+- [x] **P3. Method of lines** for 1-D evolution equations (heat, wave, advection–diffusion), through Dormand–Prince, with Crank–Nicolson for linear parabolic equations, which are stiff for explicit methods.
+- [x] **P4. Poisson and Laplace in 2-D:** the 5-point stencil, red–black SOR. (Its sweeps stride by 2, so they stay scalar; the 1-D stencil is the SIMD kernel.)
+- [x] **P5. Separation of variables:** heat, wave and Laplace on intervals and rectangles.
+  - Coefficients read off exactly for finite combinations of eigenfunctions, or found in closed form (n symbolic) or numerically (Gauss–Kronrod).
+  - Each mode is verified by substitution.
+- [x] **P6. Characteristics:**
+  - linear first-order equations: exact for constant coefficients; through `solve_ode` for variable ones;
+  - quasilinear equations traced numerically, with the time a shock forms (Burgers).
+- [ ] **P7. Systems of ODEs** in `diffeq`, for general characteristics and item 9.
+- [ ] **P8. 2-D evolution** by ADI (alternating directions).
+- [ ] **P9. Conservation laws:** finite volumes (Godunov, Lax–Friedrichs), shocks.
+- [ ] **P10. Further methods:** spectral methods (FFT), 1-D finite elements, multigrid, conjugate gradient on sparse matrices, and similarity solutions from Lie scaling symmetries (the heat kernel).
 
 ## Decisions needed
+
+- **PDE conditions:** boundaries are inferred from conditions like `u(0, t) = 0`. Should the domain also be required explicitly (`x in [0, 1]`)?
 
 - **Default independent variable:** `x`, else `t`. Should a problem with both (`y' = t x`) have to name it?

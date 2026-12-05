@@ -48,6 +48,8 @@ make example_solve
 make example_ode
 ./example_ode "y'' + y = sin(x)"           # y = C₁ * cos(x) + C₂ * sin(x) - 1 / 2 * x * cos(x)
 ./example_ode "y' = -2y; y(0) = 1"         # y = exp(-(2 * x))
+make example_pde
+./example_pde "u_t = u_xx; u(x, 0) = sin(pi*x); u(0, t) = 0; u(1, t) = 0"   # u = exp(-(pi ^ 2 * t)) * sin(pi * x)
 ```
 
 ## Docs

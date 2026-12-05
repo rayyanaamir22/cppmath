@@ -32,7 +32,7 @@ No architecture doc yet. Create `docs/architecture/linalg.md` when the SIMD help
 - [ ] **2. Reductions.** SIMD `dot_product` (horizontal reduction) and `magnitude`, with FMA (`_mm256_fmadd_pd` / `vfmaq_f64`) where available. The tests compare against the scalar path within a stated tolerance, since summation order changes rounding.
 - [ ] **3. Matrix basics.** Optional bounds checking (an `at()` that throws), `transpose`, `identity`, `+ −`, scalar multiplication, `Matrix × Vector`, equality, `toString`.
 - [ ] **4. Fast matrix multiply.** Cache-blocked (tiled) multiply, then SIMD inner kernels; keep the naive version as the baseline. Benchmark sizes 64…1024 (`benchmarks/linalg/bench_matmul.cpp`).
-- [ ] **5. Decompositions and solvers** (fills `decomposition.cpp`):
+- [ ] **5. Decompositions and solvers** (fills `decomposition.cpp`). Done so far: `banded.hpp`, `solve_tridiagonal` (Thomas), for Crank–Nicolson in [diffeq](../diffeq/plan.md).
   - LU with partial pivoting → `solve`, `determinant`, `inverse`;
   - QR by Householder reflections → least squares (for [stats](../stats/plan.md) regression);
   - Cholesky for symmetric positive-definite matrices.

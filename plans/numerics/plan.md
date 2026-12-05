@@ -8,6 +8,7 @@ Numerical methods: root finding, quadrature, ODE solvers and floating-point care
 
 - `root.hpp`: `bisect`, `brent`, `newton`, `sign_changes`; `expression.hpp`: `as_function`, `newton` and `find_roots` on core expressions (derivatives from calculus). Used by [solve](../solve/plan.md).
 - `root.hpp`: `newton_sqrt(x, tolerance, max_iterations)` and `newton_cbrt(...)`. Negative input to `newton_sqrt` throws `std::invalid_argument`; a TODO notes complex roots for later.
+- `stencil.hpp`: `second_difference` (scalar, AVX and NEON paths; `bench_stencil`) and `first_difference`, for the method of lines. Used by [diffeq](../diffeq/plan.md)'s PDE solvers.
 - `ode.hpp`: `euler`, `rk4` and adaptive `dormand_prince` on `Y' = F(t, Y)` over `linalg::Vector`, returning a `Trajectory` with dense output. Used by [diffeq](../diffeq/plan.md).
 - `test_root`, `test_ode`; `bench_root_newton` (Newton vs `std::sqrt`), `bench_ode` (work against precision, RK4 vs Dormand–Prince).
 

@@ -134,6 +134,8 @@ ExprPtr derivative(const std::string& y, const std::vector<std::string>& with_re
     for (const auto& x : with_respect_to) args.push_back(var(x));
     return std::make_unique<Apply>(Signature::standard().get("diff"), std::move(args));
 }
+ExprPtr sinh(ExprPtr a) { return make("sinh", std::move(a)); }
+ExprPtr cosh(ExprPtr a) { return make("cosh", std::move(a)); }
 ExprPtr asin(ExprPtr a) { return make("asin", std::move(a)); }
 ExprPtr acos(ExprPtr a) { return make("acos", std::move(a)); }
 ExprPtr atan(ExprPtr a) { return make("atan", std::move(a)); }

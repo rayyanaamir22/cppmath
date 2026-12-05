@@ -73,6 +73,8 @@ DerivativeRules build_standard() {
         return b::neg(b::div(std::move(c.d[0]), b::sqrt(b::sub(b::num(1), b::pow(arg(c, 0), b::num(2))))));
     });
     r.define("atan", [](const RuleContext& c) { return b::div(std::move(c.d[0]), b::add(b::num(1), b::pow(arg(c, 0), b::num(2)))); });
+    r.define("sinh", [](const RuleContext& c) { return b::mul(b::cosh(arg(c, 0)), std::move(c.d[0])); });
+    r.define("cosh", [](const RuleContext& c) { return b::mul(b::sinh(arg(c, 0)), std::move(c.d[0])); });
     r.define("exp", [](const RuleContext& c) { return b::mul(b::exp(arg(c, 0)), std::move(c.d[0])); });
     r.define("log", [](const RuleContext& c) { return b::div(std::move(c.d[0]), arg(c, 0)); });
     r.define("sqrt", [](const RuleContext& c) { return b::div(std::move(c.d[0]), b::mul(b::num(2), b::sqrt(arg(c, 0)))); });

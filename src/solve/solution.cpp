@@ -1,5 +1,6 @@
 #include "cppmath/solve/solution.hpp"
 #include "cppmath/core/Printer.hpp"
+#include "cppmath/core/Variable.hpp"
 #include "cppmath/utils/format.hpp"
 #include <cstdio>
 
@@ -50,6 +51,49 @@ std::string SolutionSet::toString() const {
             if (v.multiplicity > 1) one += " (multiplicity " + std::to_string(v.multiplicity) + ")";
         }
         out += (out.empty() ? "" : " or ") + one;
+    }
+    return out;
+}
+
+namespace {
+std::string latex_value(const Value& v) {
+    if (v.is_exact()) return " = " + core::latex(*v.exact);
+    char buf[40];
+    std::snprintf(buf, sizeof buf, "%.12g", v.numeric);
+    std::string number = buf;
+    const std::size_t e = number.find('e');   // 1e-05 -> 1 \times 10^{-5}
+    if (e != std::string::npos) number = number.substr(0, e) + " \\times 10^{" + std::to_string(std::stoi(number.substr(e + 1))) + "}";
+    return " \\approx " + number;
+}
+std::string latex_names(const std::vector<std::string>& names) {
+    std::string out;
+    for (const auto& n : names) out += (out.empty() ? "" : ", ") + core::latex(core::Variable(n));
+    return out;
+}
+} // namespace
+
+std::string SolutionSet::toLatex() const {
+    switch (kind) {
+        case Kind::None: return "\\text{no solution}";
+        case Kind::All: return "\\text{every } " + latex_names(variables);
+        case Kind::Parametric: {
+            std::string out = latex_names(free) + " \\text{ free}";
+            for (const auto& name : variables)
+                if (in_terms.count(name)) out += ",\\quad " + core::latex(core::Variable(name)) + " = " + core::latex(*in_terms.at(name));
+            return out;
+        }
+        case Kind::Finite: break;
+    }
+    if (points.empty()) return "\\text{no solution found}";
+    std::string out;
+    for (const auto& p : points) {
+        std::string one;
+        for (const auto& name : variables) {
+            const Value& v = p.values.at(name);
+            one += (one.empty() ? "" : ",\\; ") + core::latex(core::Variable(name)) + latex_value(v);
+            if (v.multiplicity > 1) one += "\\ \\text{(multiplicity " + std::to_string(v.multiplicity) + ")}";
+        }
+        out += (out.empty() ? "" : " \\quad\\text{or}\\quad ") + one;
     }
     return out;
 }

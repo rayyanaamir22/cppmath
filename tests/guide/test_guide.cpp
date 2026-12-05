@@ -13,6 +13,7 @@
 #include "cppmath/core/Substitution.hpp"
 #include "cppmath/core/ValueInterpretation.hpp"
 #include "cppmath/core/parse/ParseError.hpp"
+#include "cppmath/core/parse/LatexParser.hpp"
 #include "cppmath/core/parse/Parser.hpp"
 #include "cppmath/linalg/interpretation.hpp"
 #include "cppmath/solve/solve.hpp"
@@ -81,4 +82,21 @@ TEST_CASE("the guide's snippets") {
     CHECK(solve::solve("2x + y = 1; x - y = 2").toString() == "x = 1, y = -1");
     CHECK_THROWS_AS(solve::solve("x < 1"), std::invalid_argument);
     CHECK_THROWS_AS(solve::solve("x^2 + y^2 = 1; x = y"), std::invalid_argument);
+
+    // 10. LaTeX
+    parse::LatexParser tex;
+    CHECK(tex.parse("\\frac{1}{x} = 5")->equals(*parser.parse("1/x = 5")));
+    CHECK(latex(*parser.parse("sqrt(2)/2 + x^2")) == "\\frac{\\sqrt{2}}{2} + x^{2}");
+    CHECK(solve::solve("\\frac{1}{x} = 5").toLatex() == "x = \\frac{1}{5}");
+    const std::pair<const char*, const char*> table[] = {
+        {"\\frac{a}{b} + a^{b} + \\sqrt{x} + \\sqrt[3]{x}", "a/b + a^b + sqrt(x) + x^(1/3)"},
+        {"2x + xy + x(y+1)", "2*x + x*y + x*(y + 1)"},
+        {"\\sin x + \\sin(x) + \\sin^2 x + \\ln x + e^{x} + sin x", "sin(x) + sin(x) + sin(x)^2 + log(x) + exp(x) + sin(x)"},
+        {"\\left| x \\right| + n! + \\pi + \\infty", "abs(x) + n! + pi + inf"},
+        {"\\sum_{i=1}^{n} i^2 + \\int_{0}^{1} t^2 \\, dt", "sum(i, 1, n, i^2) + integral(t, 0, 1, t^2)"},
+        {"\\theta + x_1 + v_{max} + \\operatorname{rate}", "θ + x₁ + v_max + rate"},
+        {"\\operatorname{if}(x > 0, 1, 2)", "if(x > 0, 1, 2)"},
+    };
+    for (const auto& row : table) CHECK(tex.parse(row.first)->equals(*parser.parse(row.second)));
+    CHECK(solve::solve("x + y = 3 \\\\ x - y = 1").toString() == "x = 2, y = 1");
 }

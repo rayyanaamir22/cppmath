@@ -13,7 +13,7 @@ BENCHMARKS := $(patsubst benchmarks/%.cpp,benchmarks/%,$(wildcard benchmarks/*/*
 
 # Define groups - manually list tests for now (can be automated later)
 TESTS = test_matrix test_graph test_root test_vector test_combo test_prime test_finite_field test_structures test_sets test_field_interpretation test_diff test_modular test_big_integer test_polynomial test_roots test_factor test_factor_rational test_field_polynomial test_quaternion test_group test_lie test_rotation test_solve test_guide \
-	test_signature test_expression test_traversal test_evaluate test_binders test_simplify test_setexpr test_parser test_syntax test_semantics test_linear test_category test_normal_form
+	test_signature test_expression test_traversal test_evaluate test_binders test_simplify test_setexpr test_parser test_syntax test_latex test_semantics test_linear test_category test_normal_form
 # Source groups. core is linked as a whole: its pieces depend on each other (the
 # printer behind Expression::toString, the Signature behind the builders, ...).
 CORE_SRC = $(wildcard src/core/*.cpp) $(wildcard src/core/parse/*.cpp)
@@ -175,6 +175,9 @@ test_field_polynomial: tests/abstract_algebra/field/test_field_polynomial.cpp sr
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_polynomial: tests/algebra/test_polynomial.cpp $(ALGEBRA_SRC) src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_latex: tests/core/test_latex.cpp $(CORE_SRC) $(SETS_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_syntax: tests/core/test_syntax.cpp $(CORE_SRC) $(SETS_SRC)

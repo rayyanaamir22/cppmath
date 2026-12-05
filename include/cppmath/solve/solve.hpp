@@ -13,6 +13,7 @@ struct SolveOptions {
     double search_min = -100;            ///< for a numerical search: the interval of x to look in
     double search_max = 100;             ///< for a numerical search: the interval of x to look in
     int samples = 4000;                  ///< for a numerical search: how finely to look for sign changes
+    Syntax syntax = Syntax::Auto;        ///< which syntax `solve(text)` reads
 };
 
 /**
@@ -24,14 +25,17 @@ struct SolveOptions {
  *     unique, none, every value, or a family with free variables.
  *  2. **One polynomial equation with rational coefficients**: factored over ℚ (`algebra::factor_rational`). Linear and
  *     quadratic factors give exact roots, `(-b ± k sqrt(d)) / (2a)`; a factor of degree 3 or more gives numerical roots.
- *  3. **A polynomial with other real coefficients** (`pi*x^2 = 1`): numerical roots (`algebra::real_roots`).
- *  4. **Any other equation in one unknown** (`cos(x) = x`): a numerical search for sign changes in
+ *  3. **A rational equation with rational coefficients** (`1/x = 5`): denominators are cleared and the numerator solved
+ *     as in 2; a root where a denominator of the original equation is 0 is left out, with a note.
+ *  4. **A polynomial with other real coefficients** (`pi*x^2 = 1`): numerical roots (`algebra::real_roots`).
+ *  5. **Any other equation in one unknown** (`cos(x) = x`): a numerical search for sign changes in
  *     [search_min, search_max], each refined by Brent's method. This can miss roots; `notes` says so.
  *
  * Solutions are real; complex roots of polynomials are mentioned in `notes`, not listed.
  * @code
  *   solve::solve("x^2 = 2").toString();             // "x = -sqrt(2) or x = sqrt(2)"
  *   solve::solve("2x + y = 1; x - y = 2").toString(); // "x = 1, y = -1"
+ *   solve::solve("\\frac{1}{x} = 5").toLatex();      // "x = \\frac{1}{5}" (LaTeX in, LaTeX out)
  * @endcode
  * @throws core::parse::ParseError for malformed text.
  * @throws std::invalid_argument for something it can't solve: an inequality, a nonlinear system, a nonlinear

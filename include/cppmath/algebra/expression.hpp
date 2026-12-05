@@ -58,6 +58,21 @@ number_theory::BigRational exact_value(const core::Expression& expr);
  */
 Polynomial<number_theory::BigRational> to_rational_polynomial(const core::Expression& expr, const std::string& var);
 
+/** @brief A quotient of polynomials with exact coefficients, N(x) / D(x), in lowest terms with D monic. */
+struct RationalFunction {
+    Polynomial<number_theory::BigRational> numerator;    ///< N
+    Polynomial<number_theory::BigRational> denominator;  ///< D, never zero
+};
+
+/**
+ * @brief Read `expr` as a rational function of `var` with exact coefficients: `1/x - 5` is (1 - 5x) / x.
+ *
+ * Allows `+ - * /` and integer powers (negative ones too) of such functions, with rational constants. The result is
+ * reduced, so a common factor such as the x - 1 in (x² - 1)/(x - 1) is cancelled.
+ * @throws std::invalid_argument if `expr` is not such a function, or divides by the zero polynomial.
+ */
+RationalFunction to_rational_function(const core::Expression& expr, const std::string& var);
+
 /** @brief An expression a_1 x_1 + ... + a_n x_n + c with exact coefficients, linear in the variables x_i. */
 struct LinearForm {
     std::vector<number_theory::BigRational> coefficients;  ///< a_i, in the order the variables were given

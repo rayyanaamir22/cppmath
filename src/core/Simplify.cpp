@@ -246,6 +246,7 @@ ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k) {
         if (la && lb && b != 0 && std::fmod(a, b) == 0) return fold_to(a / b, op, std::move(k));   // exact quotients only
         if (lb && b == 1) return std::move(k[0]);
         if (lb && b == -1) return make1("neg", std::move(k[0]));
+        if (la && a == 0 && !(lb && b == 0)) return number(0);                           // 0 / x = 0
         if (!la && k[0]->equals(*k[1])) return number(1);                                      // x / x = 1
         if (ExprPtr r = exact_log_ratio(*k[0], *k[1])) return r;                               // log(8) / log(2) = 3
         auto* na = as_op(*k[0], "neg");
@@ -269,8 +270,8 @@ ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k) {
             if (row.first->equals(*k[0])) return row.second->clone();
     } else if (la) {
         // exact values of elementary functions
-        if ((n == "sin" || n == "tan" || n == "sqrt") && a == 0) return number(0);
-        if ((n == "cos" || n == "exp") && a == 0) return number(1);
+        if ((n == "sin" || n == "tan" || n == "sqrt" || n == "sinh") && a == 0) return number(0);
+        if ((n == "cos" || n == "exp" || n == "cosh") && a == 0) return number(1);
         if (n == "log" && a == 1) return number(0);
         if (n == "sqrt" && a == 1) return number(1);
         if (n == "abs") return number(std::fabs(a));

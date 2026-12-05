@@ -127,6 +127,8 @@ Interpretation<double> build_real() {
         return std::acos(a[0]);
     });
     r.define("atan", [](const Args& a) { return std::atan(a[0]); });
+    r.define("sinh", [](const Args& a) { return checked(std::sinh(a[0]), "sinh"); });
+    r.define("cosh", [](const Args& a) { return checked(std::cosh(a[0]), "cosh"); });
     r.define("diff", [](const Args&) -> double {
         throw std::invalid_argument("diff: the derivative of an unknown function has no value until the differential "
                                     "equation is solved (diffeq::solve_ode)");

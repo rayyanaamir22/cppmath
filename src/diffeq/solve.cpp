@@ -3,6 +3,7 @@
  * @brief Solving ordinary differential equations: classical exact methods, then numerical integration.
  */
 #include "cppmath/diffeq/solve.hpp"
+#include "internal.hpp"
 #include "cppmath/algebra/expression.hpp"
 #include "cppmath/algebra/factor_rational.hpp"
 #include "cppmath/algebra/roots.hpp"
@@ -26,6 +27,11 @@
 
 namespace cppmath {
 namespace diffeq {
+
+namespace detail {
+std::optional<std::vector<core::ExprPtr>> isolate(const core::Expression& relation_lhs, const core::Expression& relation_rhs,
+                                                  const std::string& var);
+} // namespace detail
 
 namespace {
 using algebra::RationalPolynomial;
@@ -171,43 +177,6 @@ bool verify_implicit(const Ode& ode, const Expression& R, const Expression& g) {
 
 // ---- solving a relation for y ---------------------------------------------------------------------------------------
 
-// y from G(x, y, C) = 0, when the equation solver can isolate it. Where the answer depends on cases, the generic one
-// (the case that holds at sample values of x and the constants) is taken.
-std::optional<std::vector<ExprPtr>> isolate(const Expression& relation_lhs, const Expression& relation_rhs, const Ode& ode) {
-    try {
-        solve::SolveOptions o;
-        o.variables = {ode.dependent};
-        const solve::SolutionSet all = solve::solve(
-            std::vector<solve::Equation>{{solve::ExprRef(relation_lhs.clone()), solve::ExprRef(relation_rhs.clone())}}, o);
-        const solve::SolutionSet* s = &all;
-        if (all.kind == solve::Kind::Cases) {
-            s = nullptr;
-            for (const auto& br : all.cases) {
-                const auto vars = core::free_variables(*br.condition);
-                const std::vector<std::string> names(vars.begin(), vars.end());
-                core::Environment<core::Value> env;
-                const auto denv = sample_env(names, 1);
-                for (const auto& n : names) env.bind(n, core::Value::real(denv.lookup(n)));
-                if (core::evaluate_value(*br.condition, env).as_bool()) {
-                    s = br.answer.get();
-                    break;
-                }
-            }
-            if (!s) return std::nullopt;
-        }
-        if (s->kind != solve::Kind::Finite || s->points.empty() || !s->integers.empty()) return std::nullopt;
-        std::vector<ExprPtr> out;
-        for (const auto& p : s->points) {
-            const auto& v = p.values.at(ode.dependent);
-            if (!v.is_exact()) return std::nullopt;
-            out.push_back(v.exact->clone());
-        }
-        return out;
-    } catch (const std::exception&) {
-        return std::nullopt;
-    }
-}
-
 // ---- first-order methods ------------------------------------------------------------------------------------------
 
 struct Found {
@@ -228,7 +197,7 @@ OdeSolution blank(const Ode& ode, std::string method) {
 OdeSolution from_relation(const Ode& ode, ExprPtr lhs, ExprPtr rhs, const Expression& g, std::string method) {
     OdeSolution s = blank(ode, std::move(method));
     s.constants = {constant_name(1)};
-    if (auto ys = isolate(*lhs, *rhs, ode)) {
+    if (auto ys = detail::isolate(*lhs, *rhs, ode.dependent)) {
         s.form = Form::Explicit;
         s.verified = true;
         for (auto& y : *ys) {
@@ -800,6 +769,47 @@ OdeSolution numerically(const Problem& p, const OdeOptions& options) {
 }
 
 } // namespace
+
+namespace detail {
+// var from lhs = rhs, when the equation solver can isolate it. Where the answer depends on cases, the generic one
+// (the case that holds at sample values of the other letters) is taken.
+std::optional<std::vector<core::ExprPtr>> isolate(const core::Expression& relation_lhs, const core::Expression& relation_rhs,
+                                                  const std::string& var) {
+    try {
+        solve::SolveOptions o;
+        o.variables = {var};
+        const solve::SolutionSet all = solve::solve(
+            std::vector<solve::Equation>{{solve::ExprRef(relation_lhs.clone()), solve::ExprRef(relation_rhs.clone())}}, o);
+        const solve::SolutionSet* s = &all;
+        if (all.kind == solve::Kind::Cases) {
+            s = nullptr;
+            for (const auto& br : all.cases) {
+                const auto vars = core::free_variables(*br.condition);
+                const std::vector<std::string> names(vars.begin(), vars.end());
+                core::Environment<core::Value> env;
+                const auto denv = sample_env(names, 1);
+                for (const auto& n : names) env.bind(n, core::Value::real(denv.lookup(n)));
+                if (core::evaluate_value(*br.condition, env).as_bool()) {
+                    s = br.answer.get();
+                    break;
+                }
+            }
+            if (!s) return std::nullopt;
+        }
+        if (s->kind != solve::Kind::Finite || s->points.empty() || !s->integers.empty()) return std::nullopt;
+        std::vector<core::ExprPtr> out;
+        for (const auto& p : s->points) {
+            const auto& v = p.values.at(var);
+            if (!v.is_exact()) return std::nullopt;
+            out.push_back(v.exact->clone());
+        }
+        return out;
+    } catch (const std::exception&) {
+        return std::nullopt;
+    }
+}
+
+} // namespace detail
 
 OdeSolution solve_ode(const Problem& problem, const OdeOptions& options) {
     const Ode& ode = problem.ode;

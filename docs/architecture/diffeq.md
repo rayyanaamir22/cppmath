@@ -74,6 +74,57 @@ From the residual f(x, y, y', …, y⁽ⁿ⁾):
 - **Tests:** `test_ode` checks the observed orders (Euler 1, RK4 4), the tolerances, energy on the oscillator, the Van der Pol limit cycle, dense output, and that blow-up is reported.
 - **Benchmark:** `bench_ode` prints work against precision for RK4 and Dormand–Prince.
 
-## Toward PDEs
+## PDEs
 
-`diff` already carries several variables, `differentiate` already takes dependencies on several variables, and the integrators take any vector state. So the next steps are new solvers over the same representation: the method of lines, characteristics, and separation of variables. See the plan's PDE section.
+```
+text --parse_pde--> PdeProblem { Pde (u, independents, order, linear), domain, conditions, periodic }
+PdeProblem --solve_pde--> characteristics | separation of variables      (exact)
+                     \--> Crank-Nicolson | method of lines | red-black SOR  (a grid)
+```
+
+### Representation (pde.hpp)
+
+- **Derivatives:** the same `diff` node, with several variables.
+  - **Computing form:** for computing, the derivatives are **subscript names** (`u_x`, `u_xx`, `u_xt`) rather than primes. `to_subscripts` and `from_subscripts` convert.
+  - **Canonical order:** mixed partials are put in the order of `independents` (space first, then t), which is Clairaut's theorem for smooth solutions, so `diff(u, t, x)` and `diff(u, x, t)` are one tree.
+  - **Input:** the reader accepts `u_xx` as written (both parsers already read it as a name), `diff(…)`, and `\partial` fractions.
+  - **LaTeX output:** `Pde::toLatex` rewrites core's ordinary `\frac{d…}{d…}` to `\partial`, since every derivative in a PDE is partial.
+- **Classification** (`classify`):
+  - For second order in two variables, A = ∂f/∂u_xx, B = ½ ∂f/∂u_xy and C = ∂f/∂u_yy are read off the residual. B² − AC is combined, and its sign gives the type.
+  - A discriminant with variables gives Mixed, described by region ("hyperbolic where y < 0").
+  - First-order equations are Transport (linear) or Quasilinear (the coefficients of the derivatives may contain u).
+- **Problems** (`PdeProblem`): conditions are `PdeCondition`s holding one variable fixed, with an optional derivative (Neumann, or u_t for the wave equation).
+  - **The domain** is given (`x in [0, 1]`) or inferred: two points give an interval, and one point gives [p, ∞).
+
+### Exact methods (pde_exact.cpp)
+
+- **Characteristics:**
+  - **Constant coefficients** in a u_t + b u_x = c u + d: ξ = x − (b/a)(t − t₀), and u = f(ξ), times e^{c(t−t₀)/a} with the d terms when c and d are nonzero.
+  - **Variable coefficients** (c = d = 0): the curves dx/dt = b/a are an ODE, solved by `solve_ode`. The constant C(x, t) is isolated (the generic case, shared with the ODE solver's `isolate`), and u = f(X(t₀; C(x, t))).
+  - **Quasilinear** u_t + s(u) u_x = 0 gives the implicit u = f(x − s(u)(t − t₀)). The shock time is t₀ − 1/min (s∘f)′, scanned over the domain. `evaluate` solves the relation by bracketing and Brent's method.
+- **Separation of variables:** recognised by the shape of `as_evolution`'s F (α u_xx only, α > 0 constant) and homogeneous ends, or by the residual being ±(u_xx + u_yy) with one nonzero side of a rectangle.
+  - **The modes:** sin(nπ(x − a)/L), or cos for insulated ends, with a constant term. In time, e^{−αλ²t} for heat and cos/sin(√α λ t) for waves; across a rectangle, sinh(λ(y − y_far))/sinh(λ(y_hot − y_far)). (`sinh` and `cosh` were added to core for this.)
+  - **Coefficients, three ways:**
+    1. **Finite combinations** of modes are read off term by term, giving an Exact answer.
+    2. **Closed form:** (2/L)∫ f φₙ by `calculus::antiderivative` with n symbolic. An integer rule then turns sin(kπn) into 0 and cos(kπn) into (−1)^{kn}; the result is checked against quadrature for n = 1…6, and tidied by normalising powers and gathering like terms (4/(n³π³) − 4(−1)ⁿ/(n³π³)).
+    3. **Numerically,** by Simpson's rule on one sampling of f. That gives all coefficients at once: sampling f costs more than the sums, so this is about 100× faster than an adaptive integral per coefficient.
+  - **Verification:** modes are substituted into the PDE, and the series must reproduce the data inside the interval. The tolerance is loose (1e-2), since data that breaks the boundary conditions converges like 1/n, and that case is noted.
+
+### Numerical methods (pde_solve.cpp)
+
+- **`as_evolution`** puts an equation in the form u_t = F or u_tt = F, with F in x, t, u, u_x, u_xx (and u_t). A linear F is split into α u_xx + β u_x + γ u + δ u_t + source.
+- **Method of lines:** a uniform grid (periodic grids leave out the duplicated end), giving an `OdeFunction` for Dormand–Prince.
+  - **Derivatives:** u_xx by `numerics::second_difference` (with SIMD paths) and u_x by central differences, upwinded where there is no diffusion.
+  - **Ends:** Neumann ends use a ghost point, u₋₁ = u₁ − 2hq. Dirichlet nodes move with g′(t), and g″(t) for waves.
+  - **Coefficients** independent of t are evaluated once. A nonlinear F goes through the interpreter at every node, which is the slow path, and is noted.
+- **Crank–Nicolson:** for a linear equation, first order in time, with time-independent coefficients. It solves (I − Δt/2 L) Uⁿ⁺¹ = (I + Δt/2 L) Uⁿ + Δt/2 (fⁿ + fⁿ⁺¹), with one `linalg::solve_tridiagonal` (Thomas) per step.
+  - **Neumann ends** fold their ghost points into the matrix and the forcing.
+  - **Properties:** second order in space and time, and unconditionally stable, so Δt = h works where explicit steps need about h²/2.
+- **Poisson:** A u_xx + C u_yy = f on a rectangle, with Dirichlet sides, on the 5-point stencil.
+  - **Red–black SOR:** each colour reads only the other, with ω = 2/(1 + sin(π/(n−1))), optimal for the model problem.
+  - **Stopping:** when the max residual is below `tolerance` × max(1, |f|).
+
+### Performance notes
+
+- **The stencil:** clang auto-vectorises the scalar loop at -O3, so the explicit NEON path ties with it. With auto-vectorisation off, NEON is about 2× faster (`bench_stencil`).
+- **What dominates:** for linear problems the cost is RK45's step count, which diffusion keeps near h², the reason Crank–Nicolson is the default for them. For nonlinear problems it is the interpreter.

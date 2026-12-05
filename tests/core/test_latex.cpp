@@ -123,7 +123,7 @@ TEST_CASE("the LaTeX printer") {
     CHECK(latex(*P("sin(x)^2 + exp(x)")) == "\\sin\\left(x\\right)^{2} + e^{x}");
     CHECK(latex(*P("e^x")) == "\\mathrm{e}^{x}");
     CHECK(latex(*P("diff(y, x) + diff(y, x, x)")) == "\\frac{dy}{dx} + \\frac{d^{2}y}{dx^{2}}");
-    CHECK(latex(*P("diff(u, x, x, t)")) == "\\frac{\\partial ^{3}u}{\\partial x^{2}\\partial t}");
+    CHECK(latex(*P("diff(u, x, x, t)")) == "\\frac{\\partial^{3} u}{\\partial x^{2} \\partial t}");
     CHECK(latex(*P("asin(x) + atan(1/2)")) == "\\arcsin\\left(x\\right) + \\arctan\\left(\\frac{1}{2}\\right)");
     CHECK(latex(*P("abs(x) <= pi")) == "\\left|x\\right| \\le \\pi");
     CHECK(latex(*P("sum(i, 1, n, i + 1) * 2")) == "\\left(\\sum_{i=1}^{n} \\left(i + 1\\right)\\right) \\cdot 2");

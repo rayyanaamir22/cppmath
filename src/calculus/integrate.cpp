@@ -168,7 +168,8 @@ ExprPtr table(const Expression& f, const std::string& x) {
     if (!ap) return nullptr;
     const std::string& n = ap->op().name();
 
-    if (ap->args().size() == 1 && (n == "exp" || n == "sin" || n == "cos" || n == "tan" || n == "sqrt" || n == "log")) {
+    if (ap->args().size() == 1 && (n == "exp" || n == "sin" || n == "cos" || n == "tan" || n == "sqrt" || n == "log" ||
+                                   n == "sinh" || n == "cosh")) {
         const Expression& u = *ap->args()[0];
         ExprPtr a = linear_slope(u, x);
         if (!a) return nullptr;
@@ -177,6 +178,8 @@ ExprPtr table(const Expression& f, const std::string& x) {
         else if (n == "sin") F = b::neg(b::cos(u.clone()));
         else if (n == "cos") F = b::sin(u.clone());
         else if (n == "tan") F = b::neg(b::log(b::abs(b::cos(u.clone()))));
+        else if (n == "sinh") F = b::cosh(u.clone());
+        else if (n == "cosh") F = b::sinh(u.clone());
         else if (n == "sqrt") F = b::mul(b::div(b::num(2), b::num(3)), b::pow(u.clone(), b::div(b::num(3), b::num(2))));
         else F = b::sub(b::mul(u.clone(), b::log(u.clone())), u.clone());   // log
         return over(std::move(F), *a);
@@ -372,6 +375,26 @@ ExprPtr substitution(const Expression& f, const std::string& x, int depth) {
 
 // ---- 5. by parts: a polynomial times exp, sin, cos or log of a linear argument -----------------------------------
 
+// Whether p is a polynomial in x, with coefficients that may be other symbols (x - n x^2): differentiating it enough
+// times gives 0, and each derivative is built from + - * and whole powers only.
+bool polynomial_in(const Expression& p, const std::string& x) {
+    std::function<bool(const Expression&)> shape = [&](const Expression& e) {
+        if (!has(e, x)) return true;
+        if (dynamic_cast<const core::Variable*>(&e)) return true;
+        auto* a = dynamic_cast<const core::Apply*>(&e);
+        if (!a) return false;
+        const std::string& n = a->op().name();
+        if (n == "add" || n == "sub" || n == "mul" || n == "neg") return shape(*a->args()[0]) && (a->args().size() < 2 || shape(*a->args()[1]));
+        if (n == "div") return shape(*a->args()[0]) && !has(*a->args()[1], x);
+        if (n == "pow") {
+            core::Rational k;
+            return shape(*a->args()[0]) && exact_constant(*a->args()[1], k) && k.is_integer() && k.num() >= 0;
+        }
+        return false;
+    };
+    return shape(p);
+}
+
 ExprPtr by_parts(const Expression& f, const std::string& x, int depth) {
     if (depth > 6) return nullptr;
     Product p;
@@ -391,11 +414,7 @@ ExprPtr by_parts(const Expression& f, const std::string& x, int depth) {
         for (std::size_t j = 0; j < p.factors.size(); ++j)
             if (j != i) rest_factors.emplace_back(p.factors[j].first->clone(), p.factors[j].second);
         const ExprPtr P = rebuild(p.coefficient, rest_factors);
-        try {
-            algebra::to_rational_polynomial(*P, x);   // the other factor must be a polynomial
-        } catch (const std::invalid_argument&) {
-            continue;
-        }
+        if (!polynomial_in(*P, x)) continue;   // the other factor must be a polynomial (its coefficients may be symbols)
         if (trig_exp) {   // ∫ P g = P G - ∫ P' G
             ExprPtr G = table(t, x);
             ExprPtr dP = differentiate(*P, x);

@@ -1,4 +1,5 @@
 #include "cppmath/diffeq/problem.hpp"
+#include "internal.hpp"
 #include "cppmath/calculus/diff.hpp"
 #include "cppmath/core/Analysis.hpp"
 #include "cppmath/core/Apply.hpp"
@@ -29,22 +30,8 @@ std::pair<std::string, unsigned> unprime(const std::string& name) {
     return {name.substr(0, end), static_cast<unsigned>(name.size() - end)};
 }
 
-// Rebuild e bottom-up, replacing leaves and nodes with `rewrite` (which returns nullptr to keep a node).
-template <class Rewrite>
-ExprPtr rewrite_tree(const Expression& e, const Rewrite& rewrite) {
-    if (ExprPtr r = rewrite(e)) return r;
-    auto* a = dynamic_cast<const core::Apply*>(&e);
-    if (!a) return e.clone();
-    std::vector<ExprPtr> args;
-    for (const auto& k : a->args()) args.push_back(rewrite_tree(*k, rewrite));
-    return std::make_unique<core::Apply>(a->op(), std::move(args));
-}
-
-ExprPtr parse_text(const std::string& text, solve::Syntax syntax) {
-    const bool latex = syntax == solve::Syntax::Latex ||
-                       (syntax == solve::Syntax::Auto && core::parse::looks_like_latex(text));
-    return latex ? core::parse::LatexParser().parse(text) : core::parse::Parser().parse(text);
-}
+using detail::parse_text;
+using detail::rewrite_tree;
 
 // The highest derivative of y in a residual written with primed names.
 unsigned order_of(const Expression& residual, const std::string& y) {
@@ -62,6 +49,31 @@ bool free_of_all(const Expression& e, const std::string& y, unsigned order) {
     return true;
 }
 } // namespace
+
+namespace detail {
+std::vector<std::string> split_statements(const std::string& text) {
+    std::string clean = std::regex_replace(text, std::regex(R"(\\begin\{[a-z*]*\}|\\end\{[a-z*]*\}|\$|&)"), " ");
+    clean = std::regex_replace(clean, std::regex(R"(\\\\)"), ";");
+    std::vector<std::string> out;
+    std::string current;
+    for (char c : clean) {
+        if (c == ';' || c == '\n') {
+            if (current.find_first_not_of(" \t\r") != std::string::npos) out.push_back(current);
+            current.clear();
+        } else {
+            current += c;
+        }
+    }
+    if (current.find_first_not_of(" \t\r") != std::string::npos) out.push_back(current);
+    return out;
+}
+
+core::ExprPtr parse_text(const std::string& text, solve::Syntax syntax) {
+    const bool latex = syntax == solve::Syntax::Latex ||
+                       (syntax == solve::Syntax::Auto && core::parse::looks_like_latex(text));
+    return latex ? core::parse::LatexParser().parse(text) : core::parse::Parser().parse(text);
+}
+} // namespace detail
 
 std::string primed(const std::string& y, unsigned k) { return y + std::string(k, '\''); }
 
@@ -178,21 +190,7 @@ bool Problem::is_initial_value_problem() const {
 // ---- reading ------------------------------------------------------------------------------------------------------
 
 Problem parse_problem(const std::string& text, const ProblemOptions& options) {
-    // Statements: separated by ; and new lines, and in LaTeX by \\; $ and aligned environments are layout.
-    std::string clean = text;
-    clean = std::regex_replace(clean, std::regex(R"(\\begin\{[a-z*]*\}|\\end\{[a-z*]*\}|\$|&)"), " ");
-    clean = std::regex_replace(clean, std::regex(R"(\\\\)"), ";");
-    std::vector<std::string> statements;
-    std::string current;
-    for (char c : clean) {
-        if (c == ';' || c == '\n') {
-            statements.push_back(current);
-            current.clear();
-        } else {
-            current += c;
-        }
-    }
-    statements.push_back(current);
+    const std::vector<std::string> statements = detail::split_statements(text);
 
     // A condition: name, primes, (constant) = value.
     static const std::regex condition_form(R"(^\s*([A-Za-z])('*)\s*(?:\\left)?\(\s*([^()]*?)\s*(?:\\right)?\)\s*=\s*(.+?)\s*$)");

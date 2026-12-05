@@ -55,7 +55,7 @@ const std::map<std::string, std::string>& greek() {
 
 // Function names, which Symbolab-style input may also write without the backslash.
 const std::vector<std::string>& bare_functions() {
-    static const std::vector<std::string> names = {"sqrt", "sin", "cos", "tan", "arcsin", "arccos", "arctan", "exp", "log", "ln", "pi"};
+    static const std::vector<std::string> names = {"sqrt", "sinh", "cosh", "sin", "cos", "tan", "arcsin", "arccos", "arctan", "exp", "log", "ln", "pi"};
     return names;
 }
 
@@ -220,7 +220,7 @@ const std::map<std::string, std::string>& infix_commands() {
 
 const std::map<std::string, std::string>& function_commands() {   // as the Signature names them
     static const std::map<std::string, std::string> m = {
-        {"sin", "sin"}, {"cos", "cos"}, {"tan", "tan"}, {"arcsin", "asin"}, {"arccos", "acos"}, {"arctan", "atan"}, {"exp", "exp"}, {"ln", "log"}, {"log", "log"}};
+        {"sin", "sin"}, {"cos", "cos"}, {"tan", "tan"}, {"sinh", "sinh"}, {"cosh", "cosh"}, {"arcsin", "asin"}, {"arccos", "acos"}, {"arctan", "atan"}, {"exp", "exp"}, {"ln", "log"}, {"log", "log"}};
     return m;
 }
 

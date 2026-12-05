@@ -5,6 +5,7 @@
 #include "cppmath/algebra/factor_rational.hpp"
 #include "cppmath/calculus/diff.hpp"
 #include "cppmath/calculus/integrate.hpp"
+#include "cppmath/diffeq/pde_solve.hpp"
 #include "cppmath/diffeq/solve.hpp"
 #include "cppmath/core/Analysis.hpp"
 #include "cppmath/core/Builders.hpp"
@@ -126,5 +127,11 @@ TEST_CASE("the guide's snippets") {
     CHECK(diffeq::solve_ode("y' = y^2").toString() == "y = -(1 / (x + C₁))");
     CHECK(diffeq::solve_ode("\\frac{dy}{dx} = 3y \\\\ y(0) = 2").toLatex() == "y = 2e^{3x}");
     CHECK(diffeq::solve_ode("y'' = -sin(y); y(0) = 1; y'(0) = 0").form == diffeq::Form::Numeric);
+    CHECK(diffeq::solve_pde("u_t = 2*u_xx; u(x, 0) = sin(pi*x); u(0, t) = 0; u(1, t) = 0").toString() ==
+          "u = exp(-(2 * pi ^ 2 * t)) * sin(pi * x)");
+    CHECK(diffeq::solve_pde("u_t + 3*u_x = 0; u(x, 0) = exp(-x^2)").toString() == "u = exp(-(x - 3 * t) ^ 2)");
+    CHECK(*diffeq::solve_pde("u_t + u*u_x = 0; u(x, 0) = -x; x in [-1, 1]").shock_time == doctest::Approx(1));
+    CHECK(diffeq::parse_pde("y*u_xx + u_yy = 0").pde.classify().type == diffeq::PdeType::Mixed);
 }
+
 

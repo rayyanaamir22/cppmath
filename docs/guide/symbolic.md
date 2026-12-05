@@ -273,6 +273,33 @@ diffeq::solve_ode("\\frac{dy}{dx} = 3y \\\\ y(0) = 2").toLatex();   // "y = 2e^{
 - **Numerical tools:** `numerics/ode.hpp` has the integrators themselves (`euler`, `rk4`, `dormand_prince`) for any system Y' = F(t, Y). `Ode::system()` turns an equation of order n into such a system.
 - **Command line:** `./example_ode "y' = -2y; y(0) = 1"`, with `--to 20` to set where a numerical solution stops.
 
+### Partial differential equations
+
+`diffeq::solve_pde(text)` (`diffeq/pde_solve.hpp`) solves a PDE in two variables with its conditions:
+
+```cpp
+diffeq::solve_pde("u_t = 2*u_xx; u(x, 0) = sin(pi*x); u(0, t) = 0; u(1, t) = 0").toString();
+// "u = exp(-(2 * pi ^ 2 * t)) * sin(pi * x)"
+diffeq::solve_pde("u_t + 3*u_x = 0; u(x, 0) = exp(-x^2)").toString();   // "u = exp(-(x - 3 * t) ^ 2)"
+diffeq::solve_pde("u_t + u*u_x = 0; u(x, 0) = -x; x in [-1, 1]").shock_time;   // 1: Burgers' shock forms at t = 1
+```
+
+- **Writing it:** derivatives are `u_t`, `u_xx`, `u_xt`, or `diff(u, x, x)`, or `\frac{\partial^{2} u}{\partial x^{2}}` in LaTeX.
+  - **Conditions** fix one variable: `u(x, 0) = f(x)` (initial), `u(0, t) = 0` (Dirichlet), `u_x(1, t) = 0` (Neumann).
+  - **Domain:** `x in [0, 1]` sets it, and `periodic in x` makes it periodic. Otherwise the domain is inferred from the conditions.
+- **Classification:** `parse_pde(text).pde.classify()` gives the order, linearity, and type: elliptic, parabolic, hyperbolic, mixed (with where), transport or quasilinear.
+- **Methods,** in order:
+
+  | Problem | Method | Answer |
+  |---|---|---|
+  | a u_t + b u_x = c u + d; u_t + s(u) u_x = 0 | characteristics | exact; implicit with the shock time |
+  | heat or wave on an interval with zero ends; Laplace on a rectangle with one nonzero side | separation of variables | exact for finite combinations of modes, else a series (closed-form or numerical coefficients) |
+  | u_t = F(x, t, u, u_x, u_xx), linear | Crank–Nicolson | a grid |
+  | u_t = F or u_tt = F, otherwise | method of lines with Dormand–Prince | a grid |
+  | A u_xx + C u_yy = f on a rectangle | 5-point stencil, red–black SOR | a grid |
+- **The answer:** a `PdeSolution` whose `form` is Exact, Implicit, Series or Grid. `evaluate({{"x", 0.3}, {"t", 0.1}})` gives u at a point whatever the form.
+- **Command line:** `./example_pde "u_t = u_xx; u(x, 0) = sin(pi*x); u(0, t) = 0; u(1, t) = 0"`, with `--method lines|cn|exact`, `--points N` and `--to T`.
+
 ## 13. Extending
 
 The vocabulary is data, so most extensions need no change to core:

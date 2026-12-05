@@ -33,7 +33,7 @@ _Last reviewed: 2026-12-05._
 | `stats` | descriptive statistics, distributions, regression | stub | [plan](plans/stats/plan.md) | n/a |
 | `solve` | solving equations: exact linear systems and polynomial roots, numerical fallback | active | [plan](plans/solve/plan.md) | [architecture](docs/architecture/solve.md) |
 | `category` | category theory on core: the syntactic category and its functors | early | [plan](plans/category/plan.md) | [architecture](docs/architecture/category.md) |
-| `diffeq` | differential equations: classical exact methods for ODEs, numerical fallback; PDEs next | active | [plan](plans/diffeq/plan.md) | [architecture](docs/architecture/diffeq.md) |
+| `diffeq` | differential equations: ODEs and PDEs in two variables, exact where classical methods apply, numerical otherwise | active | [plan](plans/diffeq/plan.md) | [architecture](docs/architecture/diffeq.md) |
 | `utils` | shared helpers (number formatting; SIMD, comparison, benchmarking next) | support | [plan](plans/utils/plan.md) | n/a |
 
 _Active_ means real code and tests with a roadmap in progress. _Early_ means some functions exist, with known gaps or bugs listed in the plan. _Stub_ means an empty header and source, with a proposed scope.
@@ -53,7 +53,7 @@ Work that spans modules, in priority order. Each step names the plan that owns i
    - anything else → [numerics](plans/numerics/plan.md) root finding on the expression.
    It returns exact solutions where it can and numerical ones (with tolerance) otherwise. Next: inequalities, parameters and nonlinear systems ([solve](plans/solve/plan.md)); parameters and transcendental equations start with stored identities and their cases ([identities](plans/identities/plan.md)).
 
-6. **Differential equations** (first stage done, in the `diffeq` module): ODEs by classical exact methods (integrating factor, separation, exact equations, constant coefficients with undetermined coefficients), conditions fitted, every answer verified, and Dormand–Prince otherwise. Next: boundary value problems, stiff solvers, linear systems, Lie-group integrators, then PDEs ([diffeq](plans/diffeq/plan.md)).
+6. **Differential equations** (first stage done, in the `diffeq` module): ODEs by classical exact methods (integrating factor, separation, exact equations, constant coefficients with undetermined coefficients), conditions fitted, every answer verified, and Dormand–Prince otherwise. PDEs in two variables (first stage done): characteristics, separation of variables, Crank–Nicolson, the method of lines and SOR. Next: ODE systems, 2-D evolution (ADI), conservation laws, BVPs and stiff solvers ([diffeq](plans/diffeq/plan.md)).
 
 ### 2. SIMD and performance
 1. **The shared helper** `utils/simd.hpp` with AVX and NEON ([utils](plans/utils/plan.md) item 1), so SIMD finally runs on the arm64 dev machine.

@@ -20,19 +20,20 @@ _Last reviewed: 2026-12-05._
 | Module | What it is | Status | Plan | How it's built |
 |---|---|---|---|---|
 | `core` | symbolic expressions: AST, parser, printer, interpretations, substitution, simplify | active | [plan](plans/core/plan.md) | [architecture](docs/architecture/core.md) |
-| `calculus` | differentiation; integration, limits, series next | active | [plan](plans/calculus/plan.md) | (see core's doc) |
+| `calculus` | differentiation, antiderivatives; limits, series next | active | [plan](plans/calculus/plan.md) | (see core's doc) |
 | `sets` | subsets of ℝ: intervals, finite sets, unions, intersections | active | [plan](plans/sets/plan.md) | [architecture](docs/architecture/sets.md) |
 | `abstract_algebra` | groups, rings, fields, vector spaces, Lie algebras, quaternions | active | [plan](plans/abstract_algebra/plan.md) | [architecture](docs/architecture/abstract_algebra.md) |
 | `linalg` | vectors, matrices, decompositions; the SIMD reference module | active | [plan](plans/linalg/plan.md) | n/a |
 | `algebra` | concrete polynomials: arithmetic, roots, expression conversion | active | [plan](plans/algebra/plan.md) | [architecture](docs/architecture/algebra.md) |
 | `number_theory` | primes, gcd, modular arithmetic, big integers | active | [plan](plans/number_theory/plan.md) | n/a |
 | `combinatorics` | counting and enumeration | early | [plan](plans/combinatorics/plan.md) | n/a |
-| `numerics` | root finding, quadrature, ODEs | early | [plan](plans/numerics/plan.md) | n/a |
+| `numerics` | root finding, ODE integrators; quadrature next | early | [plan](plans/numerics/plan.md) | n/a |
 | `graph` | graphs, traversal, paths, spectra | early | [plan](plans/graph/plan.md) | n/a |
 | `geometry` | points, polygons, hulls, transforms in ℝⁿ; rotations and Euler angles so far | early | [plan](plans/geometry/plan.md) | n/a |
 | `stats` | descriptive statistics, distributions, regression | stub | [plan](plans/stats/plan.md) | n/a |
 | `solve` | solving equations: exact linear systems and polynomial roots, numerical fallback | active | [plan](plans/solve/plan.md) | [architecture](docs/architecture/solve.md) |
 | `category` | category theory on core: the syntactic category and its functors | early | [plan](plans/category/plan.md) | [architecture](docs/architecture/category.md) |
+| `diffeq` | differential equations: classical exact methods for ODEs, numerical fallback; PDEs next | active | [plan](plans/diffeq/plan.md) | [architecture](docs/architecture/diffeq.md) |
 | `utils` | shared helpers (number formatting; SIMD, comparison, benchmarking next) | support | [plan](plans/utils/plan.md) | n/a |
 
 _Active_ means real code and tests with a roadmap in progress. _Early_ means some functions exist, with known gaps or bugs listed in the plan. _Stub_ means an empty header and source, with a proposed scope.
@@ -44,13 +45,15 @@ Work that spans modules, in priority order. Each step names the plan that owns i
 ### 1. Symbolic engine (first priority)
 1. **Overload resolution** (done): several operators per symbol, chosen by sort.
 2. **A matrix interpretation** (done): matrices and vectors as expression values (`linalg/interpretation.hpp`).
-3. **Calculus:** partial derivatives, Taylor polynomials, then integration with a numerical fallback ([calculus](plans/calculus/plan.md) items 1–5, [numerics](plans/numerics/plan.md) item 2).
+3. **Calculus:** antiderivatives (done); partial derivatives and Taylor polynomials next, and a numerical fallback for integrals ([calculus](plans/calculus/plan.md) items 1–5, [numerics](plans/numerics/plan.md) item 2).
 4. **Polynomials** (done): `Polynomial<T>`, conversion to and from expressions, like-term collection (`algebra::collect`), real and complex roots with multiplicities, factoring over finite fields and ℚ ([algebra](plans/algebra/plan.md) items 1–13).
 5. **Solving** (first stage done, in the `solve` module; see the [guide](docs/guide/symbolic.md)): `solve(equation, x)` that dispatches by shape:
    - linear systems → [linalg](plans/linalg/plan.md) decompositions;
    - polynomial equations → [algebra](plans/algebra/plan.md) roots;
    - anything else → [numerics](plans/numerics/plan.md) root finding on the expression.
    It returns exact solutions where it can and numerical ones (with tolerance) otherwise. Next: inequalities, parameters and nonlinear systems ([solve](plans/solve/plan.md)); parameters and transcendental equations start with stored identities and their cases ([identities](plans/identities/plan.md)).
+
+6. **Differential equations** (first stage done, in the `diffeq` module): ODEs by classical exact methods (integrating factor, separation, exact equations, constant coefficients with undetermined coefficients), conditions fitted, every answer verified, and Dormand–Prince otherwise. Next: boundary value problems, stiff solvers, linear systems, Lie-group integrators, then PDEs ([diffeq](plans/diffeq/plan.md)).
 
 ### 2. SIMD and performance
 1. **The shared helper** `utils/simd.hpp` with AVX and NEON ([utils](plans/utils/plan.md) item 1), so SIMD finally runs on the arm64 dev machine.

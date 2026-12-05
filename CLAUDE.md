@@ -44,7 +44,7 @@ docs/guide/                       user guides (how to use, with snippets checked
 plans/<module>/plan.md            what to do next: status, roadmap, decisions needed
 ```
 
-Modules: `abstract_algebra`, `algebra` (polynomials), `calculus`, `category`, `combinatorics`, `core` (symbolic expressions), `geometry`, `graph`, `linalg`, `number_theory`, `numerics`, `sets`, `solve` (equations; the symbolic engine's entry point), `stats`, `utils`. `stats` is still an empty stub; each module's status is in [PLAN.md](PLAN.md).
+Modules: `abstract_algebra`, `algebra` (polynomials), `calculus`, `category`, `combinatorics`, `core` (symbolic expressions), `diffeq` (differential equations), `geometry`, `graph`, `linalg`, `number_theory`, `numerics`, `sets`, `solve` (equations; the symbolic engine's entry point), `stats`, `utils`. `stats` is still an empty stub; each module's status is in [PLAN.md](PLAN.md).
 
 ## Conventions
 

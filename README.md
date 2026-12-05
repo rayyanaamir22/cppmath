@@ -45,6 +45,9 @@ make example_solve
 ./example_solve 'a^{x} = 1'                # by cases: x = 0 if a ≠ ±1; every x if a = 1; x = 2k if a = -1
 ./example_solve 'sin(x) = 1/2'             # x = pi / 6 + 2 * k * pi or x = 5 * pi / 6 + 2 * k * pi (k an integer)
 ./example_solve                            # type problems interactively
+make example_ode
+./example_ode "y'' + y = sin(x)"           # y = C₁ * cos(x) + C₂ * sin(x) - 1 / 2 * x * cos(x)
+./example_ode "y' = -2y; y(0) = 1"         # y = exp(-(2 * x))
 ```
 
 ## Docs

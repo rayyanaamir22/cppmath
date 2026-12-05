@@ -31,6 +31,29 @@ Polynomial<double> from_expression(const core::Expression& expr, const std::stri
 core::ExprPtr to_expression(const Polynomial<double>& p, const std::string& var);
 
 /**
+ * @brief An exact rational as an expression: `3`, `(1 / 3)`, `(-(2 / 5))`.
+ *
+ * Integers beyond 2^53, which a double constant can't hold exactly, are written in base 10^15:
+ * `d1 * 10 ^ 15 + d0`.
+ */
+core::ExprPtr to_expression(const number_theory::BigRational& q);
+
+/**
+ * @brief The square root of a non-negative rational, simplified: sqrt(3/4) is sqrt(3) / 2, sqrt(8) is 2 * sqrt(2),
+ *        and sqrt(9/4) is 3/2.
+ *
+ * Square factors are found by trial division up to 10^4, so a huge square factor may stay under the root (the value
+ * is still right). @throws std::invalid_argument if q is negative.
+ */
+core::ExprPtr sqrt_expression(const number_theory::BigRational& q);
+
+/**
+ * @brief A polynomial with exact rational coefficients as an expression, highest degree first: `2 * x ^ 2 - x / 3 + 1`
+ *        (`0` for the zero polynomial). `to_rational_polynomial` reads it back.
+ */
+core::ExprPtr to_expression(const Polynomial<number_theory::BigRational>& p, const std::string& var);
+
+/**
  * @brief Rewrite `expr` as a polynomial in `var`, combining like terms: `x*x + 2*x*x` becomes `(3 * (x ^ 2))`.
  *
  * Unlike `from_expression` the coefficients may contain other variables: `a*x + b*x` becomes

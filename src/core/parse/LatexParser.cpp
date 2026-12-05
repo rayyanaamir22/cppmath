@@ -139,6 +139,7 @@ private:
         i_ += identifier_char_length(src_, i_, true);
         while (i_ < src_.size() && src_.compare(i_, 2, "\xE2\x82") == 0 && identifier_char_length(src_, i_, false) == 3)
             i_ += 3;   // subscript digits belong to the letter
+        while (i_ < src_.size() && src_[i_] == '\'') ++i_;   // and so do primes: y', y''
         out.push_back(make(Kind::Name, src_.substr(start, i_ - start), start));
     }
 
@@ -533,9 +534,62 @@ private:
         return bind(Notation::Binder, binder.symbol(), var.text, std::move(operands), t);
     }
 
+    // \frac{dy}{dx}, \frac{d^{2}y}{dx^{2}}, \frac{\partial u}{\partial t}, \frac{\partial^{2} u}{\partial x \partial t}: the
+    // derivative diff(y, x, ...). Nothing is consumed unless the whole pattern is there, so \frac{d}{2} is d/2.
+    ExprPtr try_derivative(const Tok& frac) {
+        const std::size_t saved = pos_;
+        auto give_up = [&]() -> ExprPtr { pos_ = saved; return nullptr; };
+        auto is_d = [&](const Tok& k) { return (k.kind == Kind::Name && k.text == "d") || (k.kind == Kind::Command && k.text == "partial"); };
+        // An optional power: ^{2} or ^2.
+        auto power = [&](long& n) {
+            n = 1;
+            if (!at(Kind::Symbol, "^")) return true;
+            next();
+            const bool braced = at(Kind::Open);
+            if (braced) next();
+            if (!at(Kind::Number)) return false;
+            n = std::strtol(next().text.c_str(), nullptr, 10);
+            if (braced) {
+                if (!at(Kind::Close)) return false;
+                next();
+            }
+            return n >= 1;
+        };
+        if (!at(Kind::Open)) return give_up();
+        next();
+        if (!is_d(peek())) return give_up();
+        next();
+        long order = 1;
+        if (!power(order) || !at(Kind::Name)) return give_up();
+        const Tok y = next();
+        if (!at(Kind::Close)) return give_up();
+        next();
+        if (!at(Kind::Open)) return give_up();
+        next();
+        std::vector<std::string> vars;
+        while (is_d(peek())) {
+            next();
+            if (!at(Kind::Name)) return give_up();
+            const std::string v = next().text;
+            long k = 1;
+            if (!power(k)) return give_up();
+            for (long i = 0; i < k; ++i) vars.push_back(v);
+        }
+        if (vars.empty() || !at(Kind::Close)) return give_up();
+        next();
+        if (static_cast<long>(vars.size()) != order)
+            fail("the derivative's order (" + std::to_string(order) + ") doesn't match its variables (" +
+                     std::to_string(vars.size()) + ")", frac);
+        std::vector<ExprPtr> args;
+        args.push_back(std::make_unique<Variable>(y.text));
+        for (const auto& v : vars) args.push_back(std::make_unique<Variable>(v));
+        return std::make_unique<Apply>(sig_.get("diff"), std::move(args));
+    }
+
     ExprPtr parse_command(const Tok& t) {
         const std::string& c = t.text;
         if (c == "frac" || c == "dfrac" || c == "tfrac") {
+            if (ExprPtr d = try_derivative(t)) return d;
             ExprPtr num = parse_script();
             ExprPtr den = parse_script();
             return apply(Notation::Infix, "/", std::move(num), std::move(den), t);

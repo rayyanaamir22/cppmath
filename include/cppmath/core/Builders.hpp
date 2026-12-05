@@ -2,6 +2,7 @@
 #include "Expression.hpp"
 #include <string>
 #include <vector>
+#include <vector>
 
 namespace cppmath {
 namespace core {
@@ -50,6 +51,11 @@ ExprPtr sin(ExprPtr a);
 ExprPtr cos(ExprPtr a);
 /// tan(a)
 ExprPtr tan(ExprPtr a);
+/**
+ * @brief diff(y, x1, x2, ...): the derivative of the unknown function y with respect to x1, then x2, ...
+ *        (`derivative("y", {"x", "x"})` is y''). @throws std::invalid_argument if `with_respect_to` is empty.
+ */
+ExprPtr derivative(const std::string& y, const std::vector<std::string>& with_respect_to);
 /// asin(a), the inverse sine (principal value in [-pi/2, pi/2])
 ExprPtr asin(ExprPtr a);
 /// acos(a), the inverse cosine (principal value in [0, pi])

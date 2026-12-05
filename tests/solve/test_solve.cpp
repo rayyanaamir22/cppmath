@@ -167,6 +167,8 @@ TEST_CASE("linear systems") {
 }
 
 TEST_CASE("errors") {
+    CHECK_THROWS_AS(solve::solve("y' + y = x"), std::invalid_argument);             // a differential equation
+    CHECK_THROWS_AS(solve::solve("\\frac{dy}{dx} = 3y"), std::invalid_argument);
     try {
         solve::solve("x + 1 = 2; x + * 3");
         FAIL("expected a parse error");

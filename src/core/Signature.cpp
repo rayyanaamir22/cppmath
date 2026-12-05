@@ -160,6 +160,9 @@ const Signature& Signature::standard() {
         s.add(Operator("neg", "-", Arity::fixed(1), {R}, R, Notation::Prefix, 30));
 
         for (const char* f : {"sin", "cos", "tan", "asin", "acos", "atan", "exp", "log", "sqrt", "abs"}) function(f);
+        // diff(y, x, ...): the derivative of an unknown function y with respect to x, ... in turn (a multi-index, so
+        // diff(u, x, t) is a mixed partial). It is notation for differential equations: it has no numerical value.
+        s.add(Operator("diff", "diff", Arity::at_least(2), {R}, R, Notation::FunctionCall));
         atom("pi");
         atom("e");
 

@@ -16,7 +16,8 @@ std::size_t identifier_char_length(const std::string& s, std::size_t i, bool fir
     const unsigned char b0 = static_cast<unsigned char>(s[i]);
     if (b0 < 0x80) {
         if ((b0 >= 'a' && b0 <= 'z') || (b0 >= 'A' && b0 <= 'Z') || b0 == '_') return 1;
-        return !first && b0 >= '0' && b0 <= '9' ? 1 : 0;
+        // Digits, and primes (y', y'': the derivatives' names, which diffeq turns into diff nodes), never first.
+        return !first && ((b0 >= '0' && b0 <= '9') || b0 == '\'') ? 1 : 0;
     }
     // UTF-8 continuation byte at offset k, or -1
     auto continuation = [&](std::size_t k) -> long {

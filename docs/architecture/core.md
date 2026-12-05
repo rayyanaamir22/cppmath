@@ -85,6 +85,7 @@ The [category](category.md) module builds the syntactic category on these.
 | Arithmetic | `+ -`; `* /`; prefix `-`; `^` (right-assoc) | Real | 10; 20; 30; 40 |
 | Factorial | postfix `!` | Real | 50 |
 | Functions | `sin cos tan asin acos atan exp log sqrt abs` (inverses take principal values) | Real → Real | |
+| Derivatives | `diff(y, x, ...)`: an unknown function differentiated (no numerical value; for [diffeq](diffeq.md)) | Real × Real … → Real | |
 | Set functions | `complement(A)`, `cardinality(A)` | Set → Set, Set → Real | |
 | Conditional | `if(c, a, b)` | Bool × s × s → s, for s = Real, Bool, Set | |
 | Binders | `sum` (`∑`) `prod` (`∏`) `integral` (`∫`): `sum(i, lo, hi, body)` | Real × Real × Real → Real | |
@@ -115,6 +116,7 @@ So `-x^2` is `-(x^2)`, `2^3^2` is `2^(3^2)`, and `x in A U B and y < 3` is `(x i
 - **Pratt parser** driven by the signature's precedences; the lexer matches its symbols longest-first. Neither needs a change for a new operator.
 - **Declared sorts:** text can't show a variable's sort, so `parse(source, {{"A", Sort::Set()}})` declares it. Undeclared names are Reals.
 - **Brackets:** `(` is a grouping unless a comma follows the first expression, which makes it an interval. `[[` opens a list of lists (a matrix, if the signature has one); `[1, 2]` is an interval, so linalg writes vectors as `vec(1, 2)`.
+- **Primes:** a name may end in primes (`y'`, `y''`), which [diffeq](diffeq.md) reads as derivatives; to core they are ordinary names.
 - **Implicit products** need adjacency (`2x`, `(a)(b)`, not `2 x`) and bind like `*`: `1/2x` is `(1/2)*x`.
 - **Two printers:** `toString()` is canonical and fully parenthesised; `pretty()` keeps only the parentheses precedence needs.
 - **Round trip:** parsing either text gives back an equal tree, given the declared sorts. Numbers print as the shortest text that parses back exactly.

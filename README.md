@@ -33,9 +33,21 @@ g++ -std=c++17 -Iinclude -Iinclude/doctest/doctest -o test_graph tests/graph/tes
 ./test_graph
 ```
 
+## Using the symbolic engine
+
+Parse, simplify, differentiate and solve from C++ (see the [guide](docs/guide/symbolic.md)), or from the command line:
+
+```sh
+make example_solve
+./example_solve "x^2 - x - 1 = 0"          # x = (1 - sqrt(5)) / 2 or x = (1 + sqrt(5)) / 2
+./example_solve "2x + y = 1; x - y = 2"    # x = 1, y = -1
+./example_solve                            # type problems interactively
+```
+
 ## Docs
 
 - [PLAN.md](PLAN.md): goals, module index, cross-module priorities
+- [docs/guide/symbolic.md](docs/guide/symbolic.md): how to use the symbolic engine (parse, evaluate, simplify, differentiate, solve)
 - [plans/](plans/): what to do in each module, e.g. [plans/core/plan.md](plans/core/plan.md)
 - [docs/architecture/core.md](docs/architecture/core.md): how the symbolic core is built
 - [docs/architecture/algebra.md](docs/architecture/algebra.md): polynomials

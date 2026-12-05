@@ -6,12 +6,13 @@ Numerical methods: root finding, quadrature, ODE solvers and floating-point care
 
 ## Status
 
+- `root.hpp`: `bisect`, `brent`, `newton`, `sign_changes`; `expression.hpp`: `as_function`, `newton` and `find_roots` on core expressions (derivatives from calculus). Used by [solve](../solve/plan.md).
 - `root.hpp`: `newton_sqrt(x, tolerance, max_iterations)` and `newton_cbrt(...)`. Negative input to `newton_sqrt` throws `std::invalid_argument`; a TODO notes complex roots for later.
 - `test_root`, `bench_root_newton` (Newton vs `std::sqrt`: speed and mean absolute error).
 
 ## Roadmap *(proposed)*
 
-- [ ] **1. Root finding** on `f: double → double` and on a core `Expression` in one variable:
+- [x] **1. Root finding** (`root.hpp`, `expression.hpp`; secant left out, since Brent covers it) on `f: double → double` and on a core `Expression` in one variable:
   - bisection (bracketing, guaranteed);
   - Newton, where for an `Expression` the derivative comes from `calculus::differentiate`, so no hand-written derivative is needed;
   - secant; Brent's method (bracketing and fast, the default).

@@ -40,10 +40,11 @@ tests/<module>/test_*.cpp         doctest tests
 examples/<module>/[<part>/]<name>.cpp   runnable examples (print to stdout); built as ./example_<name>
 benchmarks/<module>/bench_*.cpp   timing harnesses (std::chrono)
 docs/architecture/<module>.md     design docs / mermaid diagrams
+docs/guide/                       user guides (how to use, with snippets checked by tests/guide)
 plans/<module>/plan.md            what to do next: status, roadmap, decisions needed
 ```
 
-Modules: `abstract_algebra`, `algebra` (polynomials), `calculus`, `category`, `combinatorics`, `core` (symbolic expressions), `geometry`, `graph`, `linalg`, `number_theory`, `numerics`, `sets`, `stats`, `utils`. `stats` is still an empty stub; each module's status is in [PLAN.md](PLAN.md).
+Modules: `abstract_algebra`, `algebra` (polynomials), `calculus`, `category`, `combinatorics`, `core` (symbolic expressions), `geometry`, `graph`, `linalg`, `number_theory`, `numerics`, `sets`, `solve` (equations; the symbolic engine's entry point), `stats`, `utils`. `stats` is still an empty stub; each module's status is in [PLAN.md](PLAN.md).
 
 ## Conventions
 

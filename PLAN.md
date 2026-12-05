@@ -31,6 +31,7 @@ _Last reviewed: 2026-12-05._
 | `graph` | graphs, traversal, paths, spectra | early | [plan](plans/graph/plan.md) | n/a |
 | `geometry` | points, polygons, hulls, transforms in ℝⁿ; rotations and Euler angles so far | early | [plan](plans/geometry/plan.md) | n/a |
 | `stats` | descriptive statistics, distributions, regression | stub | [plan](plans/stats/plan.md) | n/a |
+| `solve` | solving equations: exact linear systems and polynomial roots, numerical fallback | active | [plan](plans/solve/plan.md) | [architecture](docs/architecture/solve.md) |
 | `category` | category theory on core: the syntactic category and its functors | early | [plan](plans/category/plan.md) | [architecture](docs/architecture/category.md) |
 | `utils` | shared helpers (number formatting; SIMD, comparison, benchmarking next) | support | [plan](plans/utils/plan.md) | n/a |
 
@@ -45,11 +46,11 @@ Work that spans modules, in priority order. Each step names the plan that owns i
 2. **A matrix interpretation** (done): matrices and vectors as expression values (`linalg/interpretation.hpp`).
 3. **Calculus:** partial derivatives, Taylor polynomials, then integration with a numerical fallback ([calculus](plans/calculus/plan.md) items 1–5, [numerics](plans/numerics/plan.md) item 2).
 4. **Polynomials** (done): `Polynomial<T>`, conversion to and from expressions, like-term collection (`algebra::collect`), real and complex roots with multiplicities, factoring over finite fields and ℚ ([algebra](plans/algebra/plan.md) items 1–13).
-5. **Solving:** `solve(equation, x)` that dispatches by shape:
+5. **Solving** (first stage done, in the `solve` module; see the [guide](docs/guide/symbolic.md)): `solve(equation, x)` that dispatches by shape:
    - linear systems → [linalg](plans/linalg/plan.md) decompositions;
    - polynomial equations → [algebra](plans/algebra/plan.md) roots;
    - anything else → [numerics](plans/numerics/plan.md) root finding on the expression.
-   It returns exact solutions where it can and numerical ones (with tolerance) otherwise. Where `solve` lives (core consumer, or a new `solve` module) is decided when it starts.
+   It returns exact solutions where it can and numerical ones (with tolerance) otherwise. Next: inequalities, parameters and nonlinear systems ([solve](plans/solve/plan.md)).
 
 ### 2. SIMD and performance
 1. **The shared helper** `utils/simd.hpp` with AVX and NEON ([utils](plans/utils/plan.md) item 1), so SIMD finally runs on the arm64 dev machine.

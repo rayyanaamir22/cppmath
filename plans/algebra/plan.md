@@ -10,7 +10,7 @@ How it is built: [docs/architecture/algebra.md](../../docs/architecture/algebra.
 
 - **`Polynomial<T>`** (`algebra/polynomial.hpp`): ring operations, `pow`, division with remainder, `gcd` (exact, or with a tolerance), Horner evaluation, composition, derivative, antiderivative, interpolation, canonical `toString()` that core parses.
 - **`real_roots`** (all distinct real roots, any degree) and **`evaluate_many`** (SIMD: NEON and AVX) for `double`.
-- **Expressions** (`algebra/expression.hpp`): `from_expression`, `to_expression`, and `collect`, which combines like terms with symbolic coefficients.
+- **Expressions** (`algebra/expression.hpp`): `from_expression`, `to_expression`, `collect` (like terms with symbolic coefficients), and the exact `exact_value`, `to_rational_polynomial`, `linear_coefficients` used by [solve](../solve/plan.md).
 - **Roots with multiplicities** (`algebra/roots.hpp`): `square_free_factors` (exact), `complex_roots`, `real_roots_with_multiplicity` (from `double` or exact `Rational` coefficients).
 - **Coefficient rings:** `Polynomial<T, Ring>` carries its ring, so it works over F_p (`FiniteFieldPolynomial` in [abstract_algebra](../abstract_algebra/plan.md)).
 - **Factoring over finite fields** (`algebra/factor.hpp`): `factor`, `distinct_degree_factors`, `is_irreducible`.

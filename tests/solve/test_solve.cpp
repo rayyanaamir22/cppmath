@@ -1,0 +1,177 @@
+#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
+#include "doctest.h"
+#include <cmath>
+#include <stdexcept>
+#include "cppmath/algebra/expression.hpp"
+#include "cppmath/core/RealInterpretation.hpp"
+#include "cppmath/core/Simplify.hpp"
+#include "cppmath/core/Substitution.hpp"
+#include "cppmath/core/parse/ParseError.hpp"
+#include "cppmath/numerics/expression.hpp"
+#include "cppmath/solve/solve.hpp"
+
+using namespace cppmath;
+using solve::Kind;
+
+namespace {
+core::ExprPtr parse(const std::string& s) { return core::parse::Parser().parse(s); }
+
+// Every solution, put back into every equation: exact values must make lhs - rhs exactly 0 (with exact arithmetic
+// where the values are rational, else to rounding), numeric ones nearly 0.
+void check_solutions(const std::string& text, const solve::SolutionSet& s) {
+    INFO(text << "  ->  " << s.toString());
+    for (const auto& eq : solve::parse_equations(text)) {
+        const auto f = eq.difference();
+        for (const auto& p : s.points) {
+            core::Environment<double> env;
+            core::Substitution sub;
+            bool exact = true;
+            for (const auto& kv : p.values) {
+                env.bind(kv.first, kv.second.numeric);
+                if (kv.second.is_exact()) sub.bind(kv.first, *kv.second.exact);
+                else exact = false;
+            }
+            const double residual = core::evaluate_real(*f, env);
+            CHECK(std::fabs(residual) <= 1e-9 * (1 + std::fabs(p.values.begin()->second.numeric)));
+            if (exact) {
+                const auto substituted = core::simplify(*sub.apply(*f));
+                CHECK(std::fabs(core::evaluate_real(*substituted)) <= 1e-12);
+                bool rational = true;   // rational answers must give exactly zero; surds were evaluated above
+                number_theory::BigRational value;
+                try {
+                    value = algebra::exact_value(*substituted);
+                } catch (const std::invalid_argument&) {
+                    rational = false;
+                }
+                if (rational) CHECK(value.sign() == 0);
+            }
+        }
+    }
+}
+
+solve::SolutionSet check(const std::string& text, const solve::SolveOptions& options = {}) {
+    const auto s = solve::solve(text, options);
+    check_solutions(text, s);
+    return s;
+}
+}
+
+TEST_CASE("exact roots of polynomial equations") {
+    auto s = check("x^2 = 2");
+    CHECK(s.toString() == "x = -sqrt(2) or x = sqrt(2)");
+    CHECK(s.is_exact());
+    CHECK(s.method == "exact: factored over Q");
+
+    s = check("6x^2 + 5x + 1 = 0");
+    CHECK(s.toString() == "x = -(1 / 2) or x = -(1 / 3)");
+
+    s = check("(x - 1)^3 * (x + 2) = 0");
+    REQUIRE(s.points.size() == 2);
+    CHECK(s.points[0].values.at("x").multiplicity == 1);
+    CHECK(s.points[1].values.at("x").multiplicity == 3);
+
+    s = check("x^2 - x - 1 = 0");                             // the golden ratio
+    CHECK(s.toString() == "x = (1 - sqrt(5)) / 2 or x = (1 + sqrt(5)) / 2");
+    s = check("2x^2 - 12 = 0");                               // sqrt(24)/2 = sqrt(6): square factors come out
+    CHECK(s.toString() == "x = -sqrt(6) or x = sqrt(6)");
+    s = check("x^2 = 0.5");                                   // decimals are exact
+    CHECK(s.is_exact());
+
+    s = check("x^2 + 1 = 0");
+    CHECK(s.kind == Kind::None);
+    REQUIRE(s.notes.size() == 1);
+    CHECK(s.notes[0].find("complex") != std::string::npos);
+
+    s = check("(x^3 - 2) * (x - 5) = 0");                     // an irreducible cubic factor
+    CHECK(s.points.size() == 2);
+    CHECK_FALSE(s.is_exact());
+    CHECK(s.points[0].values.at("x").numeric == doctest::Approx(std::cbrt(2.0)));
+    CHECK(s.points[1].values.at("x").is_exact());
+
+    s = check("x^4 = 10^40");                                 // larger than a double holds exactly
+    CHECK(s.is_exact());
+    CHECK(s.points[1].values.at("x").numeric == doctest::Approx(1e10));
+}
+
+TEST_CASE("identities, contradictions and constants") {
+    CHECK(solve::solve("x + 1 = x + 1").kind == Kind::All);
+    CHECK(solve::solve("x + 1 = x").kind == Kind::None);
+    CHECK(solve::solve("(x + 1)^2 = x^2 + 2x + 1").kind == Kind::All);
+    CHECK(solve::solve("2 = 2").kind == Kind::All);
+    CHECK(solve::solve("pi = 3").kind == Kind::None);
+}
+
+TEST_CASE("polynomials with irrational coefficients, and other equations, numerically") {
+    auto s = check("pi * x = 1");
+    REQUIRE(s.points.size() == 1);
+    CHECK(s.points[0].values.at("x").numeric == doctest::Approx(1 / M_PI));
+    CHECK_FALSE(s.is_exact());
+
+    s = check("cos(x) = x");
+    REQUIRE(s.points.size() == 1);
+    CHECK(s.points[0].values.at("x").numeric == doctest::Approx(0.7390851332151607));
+    CHECK(s.toString() == "x ≈ 0.739085133215");
+
+    s = check("exp(x) = 3");
+    REQUIRE(s.points.size() == 1);
+    CHECK(s.points[0].values.at("x").numeric == doctest::Approx(std::log(3.0)));
+
+    s = check("sin(x) = 0", {{}, -10, 10, 4000});              // 0, ±π, ±2π, ±3π
+    CHECK(s.points.size() == 7);
+    s = check("1/x = 0");                                     // no root, and the pole at 0 is not reported
+    CHECK(s.points.empty());
+    CHECK(s.kind == Kind::Finite);
+    CHECK(s.toString() == "no solution found");
+    s = check("log(x) = 1");                                  // undefined for x <= 0
+    REQUIRE(s.points.size() == 1);
+    CHECK(s.points[0].values.at("x").numeric == doctest::Approx(M_E));
+}
+
+TEST_CASE("linear systems") {
+    auto s = check("2x + y = 1; x - y = 2");
+    CHECK(s.toString() == "x = 1, y = -1");
+    CHECK(s.method == "exact: Gaussian elimination over Q (2 equations, rank 2)");
+
+    s = check("x + y + z = 6\n2x - y + z/2 = 1.5\nx/3 + y - z = -2/3");
+    REQUIRE(s.points.size() == 1);
+    CHECK(s.points[0].values.at("x").numeric == doctest::Approx(1));
+    CHECK(s.points[0].values.at("y").numeric == doctest::Approx(2));
+    CHECK(s.points[0].values.at("z").numeric == doctest::Approx(3));
+
+    s = check("x + 2y = 1; 2x + 4y = 3");
+    CHECK(s.kind == Kind::None);
+
+    s = solve::solve("x + 2y = 1; 2x + 4y = 2");
+    CHECK(s.kind == Kind::Parametric);
+    CHECK(s.free == std::vector<std::string>{"y"});
+    CHECK(s.toString() == "y free; x = 1 - 2 * y");
+
+    s = check("3x = 1");                                       // one linear equation is exact too
+    CHECK(s.toString() == "x = 1 / 3");
+
+    solve::SolveOptions only_x;
+    only_x.variables = {"x"};
+    CHECK_THROWS_AS(solve::solve("x + a = 1", only_x), std::invalid_argument);   // `a` would be a symbolic parameter
+}
+
+TEST_CASE("errors") {
+    try {
+        solve::solve("x + 1 = 2; x + * 3");
+        FAIL("expected a parse error");
+    } catch (const core::parse::ParseError& e) {
+        CHECK(e.span().column == 16);                          // positioned in the whole text, not the statement
+    }
+    CHECK_THROWS_AS(solve::solve("x < 2"), std::invalid_argument);           // inequalities: a later stage
+    CHECK_THROWS_AS(solve::solve("x^2 + y^2 = 1; x = y"), std::invalid_argument);
+    CHECK_THROWS_AS(solve::solve("x * y = 1"), std::invalid_argument);
+    CHECK(solve::parse_equations("x = 1;;  ; x^2\n").size() == 2);
+}
+
+TEST_CASE("numerics on expressions") {
+    const auto f = parse("x^3 - 2*x - 5");
+    CHECK(numerics::newton(*f, "x", 2) == doctest::Approx(2.0945514815423265));
+    const auto roots = numerics::find_roots(*parse("x^3 - x"), "x", -2, 2, 1001);
+    REQUIRE(roots.size() == 3);
+    CHECK(roots[1] == doctest::Approx(0).scale(1));
+    CHECK(numerics::find_roots(*parse("tan(x)"), "x", 1, 2).empty());   // a pole at π/2, no root
+}

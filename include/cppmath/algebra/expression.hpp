@@ -1,7 +1,9 @@
 #pragma once
 #include "cppmath/algebra/polynomial.hpp"
+#include "cppmath/number_theory/big_rational.hpp"
 #include "cppmath/core/Expression.hpp"
 #include <string>
+#include <vector>
 
 /**
  * @brief Conversions between polynomials and core expressions.
@@ -37,6 +39,40 @@ core::ExprPtr to_expression(const Polynomial<double>& p, const std::string& var)
  * @throws std::invalid_argument if `expr` is not a polynomial in `var` (as for `from_expression`).
  */
 core::ExprPtr collect(const core::Expression& expr, const std::string& var);
+
+/**
+ * @brief The exact rational value of an expression without variables: `1/3 + 0.5` is 5/6.
+ *
+ * Numerals are read as the decimals they are written as (0.1 is 1/10, not the nearest double), and the operations are
+ * `+ - * /`, negation and integer powers.
+ * @throws std::invalid_argument if the expression has a variable, an irrational part (`pi`, `sqrt(2)`, `sin(1)`), a
+ *         non-integer exponent, or a division by zero.
+ */
+number_theory::BigRational exact_value(const core::Expression& expr);
+
+/**
+ * @brief Read `expr` as a polynomial in `var` with exact rational coefficients: `x^2/3 - 0.5` is (1/3) x² - 1/2.
+ *
+ * The same rules as `from_expression`, with every constant evaluated by `exact_value`.
+ * @throws std::invalid_argument if `expr` is not such a polynomial, including when a coefficient is irrational.
+ */
+Polynomial<number_theory::BigRational> to_rational_polynomial(const core::Expression& expr, const std::string& var);
+
+/** @brief An expression a_1 x_1 + ... + a_n x_n + c with exact coefficients, linear in the variables x_i. */
+struct LinearForm {
+    std::vector<number_theory::BigRational> coefficients;  ///< a_i, in the order the variables were given
+    number_theory::BigRational constant;                   ///< c
+};
+
+/**
+ * @brief Read `expr` as linear in `vars`: `2x - y/3 + 1` in (x, y) is 2x - (1/3)y + 1.
+ *
+ * Allows sums, differences, negation, products where at most one side contains a variable, and division by a
+ * constant. The coefficients must be rational.
+ * @throws std::invalid_argument if `expr` is not linear in `vars` (x*y, x^2, sin(x)), contains another variable, or
+ *         has an irrational coefficient.
+ */
+LinearForm linear_coefficients(const core::Expression& expr, const std::vector<std::string>& vars);
 
 } // namespace algebra
 } // namespace cppmath

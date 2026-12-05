@@ -1,0 +1,46 @@
+#pragma once
+#include "cppmath/solve/problem.hpp"
+#include "cppmath/solve/solution.hpp"
+#include <string>
+#include <vector>
+
+namespace cppmath {
+namespace solve {
+
+/** @brief Choices for `solve`. */
+struct SolveOptions {
+    std::vector<std::string> variables;  ///< the unknowns; empty means every variable that appears
+    double search_min = -100;            ///< for a numerical search: the interval of x to look in
+    double search_max = 100;             ///< for a numerical search: the interval of x to look in
+    int samples = 4000;                  ///< for a numerical search: how finely to look for sign changes
+};
+
+/**
+ * @brief Solves equations given as text: the entry point of the symbolic engine.
+ *
+ * Each equation is turned into f = lhs - rhs = 0 and the solver picks a method by the shape of f, preferring exact
+ * answers:
+ *  1. **Linear** in the unknowns (any number of equations): Gaussian elimination over exact rationals. The answer is
+ *     unique, none, every value, or a family with free variables.
+ *  2. **One polynomial equation with rational coefficients**: factored over ℚ (`algebra::factor_rational`). Linear and
+ *     quadratic factors give exact roots, `(-b ± k sqrt(d)) / (2a)`; a factor of degree 3 or more gives numerical roots.
+ *  3. **A polynomial with other real coefficients** (`pi*x^2 = 1`): numerical roots (`algebra::real_roots`).
+ *  4. **Any other equation in one unknown** (`cos(x) = x`): a numerical search for sign changes in
+ *     [search_min, search_max], each refined by Brent's method. This can miss roots; `notes` says so.
+ *
+ * Solutions are real; complex roots of polynomials are mentioned in `notes`, not listed.
+ * @code
+ *   solve::solve("x^2 = 2").toString();             // "x = -sqrt(2) or x = sqrt(2)"
+ *   solve::solve("2x + y = 1; x - y = 2").toString(); // "x = 1, y = -1"
+ * @endcode
+ * @throws core::parse::ParseError for malformed text.
+ * @throws std::invalid_argument for something it can't solve: an inequality, a nonlinear system, a nonlinear
+ *         equation in several unknowns, or a symbol that isn't one of the unknowns (a parameter).
+ */
+SolutionSet solve(const std::string& text, const SolveOptions& options = {});
+
+/** @brief Solves equations already parsed. @throws std::invalid_argument as the text version. */
+SolutionSet solve(const std::vector<Equation>& equations, const SolveOptions& options = {});
+
+} // namespace solve
+} // namespace cppmath

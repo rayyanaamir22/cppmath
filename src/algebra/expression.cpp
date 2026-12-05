@@ -10,6 +10,10 @@
 #include "cppmath/core/RealInterpretation.hpp"
 #include "cppmath/core/Simplify.hpp"
 #include "cppmath/core/Variable.hpp"
+#include "cppmath/core/Evaluate.hpp"
+#include "cppmath/core/Interpretation.hpp"
+#include "cppmath/utils/format.hpp"
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <stdexcept>
@@ -67,7 +71,66 @@ private:
     std::shared_ptr<const core::Expression> e_;
 };
 
+using number_theory::BigInteger;
+using number_theory::BigRational;
+} // namespace
+
+number_theory::BigRational exact_value(const core::Expression& expr);
+
+namespace {
+
+// The exact value of decimal text such as "0.1", "-2.5e-3" or "7": the digits as an integer, over a power of 10.
+BigRational decimal_value(const std::string& text) {
+    std::string digits;
+    long long exponent = 0;
+    std::size_t i = 0;
+    const bool negative = !text.empty() && text[0] == '-';
+    if (negative || (!text.empty() && text[0] == '+')) ++i;
+    bool after_point = false;
+    for (; i < text.size() && text[i] != 'e' && text[i] != 'E'; ++i) {
+        if (text[i] == '.') { after_point = true; continue; }
+        digits += text[i];
+        if (after_point) --exponent;
+    }
+    if (i < text.size()) exponent += std::stoll(text.substr(i + 1));
+    BigInteger value(digits.empty() ? "0" : digits);
+    if (negative) value = -value;
+    const BigInteger scale = BigInteger(10).pow(static_cast<unsigned>(exponent < 0 ? -exponent : exponent));
+    return exponent < 0 ? BigRational(value, scale) : BigRational(value * scale);
+}
+
+// + - * / and integer powers over BigRational; anything else (pi, sin, ...) is undefined, so evaluate throws.
+const core::Interpretation<BigRational>& exact_interpretation() {
+    static const core::Interpretation<BigRational> interp = [] {
+        using Args = std::vector<BigRational>;
+        core::Interpretation<BigRational> r([](double v) {
+            if (!std::isfinite(v)) throw std::invalid_argument("not a finite number");
+            return decimal_value(utils::format_number(v));
+        });
+        r.define("add", [](const Args& a) { return a[0] + a[1]; });
+        r.define("sub", [](const Args& a) { return a[0] - a[1]; });
+        r.define("mul", [](const Args& a) { return a[0] * a[1]; });
+        r.define("div", [](const Args& a) {
+            if (a[1].sign() == 0) throw std::invalid_argument("division by zero");
+            return a[0] / a[1];
+        });
+        r.define("neg", [](const Args& a) { return -a[0]; });
+        r.define("pow", [](const Args& a) {
+            if (!a[1].is_integer() || !a[1].numerator().fits_long_long() || a[1].numerator().abs() > BigInteger(10000))
+                throw std::invalid_argument("not an integer exponent");
+            const long long n = a[1].numerator().to_long_long();
+            if (n < 0 && a[0].sign() == 0) throw std::invalid_argument("division by zero");
+            BigRational result(1);
+            for (long long k = 0; k < (n < 0 ? -n : n); ++k) result = result * a[0];
+            return n < 0 ? BigRational(1) / result : result;
+        });
+        return r;
+    }();
+    return interp;
+}
+
 double constant_coefficient(const core::Expression& e, double*) { return numeric_value(e); }
+BigRational constant_coefficient(const core::Expression& e, BigRational*) { return exact_value(e); }
 Symbolic constant_coefficient(const core::Expression& e, Symbolic*) { return Symbolic(e); }
 
 // Shared by from_expression (T = double) and collect (T = Symbolic).
@@ -119,6 +182,20 @@ ExprPtr term(ExprPtr coefficient, ExprPtr power) {
 }
 } // namespace
 
+BigRational exact_value(const core::Expression& expr) {
+    try {
+        return core::evaluate(expr, exact_interpretation(), core::Environment<BigRational>());
+    } catch (const std::out_of_range& error) {   // a variable, or an operator with no exact value
+        throw std::invalid_argument("not a rational constant: " + expr.toString() + " (" + error.what() + ")");
+    } catch (const std::invalid_argument& error) {
+        throw std::invalid_argument("not a rational constant: " + expr.toString() + " (" + error.what() + ")");
+    }
+}
+
+Polynomial<BigRational> to_rational_polynomial(const core::Expression& expr, const std::string& var) {
+    return convert<BigRational>(expr, var);
+}
+
 Polynomial<double> from_expression(const core::Expression& expr, const std::string& var) {
     return convert<double>(expr, var);
 }
@@ -157,6 +234,60 @@ ExprPtr collect(const core::Expression& expr, const std::string& var) {
     }
     return out ? std::move(out) : b::num(0);
 }
+
+namespace {
+void add_into(LinearForm& into, const LinearForm& from, const BigRational& scale) {
+    for (std::size_t i = 0; i < into.coefficients.size(); ++i) into.coefficients[i] = into.coefficients[i] + from.coefficients[i] * scale;
+    into.constant = into.constant + from.constant * scale;
+}
+
+bool mentions(const core::Expression& e, const std::vector<std::string>& vars) {
+    for (const auto& v : vars)
+        if (core::contains_variable(e, v)) return true;
+    return false;
+}
+
+LinearForm linear(const core::Expression& e, const std::vector<std::string>& vars) {
+    LinearForm out{std::vector<BigRational>(vars.size(), BigRational(0)), BigRational(0)};
+    if (!mentions(e, vars)) {   // a constant in these variables
+        out.constant = exact_value(e);
+        return out;
+    }
+    if (auto* v = dynamic_cast<const core::Variable*>(&e)) {
+        const auto it = std::find(vars.begin(), vars.end(), v->name());
+        out.coefficients[static_cast<std::size_t>(it - vars.begin())] = BigRational(1);
+        return out;
+    }
+    auto* a = dynamic_cast<const core::Apply*>(&e);
+    if (!a) throw std::invalid_argument("not linear: " + e.toString());
+    const std::string& op = a->op().name();
+    const auto& args = a->args();
+    if (op == "neg") {
+        add_into(out, linear(*args[0], vars), BigRational(-1));
+        return out;
+    }
+    if (op == "add" || op == "sub") {
+        add_into(out, linear(*args[0], vars), BigRational(1));
+        add_into(out, linear(*args[1], vars), BigRational(op == "add" ? 1 : -1));
+        return out;
+    }
+    if (op == "mul" && !(mentions(*args[0], vars) && mentions(*args[1], vars))) {
+        const bool left_constant = !mentions(*args[0], vars);
+        add_into(out, linear(*args[left_constant ? 1 : 0], vars), exact_value(*args[left_constant ? 0 : 1]));
+        return out;
+    }
+    if (op == "div" && !mentions(*args[1], vars)) {
+        const BigRational d = exact_value(*args[1]);
+        if (d.sign() == 0) throw std::invalid_argument("division by zero: " + e.toString());
+        add_into(out, linear(*args[0], vars), BigRational(1) / d);
+        return out;
+    }
+    if (op == "pow" && !mentions(*args[1], vars) && exact_value(*args[1]) == BigRational(1)) return linear(*args[0], vars);
+    throw std::invalid_argument("not linear: " + e.toString());
+}
+} // namespace
+
+LinearForm linear_coefficients(const core::Expression& expr, const std::vector<std::string>& vars) { return linear(expr, vars); }
 
 } // namespace algebra
 } // namespace cppmath

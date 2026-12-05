@@ -6,10 +6,11 @@ What to do next: [plans/solve/plan.md](../../plans/solve/plan.md). How to use it
 
 ```
 text --parse_equations--> Equation (lhs, rhs) ... --difference--> f = simplify(lhs - rhs)
-f ... --classify--> linear system | polynomial over Q | real polynomial | other --> SolutionSet
+f ... --classify--> linear system | polynomial over Q | rational | identities | real polynomial | other --> SolutionSet
 ```
 
-Every symbol must be an unknown: a symbol that isn't (a parameter) is rejected early, rather than turning into a numerical search that can't evaluate it.
+- **Unknowns and parameters:** the unknowns are `SolveOptions::variables`, or every symbol. The exception is a single nonlinear equation with several symbols, which is solved for the one of `x y z t` it contains.
+- **Parameters:** the other symbols are parameters. They are allowed only in one equation in one unknown, and only the identities handle them (see [Identities](#identities)); a numerical search could not evaluate them.
 
 ## Dispatch, in order
 
@@ -23,12 +24,39 @@ Every symbol must be an unknown: a symbol that isn't (a parameter) is rejected e
 
    Since the factorisation is complete, an empty answer is a proof: `None`.
 3. **Rational equation over ℚ** (`algebra::to_rational_function`): the reduced numerator is solved as in step 2.
-4. **Polynomial with real coefficients** (`algebra::from_expression`): `real_roots_with_multiplicity`, numeric.
-5. **Anything else in one unknown:** `numerics::find_roots`.
+4. **Identities** (see below): `2^x = 8`, `sin(x) = 1/2`, `|2x - 1| = 3`. They come after the exact polynomial methods, which find every root, and before the numeric ones.
+5. **Polynomial with real coefficients** (`algebra::from_expression`): `real_roots_with_multiplicity`, numeric.
+6. **Anything else in one unknown:** `numerics::find_roots`.
    - It samples for sign changes in the search interval, skipping points where f is undefined, then refines each with Brent's method.
    - It drops sign changes at poles: there |f| stays large instead of reaching rounding level.
    - The kind is `Finite` even when nothing is found, since a search proves nothing.
-6. **Otherwise** (nonlinear systems, or one nonlinear equation in several unknowns): `std::invalid_argument`.
+7. **Otherwise** (nonlinear systems, or one nonlinear equation in several unknowns): `std::invalid_argument`.
+
+## Identities
+
+`solve/identities.hpp` holds a rule book of 23 identities, written in LaTeX in `src/solve/rules.cpp`. Each is a pattern equation (`a^{u} = b`), axes for the parameters its cases depend on, and the cases themselves: a condition and an `Outcome` (`solve` equations further, `all`, `none`, `where` a condition, or `unhandled`).
+
+- **Slots:** the matcher (`core/Match.hpp`) binds pattern variables to subtrees.
+  - `u` and `v` must contain the unknown, and every other letter must be free of it, which also decides argument order for `+` and `*`.
+  - `n` must be a positive integer literal, and `k` in an outcome is a new integer: renamed if taken, and listed in `SolutionSet::integers`.
+- **Case tables:** each parameter has an axis.
+  - A real axis has integer breakpoints: {−1, 0, 1} gives 7 cells, the points and the open intervals between them. A parity axis has two cells, even and odd.
+  - When an identity is compiled (once, in a function-local static), every case's condition is evaluated at samples of every cell of the product of the axes: the point, or three points of an interval. The compile fails unless exactly one case holds throughout each cell.
+  - So the table stores the case for each cell, like a Cayley table, and the cases are known to be exhaustive and disjoint over the cells. `test_identities` also solves a concrete equation in every cell and checks the answers by substituting them back. `bench_identities` compares the lookup with evaluating the conditions: about 60× faster.
+- **Lookup:**
+  - A parameter whose value is a number is located among the breakpoints, exactly through `algebra::exact_value` when it is rational and as a double otherwise. That gives one cell, and one case.
+  - A symbolic parameter can be in any cell its assumptions allow, so several cases may apply. Their conditions, with the bindings substituted, label the branches of `Kind::Cases`.
+- **Index:** rules are bucketed by the operator at the head of their left side, and tried in order within a bucket. Specific patterns come first (`a^{u} = 1` before `a^{u} = b`), and the isolation moves (`u + c = b`, `c u = b`, …) come last.
+- **Driver:**
+  - `by_identities` orients the equation so the unknown is on the left; if it is on both sides, it also tries `lhs − rhs = 0`. Then it matches, applies the case, and solves each resulting equation with `solve_for`.
+  - `solve_for` stops when the unknown stands alone. Otherwise it uses the full dispatch when there are no parameters left, so `x^2 + 1 = 5` still factors over ℚ, and the identities when there are. Recursion is limited to depth 40.
+- **Combining answers:** alternatives (`u = b ∨ u = −b`) are united (`unite`). Cases distribute over the alternatives, and an answer that is a condition is joined with `or`.
+- **Writing the answer:**
+  - Families are written c₀ + c₁·k, since they are linear in their integers: the coefficients come from substituting 0 and 1, and the form is checked at k = 2.
+  - Constants take the shorter of `simplify`'s form and `combine_like_terms`', with fractions written on top (5π/6).
+- **Domains:** a root at which the equation as written can't be evaluated (`log` of a negative) is dropped with a note, as poles are.
+
+The conventions are those of `simplify` and `std::pow`: 0⁰ = 1, and a negative base takes integer exponents only.
 
 ## Poles
 
@@ -43,4 +71,5 @@ After any one-variable method, roots where a divisor of the equation **as writte
 - **Exact values** are core expressions, so they print with `pretty`, evaluate with `evaluate_real`, and substitute back with `Substitution`. `test_solve` does exactly that for every answer, and checks that rational answers give exactly 0.
 - **Integers beyond 2⁵³**, which a `double` constant can't hold, are written in base 10¹⁵: `d₁ * 10^15 + d₀`.
 - **Every value also carries `numeric`,** so callers that only want numbers don't need to evaluate.
+- **Families and cases:** a periodic family has its integer (`k`) in `integers`, and `numeric` holds its member at k = 0. An answer that depends on parameters is `Kind::Cases`, a list of `Branch`es; an answer left as an inequality (`x > 0` for `0^x = 0`) is `Kind::Condition`.
 - **`method` and `notes` say how the answer was found,** and what it may be missing. The aim is that a user never mistakes a numerical search for a proof.

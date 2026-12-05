@@ -74,6 +74,9 @@ TEST_CASE("LaTeX reads as the same trees as the plain syntax") {
         {"\\operatorname{forall}(x, A, x > 0)", "forall(x, A, x > 0)"},
         {"f(2)", "f(2)"},                                     // a declared Function is called
         {"x ≤ π", "x <= pi"},                                 // Unicode works too
+        {"\\arcsin x + \\arccos(x) + \\arctan 2x", "asin(x) + acos(x) + atan(2*x)"},
+        {"\\sin^{-1} x", "asin(x)"},                           // the inverse function, as textbooks write it
+        {"\\tan^{-1}\\left(\\frac{1}{2}\\right)", "atan(1/2)"},
     };
     for (const auto& c : same) {
         INFO(c.first);
@@ -86,7 +89,8 @@ TEST_CASE("LaTeX errors are positioned") {
     CHECK(column("\\frac{1}{x") == 11);                      // unclosed brace
     CHECK(column("\\int_0^1 x") == 11);                      // no differential
     CHECK(column("x^{2}^{3}") == 6);                         // double superscript
-    CHECK(column("\\sin^{-1} x") == 5);                      // inverse functions
+    CHECK(column("\\sin^{-2} x") == 5);                      // a negative power of a function is ambiguous
+    CHECK(column("\\ln^{-1} x") == 4);                       // ln has no named inverse here
     CHECK(column("\\lambda + 1") == 1);                      // λ is the lambda binder
     CHECK(column("x_") == 3);                                // empty subscript
     CHECK(column("\\mathbb{Q}") == 1);
@@ -112,6 +116,7 @@ TEST_CASE("the LaTeX printer") {
     CHECK(latex(*P("sqrt(2)/2")) == "\\frac{\\sqrt{2}}{2}");
     CHECK(latex(*P("sin(x)^2 + exp(x)")) == "\\sin\\left(x\\right)^{2} + e^{x}");
     CHECK(latex(*P("e^x")) == "\\mathrm{e}^{x}");
+    CHECK(latex(*P("asin(x) + atan(1/2)")) == "\\arcsin\\left(x\\right) + \\arctan\\left(\\frac{1}{2}\\right)");
     CHECK(latex(*P("abs(x) <= pi")) == "\\left|x\\right| \\le \\pi");
     CHECK(latex(*P("sum(i, 1, n, i + 1) * 2")) == "\\left(\\sum_{i=1}^{n} \\left(i + 1\\right)\\right) \\cdot 2");
     CHECK(latex(*P("integral(t, 0, 1, t^2)")) == "\\int_{0}^{1} t^{2} \\, dt");

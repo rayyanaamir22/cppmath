@@ -127,6 +127,9 @@ ExprPtr neg(ExprPtr a) { return make("neg", std::move(a)); }
 ExprPtr sin(ExprPtr a) { return make("sin", std::move(a)); }
 ExprPtr cos(ExprPtr a) { return make("cos", std::move(a)); }
 ExprPtr tan(ExprPtr a) { return make("tan", std::move(a)); }
+ExprPtr asin(ExprPtr a) { return make("asin", std::move(a)); }
+ExprPtr acos(ExprPtr a) { return make("acos", std::move(a)); }
+ExprPtr atan(ExprPtr a) { return make("atan", std::move(a)); }
 ExprPtr exp(ExprPtr a) { return make("exp", std::move(a)); }
 ExprPtr log(ExprPtr a) { return make("log", std::move(a)); }
 ExprPtr sqrt(ExprPtr a) { return make("sqrt", std::move(a)); }

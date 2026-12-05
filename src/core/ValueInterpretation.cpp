@@ -66,7 +66,7 @@ void define_interval(Interpretation<Value>& out, const char* name, bool lo_close
 Interpretation<Value> build_value() {
     Interpretation<Value> v([](double x) { return Value::real(x); });
 
-    for (const char* name : {"add", "sub", "mul", "div", "pow", "neg", "sin", "cos", "tan", "exp", "log", "sqrt",
+    for (const char* name : {"add", "sub", "mul", "div", "pow", "neg", "sin", "cos", "tan", "asin", "acos", "atan", "exp", "log", "sqrt",
                              "abs", "factorial", "pi", "e", "inf"})
         lift_real(v, name);
     lift_real_binder(v, "sum");

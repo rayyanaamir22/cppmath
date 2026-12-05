@@ -18,6 +18,9 @@ namespace core {
  *    divides exactly (`6/3 → 2`); fractions of integers exactly
  *    (`1/3 + 1/6 → (1 / 2)`, `4/6 → (2 / 3)`); `^` with a small non-negative integer exponent; and the exact values `sin(0)`, `tan(0)`, `cos(0)`, `exp(0)`, `log(1)`,
  *    `sqrt(0)`, `sqrt(1)`, `abs(number)`. Anything inexact (`sin(1)`) stays symbolic.
+ *  - **Comparisons of numbers** are decided: `3 != 0 → true`, `1/3 < 1/2 → true` (exactly for fractions).
+ *  - **Exact values:** `log(e) → 1`; `log(p) / log(q)` for positive rationals when it is rational
+ *    (`log(8) / log(2) → 3`); `asin`, `acos`, `atan` at the standard arguments (`asin(1/2) → pi / 6`).
  *  - **Logic and sets:** units, zeros and repeats (`p and true → p`, `A U ∅ → A`, `A ∩ A → A`), `not not p → p`,
  *    complements of complements, and `if` with a known condition or equal branches.
  *  - **Binders:** their operands are simplified, the binder itself is kept (except an integral of 0, which is 0).

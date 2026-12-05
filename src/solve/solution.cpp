@@ -23,6 +23,8 @@ std::string join(const std::vector<std::string>& names) {
 } // namespace
 
 bool SolutionSet::is_exact() const {
+    for (const auto& b : cases)
+        if (!b.answer->is_exact()) return false;
     for (const auto& p : points)
         for (const auto& kv : p.values)
             if (!kv.second.is_exact()) return false;
@@ -39,6 +41,13 @@ std::string SolutionSet::toString() const {
                 if (in_terms.count(name)) out += "; " + name + " = " + core::pretty(*in_terms.at(name));
             return out;
         }
+        case Kind::Cases: {
+            std::string out;
+            for (const auto& b : cases)
+                out += (out.empty() ? "" : "; ") + std::string("if ") + core::pretty(*b.condition) + ": " + b.answer->toString();
+            return out;
+        }
+        case Kind::Condition: return core::pretty(*condition);
         case Kind::Finite: break;
     }
     if (points.empty()) return "no solution found";
@@ -52,6 +61,7 @@ std::string SolutionSet::toString() const {
         }
         out += (out.empty() ? "" : " or ") + one;
     }
+    if (!integers.empty()) out += " (" + join(integers) + (integers.size() == 1 ? " an integer)" : " integers)");
     return out;
 }
 
@@ -82,6 +92,13 @@ std::string SolutionSet::toLatex() const {
                 if (in_terms.count(name)) out += ",\\quad " + core::latex(core::Variable(name)) + " = " + core::latex(*in_terms.at(name));
             return out;
         }
+        case Kind::Cases: {
+            std::string out = "\\begin{cases} ";
+            for (std::size_t i = 0; i < cases.size(); ++i)
+                out += (i ? " \\\\ " : "") + cases[i].answer->toLatex() + " & \\text{if } " + core::latex(*cases[i].condition);
+            return out + " \\end{cases}";
+        }
+        case Kind::Condition: return core::latex(*condition);
         case Kind::Finite: break;
     }
     if (points.empty()) return "\\text{no solution found}";
@@ -95,6 +112,7 @@ std::string SolutionSet::toLatex() const {
         }
         out += (out.empty() ? "" : " \\quad\\text{or}\\quad ") + one;
     }
+    if (!integers.empty()) out += ",\\quad " + latex_names(integers) + " \\in \\mathbb{Z}";
     return out;
 }
 

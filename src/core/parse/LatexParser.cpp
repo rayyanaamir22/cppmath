@@ -55,7 +55,7 @@ const std::map<std::string, std::string>& greek() {
 
 // Function names, which Symbolab-style input may also write without the backslash.
 const std::vector<std::string>& bare_functions() {
-    static const std::vector<std::string> names = {"sqrt", "sin", "cos", "tan", "exp", "log", "ln", "pi"};
+    static const std::vector<std::string> names = {"sqrt", "sin", "cos", "tan", "arcsin", "arccos", "arctan", "exp", "log", "ln", "pi"};
     return names;
 }
 
@@ -219,7 +219,7 @@ const std::map<std::string, std::string>& infix_commands() {
 
 const std::map<std::string, std::string>& function_commands() {   // as the Signature names them
     static const std::map<std::string, std::string> m = {
-        {"sin", "sin"}, {"cos", "cos"}, {"tan", "tan"}, {"exp", "exp"}, {"ln", "log"}, {"log", "log"}};
+        {"sin", "sin"}, {"cos", "cos"}, {"tan", "tan"}, {"arcsin", "asin"}, {"arccos", "acos"}, {"arctan", "atan"}, {"exp", "exp"}, {"ln", "log"}, {"log", "log"}};
     return m;
 }
 
@@ -566,14 +566,22 @@ private:
 
     // \sin x, \sin(x), \sin^2 x, \log_{b} x
     ExprPtr parse_function(const Tok& t) {
-        const std::string name = function_commands().at(t.text);
+        std::string name = function_commands().at(t.text);
         ExprPtr power, base;
         if (t.text == "log" && at(Kind::Symbol, "_")) { next(); base = parse_script(); }
         if (at(Kind::Symbol, "^")) {
             const Tok caret = next();
             power = parse_script();
             if (auto* k = dynamic_cast<const Apply*>(power.get()))
-                if (k->op().name() == "neg") fail("inverse functions like \\sin^{-1} are not supported", caret);
+                if (k->op().name() == "neg") {
+                    // \sin^{-1} x is the inverse function (arcsin), as in most textbooks; other negative powers
+                    // would be ambiguous, so they are refused.
+                    const auto* one = dynamic_cast<const Constant*>(k->args()[0].get());
+                    if (!one || one->value() != 1 || (name != "sin" && name != "cos" && name != "tan"))
+                        fail("a negative power of a function is ambiguous; write (\\sin x)^{-2} or \\frac{1}{\\sin^{2} x}", caret);
+                    name = "a" + name;
+                    power.reset();
+                }
         }
         ExprPtr arg;
         if (at(Kind::Symbol, "(")) {

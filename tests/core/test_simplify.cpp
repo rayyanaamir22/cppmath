@@ -89,6 +89,33 @@ TEST_CASE("elementary functions at exact points") {
     CHECK(S("exp(x * 0)") == "1");
 }
 
+TEST_CASE("exact logarithms and inverse trigonometric values") {
+    CHECK(S("log(e)") == "1");
+    CHECK(S("log(8) / log(2)") == "3");
+    CHECK(S("log(4) / log(8)") == "(2 / 3)");
+    CHECK(S("log(1/8) / log(2)") == "(-3)");
+    CHECK(S("log(3) / log(2)") == "(log(3) / log(2))");       // irrational: stays
+    CHECK(S("log(2) / log(1)") == "(log(2) / 0)");            // log(1) folds; no ratio is claimed
+    CHECK(S("asin(1/2)") == "(pi / 6)");
+    CHECK(S("asin(-1)") == "(-(pi / 2))");
+    CHECK(S("acos(-1/2)") == "((2 * pi) / 3)");
+    CHECK(S("acos(1)") == "0");
+    CHECK(S("atan(1)") == "(pi / 4)");
+    CHECK(S("atan(sqrt(3))") == "(pi / 3)");
+    CHECK(S("asin(sqrt(2)/2)") == "(pi / 4)");
+    CHECK(S("asin(1/3)") == "asin((1 / 3))");                 // not a standard angle: stays
+}
+
+TEST_CASE("comparisons of numbers are decided") {
+    CHECK(S("3 != 0") == "true");
+    CHECK(S("1/3 < 1/2") == "true");
+    CHECK(S("2 >= 2.5") == "false");
+    CHECK(S("b != 0 and 3 != 0") == "(b != 0)");
+    CHECK(S("x < 2") == "(x < 2)");
+    CHECK(S("-b = 0") == "(b = 0)");
+    CHECK(S("-(x + 1) != 0") == "((x + 1) != 0)");
+}
+
 TEST_CASE("nested clean-up works bottom-up") {
     CHECK(S("(x + 0) * (1 * y) + 0 * z") == "(x * y)");
     CHECK(S("((x * 1) + (0 * y)) ^ 1") == "x");

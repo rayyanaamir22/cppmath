@@ -258,6 +258,8 @@ std::string latex(const Expression& expr) {
                 case Notation::FunctionCall: {
                     const std::string& n = op.name();
                     if (n == "sin" || n == "cos" || n == "tan") return Tex{"\\" + n + paren(kids[0].text), nullptr, false, false, false};
+                    if (n == "asin" || n == "acos" || n == "atan")
+                        return Tex{"\\arc" + n.substr(1) + paren(kids[0].text), nullptr, false, false, false};
                     if (n == "log") return Tex{"\\ln" + paren(kids[0].text), nullptr, false, false, false};
                     if (n == "exp") return Tex{"e^{" + kids[0].text + "}", pow, false, false, false};
                     if (n == "sqrt") return Tex{"\\sqrt{" + kids[0].text + "}", nullptr, false, false, false};

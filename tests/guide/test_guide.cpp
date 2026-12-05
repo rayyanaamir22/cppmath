@@ -99,4 +99,18 @@ TEST_CASE("the guide's snippets") {
     };
     for (const auto& row : table) CHECK(tex.parse(row.first)->equals(*parser.parse(row.second)));
     CHECK(solve::solve("x + y = 3 \\\\ x - y = 1").toString() == "x = 2, y = 1");
+    CHECK(tex.parse("\\arcsin x + \\sin^{-1} x + \\arctan x")->equals(*parser.parse("asin(x) + asin(x) + atan(x)")));
+
+    // 11. Parameters and identities
+    CHECK(solve::solve("a^{x} = 1").toString() ==
+          "if a != 1 and a != -1: x = 0; if a = 1: every value of x is a solution; if a = -1: x = 2 * k (k an integer)");
+    CHECK(solve::solve("x^{2} = a").toString() ==
+          "if a > 0: x = sqrt(a) or x = -sqrt(a); if a = 0: x = 0; if a < 0: no solution");
+    solve::SolveOptions o;
+    o.assumptions = {"a > 1"};
+    CHECK(solve::solve("a^{x} = 1", o).toString() == "x = 0");
+    CHECK(solve::solve("\\sin x = \\frac{1}{2}").toString() ==
+          "x = pi / 6 + 2 * k * pi or x = 5 * pi / 6 + 2 * k * pi (k an integer)");
+    CHECK(solve::solve("3 \\cdot 2^{x} - 3 = 0").toString() == "x = 0");
+    CHECK(solve::solve("2^{x} = 8").toString() == "x = 3");
 }

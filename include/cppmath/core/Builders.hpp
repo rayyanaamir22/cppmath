@@ -50,6 +50,12 @@ ExprPtr sin(ExprPtr a);
 ExprPtr cos(ExprPtr a);
 /// tan(a)
 ExprPtr tan(ExprPtr a);
+/// asin(a), the inverse sine (principal value in [-pi/2, pi/2])
+ExprPtr asin(ExprPtr a);
+/// acos(a), the inverse cosine (principal value in [0, pi])
+ExprPtr acos(ExprPtr a);
+/// atan(a), the inverse tangent (principal value in (-pi/2, pi/2))
+ExprPtr atan(ExprPtr a);
 /// exp(a)
 ExprPtr exp(ExprPtr a);
 /// log(a), the natural logarithm.

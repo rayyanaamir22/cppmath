@@ -159,7 +159,7 @@ const Signature& Signature::standard() {
         infix("pow", "^", 40, Assoc::Right, {false, false});
         s.add(Operator("neg", "-", Arity::fixed(1), {R}, R, Notation::Prefix, 30));
 
-        for (const char* f : {"sin", "cos", "tan", "exp", "log", "sqrt", "abs"}) function(f);
+        for (const char* f : {"sin", "cos", "tan", "asin", "acos", "atan", "exp", "log", "sqrt", "abs"}) function(f);
         atom("pi");
         atom("e");
 

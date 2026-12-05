@@ -84,7 +84,7 @@ The [category](category.md) module builds the syntactic category on these.
 | Set operators | `U` (`∪`), `\` (`∖`); `∩` | Set × Set → Set | 7; 8 |
 | Arithmetic | `+ -`; `* /`; prefix `-`; `^` (right-assoc) | Real | 10; 20; 30; 40 |
 | Factorial | postfix `!` | Real | 50 |
-| Functions | `sin cos tan exp log sqrt abs` | Real → Real | |
+| Functions | `sin cos tan asin acos atan exp log sqrt abs` (inverses take principal values) | Real → Real | |
 | Set functions | `complement(A)`, `cardinality(A)` | Set → Set, Set → Real | |
 | Conditional | `if(c, a, b)` | Bool × s × s → s, for s = Real, Bool, Set | |
 | Binders | `sum` (`∑`) `prod` (`∏`) `integral` (`∫`): `sum(i, lo, hi, body)` | Real × Real × Real → Real | |
@@ -109,6 +109,7 @@ So `-x^2` is `-(x^2)`, `2^3^2` is `2^(3^2)`, and `x in A U B and y < 3` is `(x i
   - **LaTeX lexer:** its own, turning commands into the Signature's symbols (`\cup` → `U`, `\le` → `<=`).
   - **Letters:** each letter is its own variable, as LaTeX renders it, so `xy` is x·y. Longer names come from subscripts (`x_1` → `x₁`, `v_{max}` → `v_max`) or `\operatorname{…}`.
   - **Scripts and binders:** a script is a braced group or one character. `\sum`'s body runs to the next `+`/`-`; `\int`'s body ends at its `dx`.
+  - **Inverse functions:** `\arcsin`, and `\sin^{-1}` as textbooks write it, read as `asin` (also `acos`, `atan`). Any other negative power of a function is refused as ambiguous.
   - **Everything else:** operators without a LaTeX form are reached by name, as `\operatorname{if}(…)`.
 - **`latex(expr)`** reuses `pretty()`'s parenthesis rules, and prints names and numbers so that the reader reads them back. Numbers never get an exponent (`1e-05` would read as 1·e − 5). Like the other printers, it round-trips: `LatexParser().parse(latex(e))` equals `e`, tested on 4,000 random trees.
 - **Pratt parser** driven by the signature's precedences; the lexer matches its symbols longest-first. Neither needs a change for a new operator.
@@ -124,7 +125,12 @@ So `-x^2` is `-(x^2)`, `2^3^2` is `2^(3^2)`, and `x in A U B and y < 3` is `(x i
 - **`transform`** rewrites bottom-up and is **not scope-aware**; `Substitution` is.
 - **`Substitution`** is simultaneous, sort-checked and capture-avoiding: it renames a bound variable (`i` → `i_1`) only when a replacement would otherwise be captured. `compose(s, t)` applies `s`, then `t`.
 - **`simplify`** applies identities, exact rational folding and logic, set and `if` laws; it is idempotent. **`combine_like_terms`** also gathers terms and factors. Both treat identities as valid everywhere, so `0 * log(0)` becomes `0`.
+  - `simplify` also decides comparisons of numbers, and gives exact values: `log(8)/log(2) → 3` (accepted only if p^n = q^m exactly), and `asin`, `acos`, `atan` at the standard arguments, from a small table parsed once.
 - **`beta_reduce`** rewrites `apply(lambda(x, body), a)`.
+- **`match`** (`Match.hpp`) matches a tree against a pattern whose free variables stand for subtrees.
+  - A repeated variable must match equal trees, `+` and `*` also try the swapped order, and a `SlotTest` can reject a candidate.
+  - `instantiate` puts the bindings into another tree.
+  - The bindings are non-owning pointers into the subject. The solver's identities ([solve](solve.md#identities)) are built on it.
 
 ## Semantics
 

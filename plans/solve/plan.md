@@ -10,10 +10,13 @@ How it is built: [docs/architecture/solve.md](../../docs/architecture/solve.md).
 
 - **`solve/solve.hpp`:** `solve(text)` and `solve(equations)`, with `SolveOptions` (the unknowns, a numerical search interval).
 - **`solve/problem.hpp`:** `Equation` and `parse_equations` (statements separated by `;` or new lines; parse errors positioned in the whole text).
-- **`solve/solution.hpp`:** `SolutionSet`, with exact values as expressions, numeric values, multiplicities, the method and caveats.
+- **`solve/solution.hpp`:** `SolutionSet`, with exact values as expressions, numeric values, multiplicities, the method and caveats; answers by cases, conditions, and integer families.
+- **`solve/identities.hpp`:** the rule book and its case tables.
 - **Methods:**
   - exact linear systems, by Gaussian elimination over ℚ;
   - exact roots of polynomials over ℚ: linear and quadratic factors in radicals, higher degrees numerically;
+  - exact rational equations, with poles left out;
+  - identities with every case of their parameters (`a^{x} = 1`), periodic families (`\sin x = \frac{1}{2}`), and isolation of the unknown, from a precomputed rule book ([identities](../identities/plan.md));
   - numeric roots of real polynomials;
   - a numerical search for any other equation in one unknown.
 - **Interfaces:** `example_solve` (command line and interactive); `test_solve`; `test_guide`, which checks the guide's snippets.
@@ -24,10 +27,10 @@ How it is built: [docs/architecture/solve.md](../../docs/architecture/solve.md).
 - [ ] **2. Inequalities in one unknown,** answered as sets: `x^2 < 4` → `(-2, 2)`. A sign chart between the real roots, built with `sets::from_pieces` ([sets](../sets/plan.md) normal form).
 - [x] **3. Rational equations:** clear denominators (`algebra::to_rational_function`), and drop roots where a denominator of the equation as written is 0.
 - [x] **3b. LaTeX** (issue #17): equations in LaTeX, answers as LaTeX (`toLatex`), auto-detection.
-- [ ] **4. Symbolic parameters:** `a*x + b = 0` → `x = -b/a` when `a ≠ 0`, with the conditions reported. Uses algebra's `Symbolic` coefficients.
+- [ ] **4. Symbolic parameters:** `a*x + b = 0` → `x = -b/a` when `a ≠ 0`, with the conditions reported. Uses algebra's `Symbolic` coefficients. In part through [identities](../identities/plan.md): one equation in one unknown with parameters is solved case by case when its isolation moves and identities apply (`a*x + b = 0`, `x^{2} = a`). Open: parameters in systems, and polynomials with symbolic coefficients (`x^2 + a x + b = 0`).
 - [ ] **5. Nonlinear systems:** Newton's method with a Jacobian. Needs [calculus](../calculus/plan.md) item 1 (gradients) and [linalg](../linalg/plan.md) item 5 (LU).
 - [ ] **6. More domains and formulas:** complex solutions (`algebra::complex_roots`); cubic and quartic formulas in radicals; solving over F_p (enumeration, or `algebra::factor`).
-- [ ] **7. Equations with transcendental structure** (`exp(2x) = 3`, `sin(x) = 1/2`): inverse functions, with periodic families of solutions.
+- [ ] **7. Equations with transcendental structure** (`exp(2x) = 3`, `sin(x) = 1/2`): inverse functions, with periodic families of solutions. In part through [identities](../identities/plan.md): one occurrence of the unknown inside `exp`, `log`, powers, `sin`, `cos`, `tan`, `abs` is isolated exactly. Open: several occurrences (`2^{x} = 3^{x+1}`, `\sin x = \cos x`).
 
 ## Connections
 

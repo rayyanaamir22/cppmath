@@ -64,6 +64,14 @@ DerivativeRules build_standard() {
     r.define("sin", [](const RuleContext& c) { return b::mul(b::cos(arg(c, 0)), std::move(c.d[0])); });
     r.define("cos", [](const RuleContext& c) { return b::neg(b::mul(b::sin(arg(c, 0)), std::move(c.d[0]))); });
     r.define("tan", [](const RuleContext& c) { return b::div(std::move(c.d[0]), b::pow(b::cos(arg(c, 0)), b::num(2))); });
+    // asin' = 1/sqrt(1 - u^2), acos' = -1/sqrt(1 - u^2), atan' = 1/(1 + u^2)
+    r.define("asin", [](const RuleContext& c) {
+        return b::div(std::move(c.d[0]), b::sqrt(b::sub(b::num(1), b::pow(arg(c, 0), b::num(2)))));
+    });
+    r.define("acos", [](const RuleContext& c) {
+        return b::neg(b::div(std::move(c.d[0]), b::sqrt(b::sub(b::num(1), b::pow(arg(c, 0), b::num(2))))));
+    });
+    r.define("atan", [](const RuleContext& c) { return b::div(std::move(c.d[0]), b::add(b::num(1), b::pow(arg(c, 0), b::num(2)))); });
     r.define("exp", [](const RuleContext& c) { return b::mul(b::exp(arg(c, 0)), std::move(c.d[0])); });
     r.define("log", [](const RuleContext& c) { return b::div(std::move(c.d[0]), arg(c, 0)); });
     r.define("sqrt", [](const RuleContext& c) { return b::div(std::move(c.d[0]), b::mul(b::num(2), b::sqrt(arg(c, 0)))); });

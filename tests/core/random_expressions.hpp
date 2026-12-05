@@ -22,7 +22,7 @@ inline ExprPtr random_expr(std::mt19937& rng, const Sort& sort, int depth) {
             case 3: return var("θ");
             default: return var("x");
         }
-        switch (pick(14)) {
+        switch (pick(15)) {
             case 0: return add(sub(R), sub(R));
             case 1: return build::sub(sub(R), sub(R));
             case 2: return mul(sub(R), sub(R));
@@ -36,6 +36,7 @@ inline ExprPtr random_expr(std::mt19937& rng, const Sort& sort, int depth) {
             case 10: return apply(sub(Sort::Function()), sub(R));
             case 11: return integral("t", sub(R), sub(R), sub(R));
             case 12: return cardinality(sub(St));
+            case 13: return pick(2) ? atan(sub(R)) : asin(sub(R));
             default: return neg(pow(sub(R), sub(R)));
         }
     }

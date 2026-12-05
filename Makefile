@@ -12,7 +12,7 @@ endif
 BENCHMARKS := $(patsubst benchmarks/%.cpp,benchmarks/%,$(wildcard benchmarks/*/*.cpp))
 
 # Define groups - manually list tests for now (can be automated later)
-TESTS = test_matrix test_graph test_root test_vector test_combo test_prime test_finite_field test_structures test_sets test_field_interpretation test_diff test_modular test_big_integer test_polynomial test_roots test_factor test_factor_rational test_field_polynomial test_quaternion test_group test_lie test_rotation test_solve test_guide \
+TESTS = test_matrix test_graph test_root test_vector test_combo test_prime test_finite_field test_structures test_sets test_field_interpretation test_diff test_modular test_big_integer test_polynomial test_roots test_factor test_factor_rational test_field_polynomial test_quaternion test_group test_lie test_rotation test_solve test_guide test_match test_identities \
 	test_signature test_expression test_traversal test_evaluate test_binders test_simplify test_setexpr test_parser test_syntax test_latex test_semantics test_linear test_category test_normal_form
 # Source groups. core is linked as a whole: its pieces depend on each other (the
 # printer behind Expression::toString, the Signature behind the builders, ...).
@@ -23,7 +23,7 @@ LIE_SRC = src/abstract_algebra/lie/Rotation.cpp src/abstract_algebra/lie/Heisenb
 GEOMETRY_SRC = src/geometry/rotation.cpp src/linalg/vector.cpp
 ALGEBRA_SRC = src/algebra/polynomial.cpp src/algebra/roots.cpp src/algebra/expression.cpp src/algebra/factor_rational.cpp $(BIG_NUMBER_SRC)
 NUMERICS_SRC = src/numerics/root.cpp src/numerics/expression.cpp src/calculus/diff.cpp
-SOLVE_SRC = src/solve/problem.cpp src/solve/solution.cpp src/solve/solve.cpp $(NUMERICS_SRC) $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
+SOLVE_SRC = src/solve/problem.cpp src/solve/solution.cpp src/solve/solve.cpp src/solve/identities.cpp src/solve/rules.cpp $(NUMERICS_SRC) $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
 NUMBER_THEORY_SRC = src/number_theory/prime.cpp src/number_theory/modular.cpp
 BIG_NUMBER_SRC = src/number_theory/big_integer.cpp src/number_theory/big_rational.cpp
 
@@ -138,6 +138,9 @@ test_binders: tests/core/test_binders.cpp $(CORE_SRC) $(SETS_SRC)
 test_simplify: tests/core/test_simplify.cpp $(CORE_SRC) $(SETS_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
+test_match: tests/core/test_match.cpp $(CORE_SRC) $(SETS_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
 test_diff: tests/calculus/test_diff.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
@@ -166,6 +169,9 @@ test_guide: tests/guide/test_guide.cpp $(SOLVE_SRC) src/linalg/interpretation.cp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_solve: tests/solve/test_solve.cpp $(SOLVE_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_identities: tests/solve/test_identities.cpp $(SOLVE_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_roots: tests/algebra/test_roots.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
@@ -214,6 +220,9 @@ benchmarks/numerics/bench_root_newton: benchmarks/numerics/bench_root_newton.cpp
 	$(CXX) $(BENCH_CXXFLAGS) -o $@ $^
 
 benchmarks/algebra/bench_polynomial: benchmarks/algebra/bench_polynomial.cpp src/algebra/polynomial.cpp
+	$(CXX) $(BENCH_CXXFLAGS) -o $@ $^
+
+benchmarks/solve/bench_identities: benchmarks/solve/bench_identities.cpp $(SOLVE_SRC)
 	$(CXX) $(BENCH_CXXFLAGS) -o $@ $^
 
 # Build all benchmarks

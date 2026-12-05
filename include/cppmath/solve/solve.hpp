@@ -13,7 +13,9 @@ struct SolveOptions {
     double search_min = -100;            ///< for a numerical search: the interval of x to look in
     double search_max = 100;             ///< for a numerical search: the interval of x to look in
     int samples = 4000;                  ///< for a numerical search: how finely to look for sign changes
-    Syntax syntax = Syntax::Auto;        ///< which syntax `solve(text)` reads
+    Syntax syntax = Syntax::Auto;        ///< which syntax `solve(text)` and the assumptions are read in
+    /// Conditions on the parameters, e.g. `"a > 0"`; a case of an identity that contradicts them is left out.
+    std::vector<std::string> assumptions;
 };
 
 /**

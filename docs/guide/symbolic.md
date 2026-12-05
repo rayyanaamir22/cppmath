@@ -153,18 +153,22 @@ solve::solve("2x + y = 1; x - y = 2").toString(); // "x = 1, y = -1"
 |---|---|---|
 | linear in the unknowns, any number of equations | Gaussian elimination over ℚ | exact: a point, none, all, or a family with free variables |
 | one polynomial equation, rational coefficients | factoring over ℚ | exact for linear and quadratic factors; numeric for higher degrees |
+| one rational equation, rational coefficients | denominators cleared, then factoring | exact; poles left out |
+| one equation the identities can undo (`2^x = 8`, `sin(x) = 1/2`, `\|2x - 1\| = 3`) | identities, case by case (section 11) | exact, including periodic families |
 | one polynomial equation, other real coefficients | polynomial root finding | numeric |
 | anything else in one unknown | sign changes on [−100, 100], refined by Brent's method | numeric, possibly incomplete |
 
 The returned `SolutionSet` holds:
-- `kind`: `None`, `Finite`, `All` or `Parametric`;
+- `kind`: `None`, `Finite`, `All`, `Parametric`, `Cases` (the answer depends on parameters) or `Condition` (an inequality left unsolved);
 - `points`: each variable's value as an exact `Expression` (when there is one), its `numeric` value, and its `multiplicity`;
 - `method`: how the answer was found;
-- `notes`: caveats, such as complex roots left out or a numerical search that can miss roots.
+- `notes`: caveats, such as complex roots left out or a numerical search that can miss roots;
+- `integers`: names such as `k` in a periodic family (`x = 2k`), which range over the integers;
+- `cases`: for `Cases`, a condition on the parameters and the answer under it.
 
-`SolveOptions` names the unknowns and sets the numerical search interval.
+`SolveOptions` names the unknowns, sets the numerical search interval, and states assumptions about parameters.
 
-**Not supported yet** (each throws `std::invalid_argument`): inequalities, nonlinear systems, and symbolic parameters (`a*x = 1` solved for x).
+**Not supported yet** (each throws `std::invalid_argument`): inequalities, nonlinear systems, and parameters in a system or in an equation no identity applies to.
 
 ## 10. LaTeX
 
@@ -182,6 +186,7 @@ solve::solve("\\frac{1}{x} = 5").toLatex();                         // "x = \\fr
 | `\frac{a}{b}`, `a^{b}`, `\sqrt{x}`, `\sqrt[3]{x}` | a/b, a^b, sqrt(x), x^(1/3) |
 | `2x`, `xy`, `x(y+1)` | products: in LaTeX each letter is its own variable |
 | `\sin x`, `\sin(x)`, `\sin^2 x`, `\ln x`, `e^{x}` | functions; the backslash may be left out (`sin x`) |
+| `\arcsin x`, `\sin^{-1} x`, `\arctan x` | the inverse functions asin, atan (and acos) |
 | `\left| x \right|`, `n!`, `\pi`, `\infty` | abs(x), factorial, the constants |
 | `\le \ne \in \cup \cap \setminus \land \lor \lnot`, `\{1, 2\}`, `[0, 1)` | relations, logic and sets |
 | `\sum_{i=1}^{n} i^2`, `\int_{0}^{1} t^2 \, dt` | binders: the sum's body runs to the next + or -; the integral's ends at `dt` |
@@ -191,9 +196,40 @@ solve::solve("\\frac{1}{x} = 5").toLatex();                         // "x = \\fr
 - **Choosing a syntax:** `solve(text)` and `solve::parse_equations` pick a reader by themselves. Text with a backslash command or a braced script (`^{`, `_{`) is LaTeX; anything else is plain. `SolveOptions::syntax` forces one.
 - **Separating equations:** in LaTeX, `\\` separates equations as `;` does. `$…$` delimiters, `\begin{aligned}` environments and `&` are ignored.
 - **Output:** `SolutionSet::toLatex()` and `Equation::toLatex()` write LaTeX, and `example_solve` answers LaTeX input in LaTeX, or any input with `--latex`.
-- **Not read yet:** `\forall`, `\lambda` and `\begin{cases}` (which can be written `\operatorname{forall}(x, A, P)` and so on), and inverse functions such as `\sin^{-1}`.
+- **Not read yet:** `\forall`, `\lambda` and `\begin{cases}` (which can be written `\operatorname{forall}(x, A, P)` and so on).
 
-## 11. Extending
+## 11. Parameters and identities
+
+An equation with letters besides the unknown is solved for the unknown, with one answer per case of the other letters (the **parameters**). With no unknown named, a single nonlinear equation is solved for whichever of `x`, `y`, `z`, `t` it contains. Linear systems are unchanged: every letter is an unknown.
+
+```cpp
+solve::solve("a^{x} = 1").toString();
+// "if a != 1 and a != -1: x = 0; if a = 1: every value of x is a solution; if a = -1: x = 2 * k (k an integer)"
+solve::solve("x^{2} = a").toString();
+// "if a > 0: x = sqrt(a) or x = -sqrt(a); if a = 0: x = 0; if a < 0: no solution"
+solve::SolveOptions o;
+o.assumptions = {"a > 1"};
+solve::solve("a^{x} = 1", o).toString();       // "x = 0"
+solve::solve("\sin x = \frac{1}{2}").toString();
+// "x = pi / 6 + 2 * k * pi or x = 5 * pi / 6 + 2 * k * pi (k an integer)"
+```
+
+These come from a book of **identities** (`solve/identities.hpp`), written in LaTeX in `src/solve/rules.cpp`. Each has a pattern and a case for every region of its parameters:
+
+| Identity | Cases |
+|---|---|
+| `a^{u} = 1`, `a^{u} = b`, `a^{u} = a^{v}`, `e^{u} = b` | by the sign of a and b, and whether a is 0 or ±1 |
+| `\ln u = b`, `\ln u = \ln v`, `\log_{a} u = b` | a > 0 and a ≠ 1, or undefined |
+| `u^{2} = b`, `u^{n} = b`, `\sqrt{u} = b`, `\left\|u\right\| = b`, `\left\|u\right\| = \left\|v\right\|`, `u v = 0` | the sign of b, the parity of n |
+| `\sin u = b`, `\cos u = b`, `\tan u = b` | \|b\| > 1, b = ±1, b = 0, the rest; periodic families |
+| `u + c = b`, `u - c = b`, `c - u = b`, `-u = b`, `c u = b`, `\frac{u}{c} = b`, `\frac{c}{u} = b` | isolation moves; c = 0 is its own case |
+
+- **How it works:** the solver matches the equation against the patterns, where `u` and `v` stand for anything containing the unknown and other letters for anything free of it. It takes the case that holds, and solves the resulting equation again, so `3 \cdot 2^{x} - 3 = 0` becomes `2^{x} = 1`, then `x = 0`.
+- **Numbers or symbols:** when the parameters are numbers, one case applies (`2^{x} = 8` gives `x = 3`). When they are letters, every case is listed, and `SolveOptions::assumptions` (`"a > 0"`, in either syntax) removes the cases it rules out.
+- **Conventions:** 0⁰ = 1, and a negative base takes integer exponents only, as in `std::pow`.
+- **Command line:** `./example_solve --assume "a > 0" 'a^{x} = b'`, and `--for a` to choose the unknown.
+
+## 12. Extending
 
 The vocabulary is data, so most extensions need no change to core:
 - **A new operator:** build a `Signature` that `extend`s `Signature::standard()` and `add` the `Operator`. Copy an interpretation and `define` its meaning. To differentiate it, add a rule to a copy of `calculus::DerivativeRules::standard()`.

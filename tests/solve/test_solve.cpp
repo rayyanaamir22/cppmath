@@ -1,5 +1,6 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "doctest.h"
+#include "cppmath/core/Constant.hpp"
 #include <cmath>
 #include <stdexcept>
 #include "cppmath/algebra/expression.hpp"
@@ -25,6 +26,10 @@ void check_solutions(const std::string& text, const solve::SolutionSet& s) {
         for (const auto& p : s.points) {
             core::Environment<double> env;
             core::Substitution sub;
+            for (const auto& k : s.integers) {   // a periodic family: check its member at k = 0
+                env.bind(k, 0);
+                sub.bind(k, core::Constant(0));
+            }
             bool exact = true;
             for (const auto& kv : p.values) {
                 env.bind(kv.first, kv.second.numeric);
@@ -102,9 +107,13 @@ TEST_CASE("identities, contradictions and constants") {
 }
 
 TEST_CASE("polynomials with irrational coefficients, and other equations, numerically") {
-    auto s = check("pi * x = 1");
+    auto s = check("pi * x = 1");                             // divided by pi, exactly (an identity)
     REQUIRE(s.points.size() == 1);
     CHECK(s.points[0].values.at("x").numeric == doctest::Approx(1 / M_PI));
+    CHECK(s.toString() == "x = 1 / pi");
+
+    s = check("pi * x^2 + x = 1");                            // a real polynomial: numeric roots
+    CHECK(s.points.size() == 2);
     CHECK_FALSE(s.is_exact());
 
     s = check("cos(x) = x");
@@ -116,12 +125,12 @@ TEST_CASE("polynomials with irrational coefficients, and other equations, numeri
     REQUIRE(s.points.size() == 1);
     CHECK(s.points[0].values.at("x").numeric == doctest::Approx(std::log(3.0)));
 
-    s = check("sin(x) = 0", {{}, -10, 10, 4000});              // 0, ±π, ±2π, ±3π
-    CHECK(s.points.size() == 7);
+    s = check("sin(x) = x / 5", {{}, -10, 10, 4000});          // 0 and ±2.5957...
+    CHECK(s.points.size() == 3);
     s = check("1/x = 0");                                     // a rational equation: proven to have no root
     CHECK(s.points.empty());
     CHECK(s.kind == Kind::None);
-    s = check("tan(x) = 0", {{}, 1, 2, 4000});                // a pole at π/2 is not reported as a root
+    s = check("tan(x) = x / 1000", {{}, 1, 2, 4000});         // a pole at π/2 is not reported as a root
     CHECK(s.points.empty());
     CHECK(s.kind == Kind::Finite);
     CHECK(s.toString() == "no solution found");
@@ -154,7 +163,7 @@ TEST_CASE("linear systems") {
 
     solve::SolveOptions only_x;
     only_x.variables = {"x"};
-    CHECK_THROWS_AS(solve::solve("x + a = 1", only_x), std::invalid_argument);   // `a` would be a symbolic parameter
+    CHECK(solve::solve("x + a = 1", only_x).toString() == "x = 1 - a");   // `a` is a parameter
 }
 
 TEST_CASE("errors") {

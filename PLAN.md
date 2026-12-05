@@ -50,7 +50,7 @@ Work that spans modules, in priority order. Each step names the plan that owns i
    - linear systems → [linalg](plans/linalg/plan.md) decompositions;
    - polynomial equations → [algebra](plans/algebra/plan.md) roots;
    - anything else → [numerics](plans/numerics/plan.md) root finding on the expression.
-   It returns exact solutions where it can and numerical ones (with tolerance) otherwise. Next: inequalities, parameters and nonlinear systems ([solve](plans/solve/plan.md)).
+   It returns exact solutions where it can and numerical ones (with tolerance) otherwise. Next: inequalities, parameters and nonlinear systems ([solve](plans/solve/plan.md)); parameters and transcendental equations start with stored identities and their cases ([identities](plans/identities/plan.md)).
 
 ### 2. SIMD and performance
 1. **The shared helper** `utils/simd.hpp` with AVX and NEON ([utils](plans/utils/plan.md) item 1), so SIMD finally runs on the arm64 dev machine.

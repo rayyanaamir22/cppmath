@@ -5,8 +5,10 @@
 #include "cppmath/core/Constant.hpp"
 #include "cppmath/core/Rational.hpp"
 #include "cppmath/core/Signature.hpp"
+#include "cppmath/core/parse/Parser.hpp"
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -147,6 +149,52 @@ ExprPtr simplify_logic_and_sets(const std::string& name, std::vector<ExprPtr>& k
     return nullptr;
 }
 
+// log(p) / log(q) for positive rationals p, q, when it is a rational m/n: then p^n = q^m exactly (log(8)/log(2) = 3,
+// log(4)/log(8) = 2/3). The candidate comes from the floating-point ratio, and is accepted only if the powers agree
+// exactly, so a near miss never becomes a wrong exact answer.
+ExprPtr exact_log_ratio(const Expression& top, const Expression& bottom) {
+    const Apply* lp = as_op(top, "log");
+    const Apply* lq = as_op(bottom, "log");
+    Rational p, q;
+    if (!lp || !lq || !fraction_value(*lp->args()[0], p) || !fraction_value(*lq->args()[0], q)) return nullptr;
+    if (!(Rational(0) < p) || !(Rational(0) < q) || q == Rational(1)) return nullptr;
+    const double r = std::log(p.to_double()) / std::log(q.to_double());
+    for (long long n = 1; n <= 12; ++n) {
+        const double m = std::round(r * n);
+        if (std::fabs(r * n - m) > 1e-9 || std::fabs(m) > 64) continue;
+        try {
+            if (p.pow(n) == q.pow(static_cast<long long>(m))) return fraction(Rational(static_cast<long long>(m), n));
+        } catch (const std::exception&) {   // too large to check exactly: leave the quotient as it is
+            return nullptr;
+        }
+    }
+    return nullptr;
+}
+
+// Exact values of the inverse trigonometric functions at the standard arguments: a small table, parsed and
+// simplified once so that its arguments are in the same form simplify produces (sqrt(2) / 2, (1 / 2), ...).
+const std::vector<std::pair<ExprPtr, ExprPtr>>& inverse_trig_table(const std::string& name) {
+    static const std::map<std::string, std::vector<std::pair<ExprPtr, ExprPtr>>> tables = [] {
+        const std::map<std::string, std::vector<std::pair<const char*, const char*>>> text = {
+            {"asin", {{"0", "0"}, {"1/2", "pi/6"}, {"sqrt(2)/2", "pi/4"}, {"sqrt(3)/2", "pi/3"}, {"1", "pi/2"},
+                      {"-1/2", "-pi/6"}, {"-sqrt(2)/2", "-pi/4"}, {"-sqrt(3)/2", "-pi/3"}, {"-1", "-pi/2"}}},
+            {"acos", {{"1", "0"}, {"sqrt(3)/2", "pi/6"}, {"sqrt(2)/2", "pi/4"}, {"1/2", "pi/3"}, {"0", "pi/2"},
+                      {"-1/2", "2*pi/3"}, {"-sqrt(2)/2", "3*pi/4"}, {"-sqrt(3)/2", "5*pi/6"}, {"-1", "pi"}}},
+            {"atan", {{"0", "0"}, {"sqrt(3)/3", "pi/6"}, {"1", "pi/4"}, {"sqrt(3)", "pi/3"},
+                      {"-sqrt(3)/3", "-pi/6"}, {"-1", "-pi/4"}, {"-sqrt(3)", "-pi/3"}}},
+        };
+        std::map<std::string, std::vector<std::pair<ExprPtr, ExprPtr>>> out;
+        parse::Parser parser;
+        for (const auto& f : text)
+            for (const auto& row : f.second)
+                out[f.first].emplace_back(simplify(*parser.parse(row.first)), simplify(*parser.parse(row.second)));
+        return out;
+    }();
+    static const std::vector<std::pair<ExprPtr, ExprPtr>> none;
+    auto it = tables.find(name);
+    return it == tables.end() ? none : it->second;
+}
+
 ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k) {
     if (ExprPtr folded = fold_fractions(op.name(), k)) return folded;
     if (ExprPtr simpler = simplify_logic_and_sets(op.name(), k)) return simpler;
@@ -155,6 +203,21 @@ ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k) {
     const bool la = !k.empty() && literal_value(*k[0], a);
     const bool lb = k.size() > 1 && literal_value(*k[1], b);
 
+    if ((n == "lt" || n == "le" || n == "gt" || n == "ge" || n == "eq" || n == "ne") && k.size() == 2) {
+        // A comparison of two numbers is decided: exactly for fractions, else as the doubles they are.
+        int c = 0;
+        Rational p, q;
+        if (fraction_value(*k[0], p) && fraction_value(*k[1], q)) c = p < q ? -1 : (q < p ? 1 : 0);
+        else if (la && lb) c = a < b ? -1 : (b < a ? 1 : 0);
+        else {
+            // -x = 0 is x = 0 (and the same for !=), which is how conditions on a parameter read best.
+            if ((n == "eq" || n == "ne") && lb && b == 0)
+                if (auto* na = as_op(*k[0], "neg")) return make2(n.c_str(), inner(na), std::move(k[1]));
+            return keep(op, std::move(k));
+        }
+        const bool r = n == "lt" ? c < 0 : n == "le" ? c <= 0 : n == "gt" ? c > 0 : n == "ge" ? c >= 0 : n == "eq" ? c == 0 : c != 0;
+        return build::boolean(r);
+    }
     if (n == "add") {
         if (la && lb) return fold_to(a + b, op, std::move(k));
         if (la && a == 0) return std::move(k[1]);
@@ -184,6 +247,7 @@ ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k) {
         if (lb && b == 1) return std::move(k[0]);
         if (lb && b == -1) return make1("neg", std::move(k[0]));
         if (!la && k[0]->equals(*k[1])) return number(1);                                      // x / x = 1
+        if (ExprPtr r = exact_log_ratio(*k[0], *k[1])) return r;                               // log(8) / log(2) = 3
         auto* na = as_op(*k[0], "neg");
         auto* nb = as_op(*k[1], "neg");
         if (na && nb) return make2("div", inner(na), inner(nb));
@@ -198,6 +262,11 @@ ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k) {
     } else if (n == "neg") {
         if (la) return number(-a);                                              // -(3) stays neg(3); -(neg 3) becomes 3
         if (auto* nn = as_op(*k[0], "neg")) return inner(nn);                   // -(-x) = x
+    } else if (n == "log" && as_op(*k[0], "e")) {
+        return number(1);                                                       // log(e) = 1
+    } else if (n == "asin" || n == "acos" || n == "atan") {
+        for (const auto& row : inverse_trig_table(n))
+            if (row.first->equals(*k[0])) return row.second->clone();
     } else if (la) {
         // exact values of elementary functions
         if ((n == "sin" || n == "tan" || n == "sqrt") && a == 0) return number(0);

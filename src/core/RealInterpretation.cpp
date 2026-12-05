@@ -117,6 +117,16 @@ Interpretation<double> build_real() {
     r.define("sin", [](const Args& a) { return std::sin(a[0]); });
     r.define("cos", [](const Args& a) { return std::cos(a[0]); });
     r.define("tan", [](const Args& a) { return std::tan(a[0]); });
+    // The inverse functions take their principal values: asin, atan into [-pi/2, pi/2], acos into [0, pi].
+    r.define("asin", [](const Args& a) {
+        if (a[0] < -1.0 || a[0] > 1.0) throw std::invalid_argument("asin: argument must be in [-1, 1]");
+        return std::asin(a[0]);
+    });
+    r.define("acos", [](const Args& a) {
+        if (a[0] < -1.0 || a[0] > 1.0) throw std::invalid_argument("acos: argument must be in [-1, 1]");
+        return std::acos(a[0]);
+    });
+    r.define("atan", [](const Args& a) { return std::atan(a[0]); });
     r.define("exp", [](const Args& a) { return std::exp(a[0]); });
     r.define("log", [](const Args& a) {
         if (a[0] <= 0.0) throw std::invalid_argument("log: argument must be positive");

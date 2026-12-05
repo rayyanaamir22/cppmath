@@ -41,6 +41,7 @@ Parse, simplify, differentiate and solve from C++ (see the [guide](docs/guide/sy
 make example_solve
 ./example_solve "x^2 - x - 1 = 0"          # x = (1 - sqrt(5)) / 2 or x = (1 + sqrt(5)) / 2
 ./example_solve "2x + y = 1; x - y = 2"    # x = 1, y = -1
+./example_solve '\frac{1}{x} = 5'          # LaTeX in, LaTeX out: x = \frac{1}{5}
 ./example_solve                            # type problems interactively
 ```
 

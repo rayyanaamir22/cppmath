@@ -22,12 +22,21 @@ Every symbol must be an unknown: a symbol that isn't (a parameter) is rejected e
    - **degree ≥ 3:** `algebra::real_roots` on that factor, which has no repeated roots, so its numeric roots are reliable; they are marked numeric.
 
    Since the factorisation is complete, an empty answer is a proof: `None`.
-3. **Polynomial with real coefficients** (`algebra::from_expression`): `real_roots_with_multiplicity`, numeric.
-4. **Anything else in one unknown:** `numerics::find_roots`.
+3. **Rational equation over ℚ** (`algebra::to_rational_function`): the reduced numerator is solved as in step 2.
+4. **Polynomial with real coefficients** (`algebra::from_expression`): `real_roots_with_multiplicity`, numeric.
+5. **Anything else in one unknown:** `numerics::find_roots`.
    - It samples for sign changes in the search interval, skipping points where f is undefined, then refines each with Brent's method.
    - It drops sign changes at poles: there |f| stays large instead of reaching rounding level.
    - The kind is `Finite` even when nothing is found, since a search proves nothing.
-5. **Otherwise** (nonlinear systems, or one nonlinear equation in several unknowns): `std::invalid_argument`.
+6. **Otherwise** (nonlinear systems, or one nonlinear equation in several unknowns): `std::invalid_argument`.
+
+## Poles
+
+After any one-variable method, roots where a divisor of the equation **as written** is 0 are dropped, with a note. The divisors are collected from lhs and rhs before `simplify` runs, because `simplify` may cancel them (x/x → 1). An identity gets the note "except where a denominator is 0".
+
+## Syntax
+
+`parse_equations` reads LaTeX (`core::parse::LatexParser`) or plain text, chosen by `looks_like_latex` unless `Syntax` forces one. In LaTeX, `\\` also separates statements. `\begin{…}`/`\end{…}` and `&` are blanked with spaces rather than removed, so error positions still point into the original text.
 
 ## Representing answers
 

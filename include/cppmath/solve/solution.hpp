@@ -47,6 +47,8 @@ struct SolutionSet {
     bool is_exact() const;
     /** @brief For people: `x = -sqrt(2) or x = sqrt(2)`, `x ≈ 0.739085`, `no solution`, `y free; x = 1 - 2*y`. */
     std::string toString() const;
+    /** @brief The same in LaTeX: `x = \frac{1 - \sqrt{5}}{2} \quad\text{or}\quad x = …`, `x \approx 0.739085133215`. */
+    std::string toLatex() const;
 };
 
 } // namespace solve

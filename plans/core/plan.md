@@ -41,6 +41,7 @@ How each finished item works is in the [architecture doc](../../docs/architectur
 - [x] **10. Category theory:** a first step, now in its own [plan](../category/plan.md).
 - [ ] **11. Functions of other sorts** *(proposed)*: λ is Real → Real only; several parameters and other sorts need function sorts like `A -> B`.
 - [ ] **12. Symbolic integration:** `integral` is evaluated numerically; antiderivatives belong to [calculus](../calculus/plan.md) item 5.
+- [x] **14. LaTeX syntax** (issue #17): `parse::LatexParser` and `latex()`, round-tripping; still open: `\forall`/`\exists`, `\lambda`, `\begin{cases}` as `if`, inverse functions.
 - [ ] **13. Set equality** *(proposed)*: `=` on sets is structural, so `{1} = [1, 1]` is false. `sets::equivalent` could now decide it properly.
 
 ## Performance

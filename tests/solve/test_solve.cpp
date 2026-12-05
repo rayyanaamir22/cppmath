@@ -118,7 +118,10 @@ TEST_CASE("polynomials with irrational coefficients, and other equations, numeri
 
     s = check("sin(x) = 0", {{}, -10, 10, 4000});              // 0, ±π, ±2π, ±3π
     CHECK(s.points.size() == 7);
-    s = check("1/x = 0");                                     // no root, and the pole at 0 is not reported
+    s = check("1/x = 0");                                     // a rational equation: proven to have no root
+    CHECK(s.points.empty());
+    CHECK(s.kind == Kind::None);
+    s = check("tan(x) = 0", {{}, 1, 2, 4000});                // a pole at π/2 is not reported as a root
     CHECK(s.points.empty());
     CHECK(s.kind == Kind::Finite);
     CHECK(s.toString() == "no solution found");
@@ -174,4 +177,70 @@ TEST_CASE("numerics on expressions") {
     REQUIRE(roots.size() == 3);
     CHECK(roots[1] == doctest::Approx(0).scale(1));
     CHECK(numerics::find_roots(*parse("tan(x)"), "x", 1, 2).empty());   // a pole at π/2, no root
+}
+
+TEST_CASE("LaTeX input and output") {
+    auto s = check("\\frac{1}{x} = 5");                          // issue #17's example, now exact
+    CHECK(s.toString() == "x = 1 / 5");
+    CHECK(s.toLatex() == "x = \\frac{1}{5}");
+    CHECK(s.method == "exact: rational equation, denominators cleared");
+
+    s = check("$$x^{2} = 2$$");
+    CHECK(s.toLatex() == "x = -\\sqrt{2} \\quad\\text{or}\\quad x = \\sqrt{2}");
+    s = check("x^{2} - x - 1 = 0");
+    CHECK(s.toLatex() == "x = \\frac{1 - \\sqrt{5}}{2} \\quad\\text{or}\\quad x = \\frac{1 + \\sqrt{5}}{2}");
+
+    s = check("2x + y = 1 \\\\ x - y = 2");                     // a line break separates equations
+    CHECK(s.toString() == "x = 1, y = -1");
+    CHECK(s.toLatex() == "x = 1,\\; y = -1");
+    s = check("\\begin{aligned} x + y &= 3 \\\\ x - y &= 1 \\end{aligned}");
+    CHECK(s.toString() == "x = 2, y = 1");
+
+    s = check("\\cos x = x");
+    CHECK(s.toLatex() == "x \\approx 0.739085133215");
+    CHECK(solve::solve("x + 2y = 1; 2x + 4y = 2").toLatex() == "y \\text{ free},\\quad x = 1 - 2y");
+
+    // auto-detection, and forcing a syntax
+    CHECK(solve::solve("xy = 1; x = 1").toString() == "x = 1, xy = 1");  // plain text: xy is one name
+    solve::SolveOptions latex;
+    latex.syntax = solve::Syntax::Latex;
+    CHECK(solve::parse_equations("xy = 2", {}, solve::Syntax::Latex)[0].lhs->equals(*parse("x*y")));   // in LaTeX, x·y
+    solve::SolveOptions plain;
+    plain.syntax = solve::Syntax::Plain;
+    CHECK_THROWS_AS(solve::solve("\\frac{1}{x} = 5", plain), core::parse::ParseError);
+
+    // equations print back as LaTeX that reads as the same equation
+    for (const auto& eq : solve::parse_equations("\\frac{x^{2} + 1}{2} = \\sqrt{x} \\\\ \\sin x = e^{x}")) {
+        const auto again = solve::parse_equations(eq.toLatex(), {}, solve::Syntax::Latex);
+        REQUIRE(again.size() == 1);
+        CHECK(again[0].lhs->equals(*eq.lhs));
+        CHECK(again[0].rhs->equals(*eq.rhs));
+    }
+
+    // errors in a later LaTeX statement point into the whole text
+    try {
+        solve::solve("x = 1 \\\\ \\foo");
+        FAIL("expected a parse error");
+    } catch (const core::parse::ParseError& e) {
+        CHECK(e.span().column == 10);
+    }
+}
+
+TEST_CASE("rational equations") {
+    auto s = check("(x^2 - 1)/(x - 1) = 0");
+    CHECK(s.toString() == "x = -1");                              // 1 cancels, and is a pole
+    s = check("x/(x - 1) = 1/(x - 1)");
+    CHECK(s.kind == Kind::None);                                  // x - 1 cancels: 1 is never even a candidate
+    s = check("x^2/x = 0");                                       // simplify can't cancel this; the pole check drops 0
+    CHECK(s.kind == Kind::None);
+    REQUIRE(s.notes.size() == 1);
+    CHECK(s.notes[0] == "x = 0 is left out: a denominator is 0 there");
+    s = check("1/x + 1/(x + 1) = 1");                             // x^2 - x - 1 = 0 after clearing
+    CHECK(s.toString() == "x = (1 - sqrt(5)) / 2 or x = (1 + sqrt(5)) / 2");
+    s = check("x^(-2) = 4");
+    CHECK(s.toString() == "x = -(1 / 2) or x = 1 / 2");
+    s = solve::solve("(x - 1)/(x - 1) = 1");
+    CHECK(s.kind == Kind::All);
+    REQUIRE(s.notes.size() == 1);
+    CHECK(s.notes[0] == "except where a denominator is 0");
 }

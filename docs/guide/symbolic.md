@@ -11,7 +11,7 @@ using namespace cppmath::core;
 parse::Parser parser;                      // the standard vocabulary: numbers, sets, logic, sums, ...
 ```
 
-To try equations without writing code, build the command-line solver: `make example_solve`, then `./example_solve "x^2 = 2"`, or run `./example_solve` alone to type problems interactively.
+To try equations without writing code, build the command-line solver: `make example_solve`, then `./example_solve "x^2 = 2"`, or run `./example_solve` alone to type problems interactively. It also reads LaTeX, `./example_solve '\frac{1}{x} = 5'`, and answers in LaTeX (section 10).
 
 ## 1. Parsing
 
@@ -166,7 +166,34 @@ The returned `SolutionSet` holds:
 
 **Not supported yet** (each throws `std::invalid_argument`): inequalities, nonlinear systems, and symbolic parameters (`a*x = 1` solved for x).
 
-## 10. Extending
+## 10. LaTeX
+
+Expressions can also be read and written as LaTeX. `parse::LatexParser` (`parse/LatexParser.hpp`) builds the same trees as `parse::Parser`, and `latex(expr)` (`Printer.hpp`) writes them back. So LaTeX goes in, the computation is the same, and LaTeX comes out.
+
+```cpp
+parse::LatexParser tex;
+tex.parse("\\frac{1}{x} = 5")->equals(*parser.parse("1/x = 5"));   // true
+latex(*parser.parse("sqrt(2)/2 + x^2"));                             // "\\frac{\\sqrt{2}}{2} + x^{2}"
+solve::solve("\\frac{1}{x} = 5").toLatex();                         // "x = \\frac{1}{5}"
+```
+
+| You write | It means |
+|---|---|
+| `\frac{a}{b}`, `a^{b}`, `\sqrt{x}`, `\sqrt[3]{x}` | a/b, a^b, sqrt(x), x^(1/3) |
+| `2x`, `xy`, `x(y+1)` | products: in LaTeX each letter is its own variable |
+| `\sin x`, `\sin(x)`, `\sin^2 x`, `\ln x`, `e^{x}` | functions; the backslash may be left out (`sin x`) |
+| `\left| x \right|`, `n!`, `\pi`, `\infty` | abs(x), factorial, the constants |
+| `\le \ne \in \cup \cap \setminus \land \lor \lnot`, `\{1, 2\}`, `[0, 1)` | relations, logic and sets |
+| `\sum_{i=1}^{n} i^2`, `\int_{0}^{1} t^2 \, dt` | binders: the sum's body runs to the next + or -; the integral's ends at `dt` |
+| `\theta`, `x_1`, `v_{max}`, `\operatorname{rate}` | the names θ, x₁, v_max, rate |
+| `\operatorname{if}(c, a, b)` | any operator without a LaTeX form of its own |
+
+- **Choosing a syntax:** `solve(text)` and `solve::parse_equations` pick a reader by themselves. Text with a backslash command or a braced script (`^{`, `_{`) is LaTeX; anything else is plain. `SolveOptions::syntax` forces one.
+- **Separating equations:** in LaTeX, `\\` separates equations as `;` does. `$…$` delimiters, `\begin{aligned}` environments and `&` are ignored.
+- **Output:** `SolutionSet::toLatex()` and `Equation::toLatex()` write LaTeX, and `example_solve` answers LaTeX input in LaTeX, or any input with `--latex`.
+- **Not read yet:** `\forall`, `\lambda` and `\begin{cases}` (which can be written `\operatorname{forall}(x, A, P)` and so on), and inverse functions such as `\sin^{-1}`.
+
+## 11. Extending
 
 The vocabulary is data, so most extensions need no change to core:
 - **A new operator:** build a `Signature` that `extend`s `Signature::standard()` and `add` the `Operator`. Copy an interpretation and `define` its meaning. To differentiate it, add a rule to a copy of `calculus::DerivativeRules::standard()`.

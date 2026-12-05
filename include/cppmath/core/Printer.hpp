@@ -31,6 +31,16 @@ std::string print(const Expression& expr);
  */
 std::string pretty(const Expression& expr);
 
+/**
+ * @brief LaTeX for an expression: `\frac{1}{x} = 5`, `x^{2} - 3x + 1`, `\sum_{i=1}^{n} i^{2}`.
+ *
+ * Minimal parentheses (as `pretty`), written `\left( \right)`. A one-letter variable is itself, a Greek one its
+ * command, `x₁` is `x_{1}`, `v_max` is `v_{max}`, and any other name `\operatorname{name}`. An operator with no LaTeX form
+ * of its own is written `\operatorname{name}\left(…\right)`. Numbers are written in full, without exponents (1e-05
+ * would read as 1·e - 5). `parse::LatexParser().parse(latex(e))` equals `e`.
+ */
+std::string latex(const Expression& expr);
+
 /** @brief Shortest decimal text that parses back to exactly `v` (e.g. 0.1 -> "0.1"); see utils::format_number. */
 std::string format_number(double v);
 

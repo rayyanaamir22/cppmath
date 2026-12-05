@@ -105,6 +105,12 @@ So `-x^2` is `-(x^2)`, `2^3^2` is `2^(3^2)`, and `x in A U B and y < 3` is `(x i
 - `core::build` has convenience constructors over the standard signature.
 
 ### Parser and printers
+- **Two readers, one tree.** `parse::Parser` reads the plain syntax and `parse::LatexParser` reads LaTeX math. Both build nodes through `Signature::resolve` and the sort-checked constructors, so a tree doesn't record which syntax it came from.
+  - **LaTeX lexer:** its own, turning commands into the Signature's symbols (`\cup` → `U`, `\le` → `<=`).
+  - **Letters:** each letter is its own variable, as LaTeX renders it, so `xy` is x·y. Longer names come from subscripts (`x_1` → `x₁`, `v_{max}` → `v_max`) or `\operatorname{…}`.
+  - **Scripts and binders:** a script is a braced group or one character. `\sum`'s body runs to the next `+`/`-`; `\int`'s body ends at its `dx`.
+  - **Everything else:** operators without a LaTeX form are reached by name, as `\operatorname{if}(…)`.
+- **`latex(expr)`** reuses `pretty()`'s parenthesis rules, and prints names and numbers so that the reader reads them back. Numbers never get an exponent (`1e-05` would read as 1·e − 5). Like the other printers, it round-trips: `LatexParser().parse(latex(e))` equals `e`, tested on 4,000 random trees.
 - **Pratt parser** driven by the signature's precedences; the lexer matches its symbols longest-first. Neither needs a change for a new operator.
 - **Declared sorts:** text can't show a variable's sort, so `parse(source, {{"A", Sort::Set()}})` declares it. Undeclared names are Reals.
 - **Brackets:** `(` is a grouping unless a comma follows the first expression, which makes it an interval. `[[` opens a list of lists (a matrix, if the signature has one); `[1, 2]` is an interval, so linalg writes vectors as `vec(1, 2)`.

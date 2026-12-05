@@ -289,5 +289,57 @@ LinearForm linear(const core::Expression& e, const std::vector<std::string>& var
 
 LinearForm linear_coefficients(const core::Expression& expr, const std::vector<std::string>& vars) { return linear(expr, vars); }
 
+namespace {
+using RP = Polynomial<BigRational>;
+
+RationalFunction reduced(RP n, RP d) {
+    if (d.is_zero()) throw std::invalid_argument("division by zero");
+    const RP g = gcd(n, d);   // monic, so dividing by it is exact
+    n = n / g;
+    d = d / g;
+    const BigRational lead = d.leading();   // make D monic
+    return {n.scaled(BigRational(1) / lead), d.scaled(BigRational(1) / lead)};
+}
+
+RationalFunction rational_function(const core::Expression& e, const std::string& var) {
+    if (!core::contains_variable(e, var)) return {RP::constant(exact_value(e)), RP::constant(BigRational(1))};
+    if (dynamic_cast<const core::Variable*>(&e)) {
+        if (e.sort() != core::Sort::Real()) not_polynomial(e, var);
+        return {RP::x(), RP::constant(BigRational(1))};
+    }
+    auto* a = dynamic_cast<const core::Apply*>(&e);
+    if (!a) not_polynomial(e, var);
+    const std::string& op = a->op().name();
+    const auto& args = a->args();
+    if (op == "neg") {
+        auto f = rational_function(*args[0], var);
+        return {-f.numerator, f.denominator};
+    }
+    if (op == "add" || op == "sub" || op == "mul" || op == "div") {
+        const auto f = rational_function(*args[0], var), g = rational_function(*args[1], var);
+        if (op == "add") return reduced(f.numerator * g.denominator + g.numerator * f.denominator, f.denominator * g.denominator);
+        if (op == "sub") return reduced(f.numerator * g.denominator - g.numerator * f.denominator, f.denominator * g.denominator);
+        if (op == "mul") return reduced(f.numerator * g.numerator, f.denominator * g.denominator);
+        if (g.numerator.is_zero()) throw std::invalid_argument("division by zero: " + e.toString());
+        return reduced(f.numerator * g.denominator, f.denominator * g.numerator);
+    }
+    if (op == "pow" && core::free_variables(*args[1]).empty()) {
+        const double n = numeric_value(*args[1]);
+        if (n == std::floor(n) && std::fabs(n) <= MAX_EXPONENT) {
+            const auto f = rational_function(*args[0], var);
+            const auto k = static_cast<unsigned>(std::fabs(n));
+            if (n >= 0) return {f.numerator.pow(k), f.denominator.pow(k)};
+            if (f.numerator.is_zero()) throw std::invalid_argument("division by zero: " + e.toString());
+            return reduced(f.denominator.pow(k), f.numerator.pow(k));
+        }
+    }
+    not_polynomial(e, var);
+}
+} // namespace
+
+RationalFunction to_rational_function(const core::Expression& expr, const std::string& var) {
+    return rational_function(expr, var);
+}
+
 } // namespace algebra
 } // namespace cppmath

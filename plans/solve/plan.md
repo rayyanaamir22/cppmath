@@ -1,6 +1,6 @@
 # solve plan
 
-_Last updated 2026-12-08 · status: **active**_
+_Last updated 2026-12-09 · status: **active**_
 
 Solving equations: the last step of the symbolic engine's parse → manipulate → solve pipeline ([PLAN.md](../../PLAN.md) track 1). `solve` reads equations, classifies them, and hands each to the module that can solve it, preferring exact answers. It is a consumer of [core](../core/plan.md), like every module but sets.
 
@@ -22,7 +22,8 @@ How it is built: [docs/architecture/solve.md](../../docs/architecture/solve.md).
 
 - [x] **1. Single equations and linear systems** (issue #12), with the API guide and a command-line entry point.
 - [ ] **2. Inequalities in one unknown,** answered as sets: `x^2 < 4` → `(-2, 2)`. A sign chart between the real roots, built with `sets::from_pieces` ([sets](../sets/plan.md) normal form).
-- [ ] **3. Rational equations:** clear denominators, and drop the roots that are poles.
+- [x] **3. Rational equations:** clear denominators (`algebra::to_rational_function`), and drop roots where a denominator of the equation as written is 0.
+- [x] **3b. LaTeX** (issue #17): equations in LaTeX, answers as LaTeX (`toLatex`), auto-detection.
 - [ ] **4. Symbolic parameters:** `a*x + b = 0` → `x = -b/a` when `a ≠ 0`, with the conditions reported. Uses algebra's `Symbolic` coefficients.
 - [ ] **5. Nonlinear systems:** Newton's method with a Jacobian. Needs [calculus](../calculus/plan.md) item 1 (gradients) and [linalg](../linalg/plan.md) item 5 (LU).
 - [ ] **6. More domains and formulas:** complex solutions (`algebra::complex_roots`); cubic and quartic formulas in radicals; solving over F_p (enumeration, or `algebra::factor`).

@@ -9,6 +9,8 @@
 #include "cppmath/core/Analysis.hpp"
 #include "cppmath/core/Builders.hpp"
 #include "cppmath/core/Constant.hpp"
+#include "cppmath/core/Fold.hpp"
+#include "cppmath/core/Substitution.hpp"
 #include "cppmath/core/Printer.hpp"
 #include "cppmath/core/RealInterpretation.hpp"
 #include "cppmath/core/Simplify.hpp"
@@ -243,6 +245,89 @@ SolutionSet numerical(const core::Expression& f, const std::string& var, const S
     return out;
 }
 
+// ---- 3. rational equations ---------------------------------------------------------------------------------
+
+// Every divisor in f that depends on var: the denominators of the original equation, before anything cancels.
+void divisors(const core::Expression& e, const std::string& var, std::vector<ExprPtr>& out) {
+    if (auto* a = dynamic_cast<const core::Apply*>(&e)) {
+        if (a->op().name() == "div" && core::contains_variable(*a->args()[1], var)) out.push_back(a->args()[1]->clone());
+        if (a->op().name() == "pow" && core::contains_variable(*a->args()[0], var) && core::free_variables(*a->args()[1]).empty()) {
+            bool negative = false;   // x^(-n) divides by x^n
+            try {
+                negative = core::evaluate_real(*a->args()[1]) < 0;
+            } catch (const std::exception&) {
+            }
+            if (negative) out.push_back(a->args()[0]->clone());
+        }
+        for (const auto& arg : a->args()) divisors(*arg, var, out);
+    }
+}
+
+// Whether a value makes one of the divisors 0, decided exactly when the value is.
+bool at_pole(const Value& v, const std::string& var, const std::vector<ExprPtr>& ds) {
+    for (const auto& d : ds) {
+        if (v.is_exact()) {
+            core::Substitution sub;
+            sub.bind(var, *v.exact);
+            const ExprPtr at = core::simplify(*sub.apply(*d));
+            try {
+                if (algebra::exact_value(*at).sign() == 0) return true;
+                continue;
+            } catch (const std::invalid_argument&) {   // a surd: decide numerically
+            }
+        }
+        core::Environment<double> env;
+        env.bind(var, v.numeric);
+        try {
+            if (std::fabs(core::evaluate_real(*d, env)) <= 1e-12) return true;
+        } catch (const std::invalid_argument&) {
+            return true;
+        }
+    }
+    return false;
+}
+
+SolutionSet rational_equation(const algebra::RationalFunction& r, const std::string& var) {
+    if (r.numerator.is_zero()) {   // f is 0 wherever it is defined
+        SolutionSet out;
+        out.variables = {var};
+        out.kind = Kind::All;
+        out.method = "exact: rational equation, denominators cleared";
+        return out;
+    }
+    SolutionSet out = rational_polynomial(r.numerator, var);
+    out.method = "exact: rational equation, denominators cleared" +
+                 std::string(out.is_exact() ? "" : "; numeric for factors of degree 3 or more");
+    return out;
+}
+
+// A one-variable answer minus the points where the equation, as written, divides by zero. simplify may have
+// cancelled such a division (x/x is 1), so the divisors come from the original equations.
+void drop_poles(SolutionSet& out, const std::vector<Equation>& equations, const std::string& var) {
+    std::vector<ExprPtr> ds;
+    for (const auto& e : equations) {
+        divisors(*e.lhs, var, ds);
+        divisors(*e.rhs, var, ds);
+    }
+    if (ds.empty()) return;
+    if (out.kind == Kind::All) {
+        out.notes.push_back("except where a denominator is 0");
+        return;
+    }
+    std::vector<Point> kept;
+    for (auto& p : out.points) {
+        const Value& v = p.values.at(var);
+        if (at_pole(v, var, ds))
+            out.notes.push_back(var + (v.is_exact() ? " = " + core::pretty(*v.exact) : " ≈ " + utils::format_number(v.numeric)) +
+                                " is left out: a denominator is 0 there");
+        else kept.push_back(std::move(p));
+    }
+    const bool proven = out.kind == Kind::None || (out.kind == Kind::Finite && out.method.rfind("exact", 0) == 0) ||
+                        out.method.find("factored") != std::string::npos;
+    out.points = std::move(kept);
+    if (out.points.empty() && proven) out.kind = Kind::None;
+}
+
 bool constant_zero(const core::Expression& f) {
     try {
         return algebra::exact_value(f).sign() == 0;
@@ -252,7 +337,13 @@ bool constant_zero(const core::Expression& f) {
 }
 } // namespace
 
-SolutionSet solve(const std::string& text, const SolveOptions& options) { return solve(parse_equations(text), options); }
+namespace {
+SolutionSet one_equation(const core::Expression& f, const std::string& var, const SolveOptions& options);
+} // namespace
+
+SolutionSet solve(const std::string& text, const SolveOptions& options) {
+    return solve(parse_equations(text, {}, options.syntax), options);
+}
 
 SolutionSet solve(const std::vector<Equation>& equations, const SolveOptions& options) {
     std::vector<std::string> vars = options.variables;
@@ -278,7 +369,11 @@ SolutionSet solve(const std::vector<Equation>& equations, const SolveOptions& op
     } catch (const std::invalid_argument&) {
         forms.clear();
     }
-    if (forms.size() == fs.size()) return linear_system(fs, vars, forms);
+    if (forms.size() == fs.size()) {
+        SolutionSet out = linear_system(fs, vars, forms);
+        if (vars.size() == 1) drop_poles(out, equations, vars[0]);
+        return out;
+    }
 
     if (vars.empty()) {   // no unknowns but irrational constants: true or false as numbers
         SolutionSet out;
@@ -295,8 +390,13 @@ SolutionSet solve(const std::vector<Equation>& equations, const SolveOptions& op
                                                          ") has infinitely many solutions; this isn't supported yet"
                                                    : "nonlinear systems (here in " + names + ") are not supported yet");
     }
-    const core::Expression& f = *fs[0];
-    const std::string& var = vars[0];
+    SolutionSet out = one_equation(*fs[0], vars[0], options);
+    drop_poles(out, equations, vars[0]);
+    return out;
+}
+
+namespace {
+SolutionSet one_equation(const core::Expression& f, const std::string& var, const SolveOptions& options) {
 
     // 2. A polynomial with rational coefficients.
     try {
@@ -311,15 +411,21 @@ SolutionSet solve(const std::vector<Equation>& equations, const SolveOptions& op
         return rational_polynomial(p, var);
     } catch (const std::invalid_argument&) {
     }
-    // 3. A polynomial with real coefficients.
+    // 3. A rational equation with rational coefficients.
+    try {
+        return rational_equation(algebra::to_rational_function(f, var), var);
+    } catch (const std::invalid_argument&) {
+    }
+    // 4. A polynomial with real coefficients.
     try {
         const auto p = algebra::from_expression(f, var);
         if (!p.is_zero()) return real_polynomial(p, var);
     } catch (const std::invalid_argument&) {
     }
-    // 4. Anything else.
+    // 5. Anything else.
     return numerical(f, var, options);
 }
+} // namespace
 
 } // namespace solve
 } // namespace cppmath

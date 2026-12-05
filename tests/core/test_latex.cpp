@@ -76,6 +76,11 @@ TEST_CASE("LaTeX reads as the same trees as the plain syntax") {
         {"x ≤ π", "x <= pi"},                                 // Unicode works too
         {"\\arcsin x + \\arccos(x) + \\arctan 2x", "asin(x) + acos(x) + atan(2*x)"},
         {"\\sin^{-1} x", "asin(x)"},                           // the inverse function, as textbooks write it
+        {"\\frac{dy}{dx} + \\frac{d^{2}y}{dx^{2}} + \\frac{d^2 y}{d x^2}", "diff(y, x) + diff(y, x, x) + diff(y, x, x)"},
+        {"\\frac{\\partial u}{\\partial t} = \\frac{\\partial^{2} u}{\\partial x^{2}}", "diff(u, t) = diff(u, x, x)"},
+        {"\\frac{\\partial^{2} u}{\\partial x \\partial t}", "diff(u, x, t)"},
+        {"\\frac{d}{2} + \\frac{dy}{2}", "d/2 + d*y/2"},             // not derivatives: only d over d-something is
+        {"y' + y''", "y' + y''"},                               // primes are part of a name; diffeq reads them
         {"\\tan^{-1}\\left(\\frac{1}{2}\\right)", "atan(1/2)"},
     };
     for (const auto& c : same) {
@@ -91,6 +96,7 @@ TEST_CASE("LaTeX errors are positioned") {
     CHECK(column("x^{2}^{3}") == 6);                         // double superscript
     CHECK(column("\\sin^{-2} x") == 5);                      // a negative power of a function is ambiguous
     CHECK(column("\\ln^{-1} x") == 4);                       // ln has no named inverse here
+    CHECK(column("\\frac{d^{2}y}{dx}") == 1);                // the order doesn't match the variables
     CHECK(column("\\lambda + 1") == 1);                      // λ is the lambda binder
     CHECK(column("x_") == 3);                                // empty subscript
     CHECK(column("\\mathbb{Q}") == 1);
@@ -116,6 +122,8 @@ TEST_CASE("the LaTeX printer") {
     CHECK(latex(*P("sqrt(2)/2")) == "\\frac{\\sqrt{2}}{2}");
     CHECK(latex(*P("sin(x)^2 + exp(x)")) == "\\sin\\left(x\\right)^{2} + e^{x}");
     CHECK(latex(*P("e^x")) == "\\mathrm{e}^{x}");
+    CHECK(latex(*P("diff(y, x) + diff(y, x, x)")) == "\\frac{dy}{dx} + \\frac{d^{2}y}{dx^{2}}");
+    CHECK(latex(*P("diff(u, x, x, t)")) == "\\frac{\\partial ^{3}u}{\\partial x^{2}\\partial t}");
     CHECK(latex(*P("asin(x) + atan(1/2)")) == "\\arcsin\\left(x\\right) + \\arctan\\left(\\frac{1}{2}\\right)");
     CHECK(latex(*P("abs(x) <= pi")) == "\\left|x\\right| \\le \\pi");
     CHECK(latex(*P("sum(i, 1, n, i + 1) * 2")) == "\\left(\\sum_{i=1}^{n} \\left(i + 1\\right)\\right) \\cdot 2");

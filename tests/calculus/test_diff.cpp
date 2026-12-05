@@ -150,3 +150,20 @@ TEST_CASE("rules table") {
         CHECK(std_rules.defines(op));
     CHECK_THROWS_AS(std_rules.get("nonsense"), std::invalid_argument);
 }
+
+TEST_CASE("unknown functions: derivatives with dependencies") {
+    const cppmath::calculus::Dependencies y_of_x = {{"y", {"x"}}};
+    auto Dd = [&](const std::string& src) { return differentiate(*P(src), "x", y_of_x)->toString(); };
+    CHECK(Dd("y") == "diff(y, x)");
+    CHECK(Dd("x * y") == "(y + (x * diff(y, x)))");
+    CHECK(Dd("diff(y, x)") == "diff(y, x, x)");
+    CHECK(Dd("sin(y)") == "(cos(y) * diff(y, x))");
+    CHECK(Dd("z") == "0");                                          // z is a constant
+    CHECK(differentiate(*P("diff(u, x)"), "t")->toString() == "0");   // undeclared: depends on x only
+    CHECK(differentiate(*P("diff(u, x)"), "t", {{"u", {"x", "t"}}})->toString() == "diff(u, x, t)");
+    CHECK_THROWS_AS(differentiate(*P("diff(y + 1, x)"), "x"), std::invalid_argument);
+    Environment<double> env;
+    env.bind("x", 1);
+    env.bind("y", 2);
+    CHECK_THROWS_AS(evaluate_real(*P("diff(y, x)"), env), std::invalid_argument);   // no value until solved
+}

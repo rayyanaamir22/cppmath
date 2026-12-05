@@ -6,6 +6,7 @@
 #include "cppmath/core/Simplify.hpp"
 #include "cppmath/core/Substitution.hpp"
 #include "cppmath/core/Variable.hpp"
+#include <algorithm>
 #include <stdexcept>
 
 namespace cppmath {
@@ -86,13 +87,42 @@ DerivativeRules build_standard() {
 
 class Differentiator : public core::ExpressionVisitor {
 public:
-    Differentiator(const std::string& var, const DerivativeRules& rules) : var_(var), rules_(rules) {}
+    Differentiator(const std::string& var, const DerivativeRules& rules, const Dependencies* deps = nullptr)
+        : var_(var), rules_(rules), deps_(deps) {}
 
     ExprPtr result;
 
     void visit(const core::Constant&) override { result = b::num(0); }
 
-    void visit(const core::Variable& x) override { result = b::num(x.name() == var_ ? 1 : 0); }
+    void visit(const core::Variable& x) override {
+        if (x.name() == var_) result = b::num(1);
+        else if (depends(x.name(), {})) result = b::derivative(x.name(), {var_});   // y(x): dy/dx
+        else result = b::num(0);
+    }
+
+    // Whether the unknown function y depends on var: as declared, or else if it is already differentiated by var.
+    bool depends(const std::string& y, const std::vector<std::string>& by) const {
+        if (deps_) {
+            auto it = deps_->find(y);
+            if (it != deps_->end()) return it->second.count(var_) > 0;
+        }
+        return std::find(by.begin(), by.end(), var_) != by.end();
+    }
+
+    // d/dvar diff(y, x, ...) = diff(y, x, ..., var), or 0 if y doesn't depend on var.
+    ExprPtr differentiate_derivative(const core::Apply& a) const {
+        std::vector<std::string> by;
+        std::string y;
+        for (std::size_t i = 0; i < a.args().size(); ++i) {
+            auto* v = dynamic_cast<const core::Variable*>(a.args()[i].get());
+            if (!v) throw std::invalid_argument("differentiate: diff(...) takes variables: a function, then what it is differentiated by");
+            if (i == 0) y = v->name();
+            else by.push_back(v->name());
+        }
+        if (!depends(y, by)) return b::num(0);
+        by.push_back(var_);
+        return b::derivative(y, by);
+    }
 
     void visit(const core::Apply& a) override {
         if (a.op().name() == "if") {   // branch by branch; the condition is not differentiated
@@ -101,6 +131,10 @@ public:
             args.push_back(differentiate_child(*a.args()[1]));
             args.push_back(differentiate_child(*a.args()[2]));
             result = std::make_unique<core::Apply>(a.op(), std::move(args));
+            return;
+        }
+        if (a.op().name() == "diff") {
+            result = differentiate_derivative(a);
             return;
         }
         const DerivativeRule& rule = rules_.get(a.op().name());   // fail before doing any work
@@ -153,13 +187,14 @@ private:
     }
 
     ExprPtr differentiate_child(const core::Expression& e) {
-        Differentiator sub(var_, rules_);
+        Differentiator sub(var_, rules_, deps_);
         e.accept(sub);
         return std::move(sub.result);
     }
 
     const std::string& var_;
     const DerivativeRules& rules_;
+    const Dependencies* deps_;   // nullptr: no unknown functions declared
 };
 
 } // namespace
@@ -171,6 +206,13 @@ const DerivativeRules& DerivativeRules::standard() {
 
 ExprPtr differentiate(const core::Expression& expr, const std::string& var, const DerivativeRules& rules) {
     Differentiator d(var, rules);
+    expr.accept(d);
+    return core::simplify(*d.result);
+}
+
+ExprPtr differentiate(const core::Expression& expr, const std::string& var, const Dependencies& dependencies,
+                      const DerivativeRules& rules) {
+    Differentiator d(var, rules, &dependencies);
     expr.accept(d);
     return core::simplify(*d.result);
 }

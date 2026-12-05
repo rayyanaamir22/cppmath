@@ -127,6 +127,13 @@ ExprPtr neg(ExprPtr a) { return make("neg", std::move(a)); }
 ExprPtr sin(ExprPtr a) { return make("sin", std::move(a)); }
 ExprPtr cos(ExprPtr a) { return make("cos", std::move(a)); }
 ExprPtr tan(ExprPtr a) { return make("tan", std::move(a)); }
+ExprPtr derivative(const std::string& y, const std::vector<std::string>& with_respect_to) {
+    if (with_respect_to.empty()) throw std::invalid_argument("derivative: differentiate with respect to something");
+    std::vector<ExprPtr> args;
+    args.push_back(var(y));
+    for (const auto& x : with_respect_to) args.push_back(var(x));
+    return std::make_unique<Apply>(Signature::standard().get("diff"), std::move(args));
+}
 ExprPtr asin(ExprPtr a) { return make("asin", std::move(a)); }
 ExprPtr acos(ExprPtr a) { return make("acos", std::move(a)); }
 ExprPtr atan(ExprPtr a) { return make("atan", std::move(a)); }

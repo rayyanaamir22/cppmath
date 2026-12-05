@@ -1,0 +1,468 @@
+/**
+ * @file integrate.cpp
+ * @brief Symbolic antiderivatives: linearity, a table, partial fractions, substitution and integration by parts.
+ */
+#include "cppmath/calculus/integrate.hpp"
+#include "cppmath/algebra/expression.hpp"
+#include "cppmath/algebra/factor_rational.hpp"
+#include "cppmath/calculus/diff.hpp"
+#include "cppmath/core/Analysis.hpp"
+#include "cppmath/core/Apply.hpp"
+#include "cppmath/core/Builders.hpp"
+#include "cppmath/core/Constant.hpp"
+#include "cppmath/core/Match.hpp"
+#include "cppmath/core/Printer.hpp"
+#include "cppmath/core/Rational.hpp"
+#include "cppmath/core/Simplify.hpp"
+#include "cppmath/core/Substitution.hpp"
+#include "cppmath/core/Variable.hpp"
+#include "cppmath/core/parse/Parser.hpp"
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
+namespace cppmath {
+namespace calculus {
+
+namespace {
+using algebra::RationalPolynomial;
+using core::Expression;
+using core::ExprPtr;
+using number_theory::BigInteger;
+using number_theory::BigRational;
+namespace b = core::build;
+
+// No rule applies; the message names the integrand.
+struct NoRule : std::invalid_argument {
+    using std::invalid_argument::invalid_argument;
+};
+
+ExprPtr integrate(const Expression& f, const std::string& x, int depth);
+
+const core::Apply* as(const Expression& e, const char* name) {
+    auto* a = dynamic_cast<const core::Apply*>(&e);
+    return a && a->op().name() == name ? a : nullptr;
+}
+bool has(const Expression& e, const std::string& x) { return core::contains_variable(e, x); }
+bool is_literal(const Expression& e, double v) {
+    auto* c = dynamic_cast<const core::Constant*>(&e);
+    return c && c->value() == v;
+}
+
+// du/dx when u is linear in x (a nonzero constant), else nullptr.
+ExprPtr linear_slope(const Expression& u, const std::string& x) {
+    if (!has(u, x)) return nullptr;
+    try {
+        ExprPtr a = differentiate(u, x);
+        if (has(*a, x) || is_literal(*a, 0)) return nullptr;
+        return a;
+    } catch (const std::invalid_argument&) {
+        return nullptr;
+    }
+}
+
+ExprPtr over(ExprPtr F, const Expression& a) { return is_literal(a, 1) ? std::move(F) : b::div(std::move(F), a.clone()); }
+
+// ---- products as coefficient * factor^exponent ---------------------------------------------------------------------
+// Used to pull constants out of products and to cancel u' in substitution: combine_like_terms doesn't cancel
+// factors across a division, so (2 x cos(x^2)) / (2 x) needs this bookkeeping to become cos(x^2).
+
+struct Product {
+    core::Rational coefficient{1};
+    std::vector<std::pair<ExprPtr, core::Rational>> factors;   // each distinct factor with its total exponent
+
+    void add(const Expression& e, const core::Rational& exponent) {
+        for (auto& f : factors)
+            if (f.first->equals(e)) {
+                f.second = f.second + exponent;
+                return;
+            }
+        factors.emplace_back(e.clone(), exponent);
+    }
+};
+
+bool exact_constant(const Expression& e, core::Rational& out) {
+    if (!core::free_variables(e).empty()) return false;
+    try {
+        out = core::evaluate_exact(e);
+        return true;
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
+void gather(const Expression& e, const core::Rational& m, Product& p) {
+    core::Rational value;
+    const bool unit = m == core::Rational(1) || m == core::Rational(-1);
+    if (unit && dynamic_cast<const core::Constant*>(&e) && exact_constant(e, value) && !(value == core::Rational(0))) {
+        p.coefficient = m == core::Rational(1) ? p.coefficient * value : p.coefficient / value;
+        return;
+    }
+    if (const auto* n = as(e, "neg"); n && unit) {
+        p.coefficient = -p.coefficient;
+        gather(*n->args()[0], m, p);
+        return;
+    }
+    if (const auto* a = as(e, "mul")) {
+        gather(*a->args()[0], m, p);
+        gather(*a->args()[1], m, p);
+        return;
+    }
+    if (const auto* a = as(e, "div")) {
+        gather(*a->args()[0], m, p);
+        gather(*a->args()[1], -m, p);
+        return;
+    }
+    if (const auto* a = as(e, "pow"); a && exact_constant(*a->args()[1], value)) {
+        p.add(*a->args()[0], m * value);
+        return;
+    }
+    p.add(e, m);
+}
+
+ExprPtr power_of(const Expression& base, const core::Rational& k) {
+    if (k == core::Rational(1)) return base.clone();
+    ExprPtr exponent = k.is_integer() ? b::num(static_cast<double>(k.num()))
+                                      : b::div(b::num(static_cast<double>(k.num())), b::num(static_cast<double>(k.den())));
+    return b::pow(base.clone(), std::move(exponent));
+}
+
+ExprPtr rebuild(const core::Rational& coefficient, const std::vector<std::pair<ExprPtr, core::Rational>>& factors) {
+    ExprPtr top, bottom;
+    for (const auto& f : factors) {
+        if (f.second == core::Rational(0)) continue;
+        const bool up = core::Rational(0) < f.second;
+        ExprPtr term = power_of(*f.first, up ? f.second : -f.second);
+        ExprPtr& side = up ? top : bottom;
+        side = side ? b::mul(std::move(side), std::move(term)) : std::move(term);
+    }
+    const core::Rational c = coefficient;
+    ExprPtr out = top ? std::move(top) : b::num(1);
+    if (!(c == core::Rational(1))) out = b::mul(algebra::to_expression(BigRational(BigInteger(c.num()), BigInteger(c.den()))),
+                                                std::move(out));
+    if (bottom) out = b::div(std::move(out), std::move(bottom));
+    return core::simplify(*out);
+}
+
+// ---- 2. the table, for an argument linear in x ------------------------------------------------------------------
+
+struct Pattern {
+    ExprPtr integrand, result;
+};
+const std::vector<Pattern>& patterns() {
+    static const std::vector<Pattern> table = [] {
+        core::parse::Parser p;
+        std::vector<Pattern> out;
+        for (const auto& row : std::vector<std::pair<const char*, const char*>>{
+                 {"1 / (1 + u^2)", "atan(u)"}, {"1 / sqrt(1 - u^2)", "asin(u)"}, {"1 / cos(u)^2", "tan(u)"}})
+            out.push_back({p.parse(row.first), p.parse(row.second)});
+        return out;
+    }();
+    return table;
+}
+
+ExprPtr table(const Expression& f, const std::string& x) {
+    if (auto* v = dynamic_cast<const core::Variable*>(&f); v && v->name() == x)
+        return b::div(b::pow(f.clone(), b::num(2)), b::num(2));
+    auto* ap = dynamic_cast<const core::Apply*>(&f);
+    if (!ap) return nullptr;
+    const std::string& n = ap->op().name();
+
+    if (ap->args().size() == 1 && (n == "exp" || n == "sin" || n == "cos" || n == "tan" || n == "sqrt" || n == "log")) {
+        const Expression& u = *ap->args()[0];
+        ExprPtr a = linear_slope(u, x);
+        if (!a) return nullptr;
+        ExprPtr F;
+        if (n == "exp") F = b::exp(u.clone());
+        else if (n == "sin") F = b::neg(b::cos(u.clone()));
+        else if (n == "cos") F = b::sin(u.clone());
+        else if (n == "tan") F = b::neg(b::log(b::abs(b::cos(u.clone()))));
+        else if (n == "sqrt") F = b::mul(b::div(b::num(2), b::num(3)), b::pow(u.clone(), b::div(b::num(3), b::num(2))));
+        else F = b::sub(b::mul(u.clone(), b::log(u.clone())), u.clone());   // log
+        return over(std::move(F), *a);
+    }
+    if (n == "pow") {
+        const Expression& base = *ap->args()[0];
+        const Expression& exponent = *ap->args()[1];
+        if (has(base, x) && !has(exponent, x)) {
+            ExprPtr a = linear_slope(base, x);
+            if (!a) return nullptr;
+            ExprPtr n1 = core::simplify(*b::add(exponent.clone(), b::num(1)));
+            if (is_literal(*n1, 0)) return over(b::log(b::abs(base.clone())), *a);
+            double k;
+            if (auto* c = dynamic_cast<const core::Constant*>(n1.get()); !c) {
+                if (auto* ng = as(*n1, "neg"); ng && dynamic_cast<const core::Constant*>(ng->args()[0].get())) {
+                    // u^(-k) / (-k) is written -1 / (k u^k), which reads better and which the solver can invert
+                    k = static_cast<const core::Constant&>(*ng->args()[0]).value();
+                    return b::neg(b::div(b::num(1), b::mul(b::mul(b::num(k), a->clone()),
+                                                            k == 1 ? base.clone() : b::pow(base.clone(), b::num(k)))));
+                }
+            }
+            return b::div(b::pow(base.clone(), n1->clone()), b::mul(n1->clone(), a->clone()));
+        }
+        if (!has(base, x) && has(exponent, x)) {   // c^u = exp(u log c)
+            ExprPtr a = linear_slope(exponent, x);
+            if (!a) return nullptr;
+            return b::div(f.clone(), b::mul(b::log(base.clone()), a->clone()));
+        }
+        return nullptr;
+    }
+    if (n == "div" && is_literal(*ap->args()[0], 1)) {
+        if (ExprPtr a = linear_slope(*ap->args()[1], x)) return over(b::log(b::abs(ap->args()[1]->clone())), *a);
+    }
+    const core::SlotTest slot = [&x](const std::string&, const Expression& e) { return has(e, x); };
+    for (const auto& p : patterns())
+        if (auto bound = core::match(*p.integrand, f, slot)) {
+            ExprPtr a = linear_slope(*bound->at("u"), x);
+            if (a) return over(core::instantiate(*p.result, *bound), *a);
+        }
+    return nullptr;
+}
+
+// ---- 3. rational functions: partial fractions over ℚ ------------------------------------------------------------
+
+// s with s * r = 1 modulo q, for coprime r and q (the extended Euclidean algorithm).
+RationalPolynomial inverse_mod(const RationalPolynomial& r, const RationalPolynomial& q) {
+    RationalPolynomial old_r = r % q, cur = q;
+    RationalPolynomial old_s = RationalPolynomial::constant(BigRational(1)), s = RationalPolynomial::zero();
+    while (!cur.is_zero()) {
+        const auto qr = old_r.divmod(cur);
+        old_r = cur;
+        cur = qr.second;
+        RationalPolynomial next = old_s - qr.first * s;
+        old_s = s;
+        s = next;
+    }
+    // old_r is the gcd, a nonzero constant since r and q are coprime.
+    return old_s.scaled(BigRational(1) / old_r.coefficient(0)) % q;
+}
+
+ExprPtr square_root(const BigRational& k) { return algebra::sqrt_expression(k); }
+
+// The integral of c / g^j, for g monic irreducible over ℚ and deg c < deg g.
+ExprPtr partial_fraction(const RationalPolynomial& c, const RationalPolynomial& g, unsigned j, const std::string& x) {
+    if (c.is_zero()) return nullptr;
+    if (g.degree() == 1) {
+        ExprPtr lin = algebra::to_expression(g, x);
+        const BigRational cc = c.coefficient(0);
+        if (j == 1) return b::mul(algebra::to_expression(cc), b::log(b::abs(std::move(lin))));
+        // c / (1 - j) * lin^(1 - j), written with the power downstairs: -1 / (2 (x - 1)^2) rather than (x - 1)^(-2)
+        const BigRational k = cc / BigRational(1 - static_cast<long long>(j));
+        ExprPtr down = j == 2 ? std::move(lin) : b::pow(std::move(lin), b::num(j - 1.0));
+        return b::div(algebra::to_expression(k), std::move(down));
+    }
+    if (g.degree() != 2) throw NoRule("an irreducible factor of degree 3 or more in a denominator is not supported yet");
+    if (j > 1) throw NoRule("a repeated irreducible quadratic factor in a denominator is not supported yet");
+    // (B x + C) / (x^2 + p x + q) = (B/2) g'/g + (C - B p/2) / ((x + p/2)^2 + k), with k = q - p^2/4.
+    const BigRational p = g.coefficient(1), q = g.coefficient(0), B = c.coefficient(1), C = c.coefficient(0);
+    ExprPtr out;
+    if (B.sign() != 0) out = b::mul(algebra::to_expression(B / BigRational(2)), b::log(b::abs(algebra::to_expression(g, x))));
+    const BigRational K = C - B * p / BigRational(2);
+    if (K.sign() != 0) {
+        const BigRational k = q - p * p / BigRational(4);
+        ExprPtr shift = algebra::to_expression(RationalPolynomial({p / BigRational(2), BigRational(1)}), x);
+        ExprPtr term;
+        if (k.sign() > 0) {   // an arctangent
+            ExprPtr s = square_root(k);
+            term = b::mul(b::div(algebra::to_expression(K), s->clone()), b::atan(b::div(std::move(shift), s->clone())));
+        } else {              // splits over the reals (x^2 - 2): two logarithms
+            ExprPtr d = square_root(-k);
+            ExprPtr ratio = b::div(b::sub(shift->clone(), d->clone()), b::add(shift->clone(), d->clone()));
+            term = b::mul(b::div(algebra::to_expression(K), b::mul(b::num(2), d->clone())), b::log(b::abs(std::move(ratio))));
+        }
+        out = out ? b::add(std::move(out), std::move(term)) : std::move(term);
+    }
+    return out;
+}
+
+ExprPtr rational(const Expression& f, const std::string& x) {
+    algebra::RationalFunction r;
+    try {
+        r = algebra::to_rational_function(f, x);
+    } catch (const std::invalid_argument&) {
+        return nullptr;
+    }
+    const auto qr = r.numerator.divmod(r.denominator);
+    ExprPtr out = qr.first.is_zero() ? nullptr : algebra::to_expression(qr.first.antiderivative(), x);
+    const RationalPolynomial& rem = qr.second;
+    if (rem.is_zero()) return out ? std::move(out) : b::num(0);
+
+    const RationalPolynomial& D = r.denominator;   // monic
+    for (const auto& factor : algebra::factor_rational(D).factors) {
+        const RationalPolynomial g = factor.first.monic();
+        const RationalPolynomial Q = g.pow(factor.second);
+        const RationalPolynomial Ni = (rem * inverse_mod(D / Q, Q)) % Q;   // rem/D = sum of Ni/Q (Chinese remainders)
+        // Ni = c0 + c1 g + c2 g^2 + ..., so Ni / g^m = c0 / g^m + c1 / g^(m-1) + ...
+        RationalPolynomial rest = Ni;
+        for (unsigned k = 0; k < factor.second; ++k) {
+            const auto step = rest.divmod(g);
+            rest = step.first;
+            if (ExprPtr term = partial_fraction(step.second, g, factor.second - k, x))
+                out = out ? b::add(std::move(out), std::move(term)) : std::move(term);
+        }
+    }
+    return out ? std::move(out) : b::num(0);
+}
+
+// ---- 4. substitution: f = g(u) u' --------------------------------------------------------------------------------
+
+void subterms(const Expression& e, const std::string& x, std::vector<const Expression*>& out) {
+    auto* a = dynamic_cast<const core::Apply*>(&e);
+    if (!a || !has(e, x)) return;
+    out.push_back(&e);
+    for (const auto& k : a->args()) subterms(*k, x, out);
+}
+
+ExprPtr replace(const Expression& e, const Expression& target, const Expression& with) {
+    if (e.equals(target)) return with.clone();
+    auto* a = dynamic_cast<const core::Apply*>(&e);
+    if (!a) return e.clone();
+    std::vector<ExprPtr> args;
+    for (const auto& k : a->args()) args.push_back(replace(*k, target, with));
+    return std::make_unique<core::Apply>(a->op(), std::move(args));
+}
+
+std::string fresh(const Expression& f) {
+    const auto used = core::free_variables(f);
+    std::string name = "t";
+    while (used.count(name)) name += "_";
+    return name;
+}
+
+ExprPtr substitution(const Expression& f, const std::string& x, int depth) {
+    if (depth > 3) return nullptr;
+    std::vector<const Expression*> candidates;
+    if (auto* a = dynamic_cast<const core::Apply*>(&f))
+        for (const auto& k : a->args()) subterms(*k, x, candidates);
+    std::stable_sort(candidates.begin(), candidates.end(),
+                     [](const Expression* p, const Expression* q) { return core::node_count(*p) > core::node_count(*q); });
+    for (std::size_t i = 0; i < candidates.size(); ++i) {
+        const Expression& u = *candidates[i];
+        bool seen = false;
+        for (std::size_t j = 0; j < i && !seen; ++j) seen = candidates[j]->equals(u);
+        if (seen) continue;
+        ExprPtr du;
+        try {
+            du = differentiate(u, x);
+        } catch (const std::invalid_argument&) {
+            continue;
+        }
+        if (is_literal(*du, 0)) continue;
+        Product p;
+        try {
+            gather(f, core::Rational(1), p);
+            gather(*du, core::Rational(-1), p);
+        } catch (const std::exception&) {   // a coefficient overflowed
+            continue;
+        }
+        const ExprPtr q = rebuild(p.coefficient, p.factors);
+        const std::string t = fresh(f);
+        const ExprPtr in_t = replace(*q, u, core::Variable(t));
+        if (has(*in_t, x)) continue;
+        try {
+            ExprPtr G = integrate(*in_t, t, depth + 1);
+            core::Substitution back;
+            back.bind(t, u);
+            return back.apply(*G);
+        } catch (const NoRule&) {
+        }
+    }
+    return nullptr;
+}
+
+// ---- 5. by parts: a polynomial times exp, sin, cos or log of a linear argument -----------------------------------
+
+ExprPtr by_parts(const Expression& f, const std::string& x, int depth) {
+    if (depth > 6) return nullptr;
+    Product p;
+    try {
+        gather(f, core::Rational(1), p);
+    } catch (const std::exception&) {
+        return nullptr;
+    }
+    for (std::size_t i = 0; i < p.factors.size(); ++i) {
+        const Expression& t = *p.factors[i].first;
+        if (!(p.factors[i].second == core::Rational(1))) continue;
+        const bool trig_exp = as(t, "exp") || as(t, "sin") || as(t, "cos");
+        const bool logarithm = as(t, "log") != nullptr;
+        if (!trig_exp && !logarithm) continue;
+        if (!linear_slope(*static_cast<const core::Apply&>(t).args()[0], x)) continue;
+        auto rest_factors = std::vector<std::pair<ExprPtr, core::Rational>>();
+        for (std::size_t j = 0; j < p.factors.size(); ++j)
+            if (j != i) rest_factors.emplace_back(p.factors[j].first->clone(), p.factors[j].second);
+        const ExprPtr P = rebuild(p.coefficient, rest_factors);
+        try {
+            algebra::to_rational_polynomial(*P, x);   // the other factor must be a polynomial
+        } catch (const std::invalid_argument&) {
+            continue;
+        }
+        if (trig_exp) {   // ∫ P g = P G - ∫ P' G
+            ExprPtr G = table(t, x);
+            ExprPtr dP = differentiate(*P, x);
+            ExprPtr rest = is_literal(*dP, 0) ? b::num(0) : integrate(*core::simplify(*b::mul(std::move(dP), G->clone())), x, depth + 1);
+            return b::sub(b::mul(P->clone(), std::move(G)), std::move(rest));
+        }
+        // ∫ P log(u) = Q log(u) - ∫ Q u'/u, with Q = ∫ P
+        ExprPtr Q = integrate(*P, x, depth + 1);
+        const Expression& u = *static_cast<const core::Apply&>(t).args()[0];
+        ExprPtr rest = integrate(*core::simplify(*b::div(b::mul(Q->clone(), differentiate(u, x)), u.clone())), x, depth + 1);
+        return b::sub(b::mul(std::move(Q), t.clone()), std::move(rest));
+    }
+    return nullptr;
+}
+
+// ---- the driver ------------------------------------------------------------------------------------------------------
+
+ExprPtr integrate(const Expression& f_in, const std::string& x, int depth) {
+    if (depth > 12) throw NoRule("the integral of " + core::pretty(f_in) + " went too deep");
+    const ExprPtr fp = core::simplify(f_in);
+    const Expression& f = *fp;
+    if (!has(f, x)) return b::mul(f.clone(), b::var(x));
+
+    // 1. linearity
+    if (const auto* a = as(f, "add")) return b::add(integrate(*a->args()[0], x, depth), integrate(*a->args()[1], x, depth));
+    if (const auto* a = as(f, "sub")) return b::sub(integrate(*a->args()[0], x, depth), integrate(*a->args()[1], x, depth));
+    if (const auto* a = as(f, "neg")) return b::neg(integrate(*a->args()[0], x, depth));
+    if (as(f, "mul") || as(f, "div")) {
+        Product p;
+        bool gathered = true;
+        try {
+            gather(f, core::Rational(1), p);
+        } catch (const std::exception&) {
+            gathered = false;
+        }
+        if (gathered) {
+            std::vector<std::pair<ExprPtr, core::Rational>> constant, varying;
+            for (auto& factor : p.factors) (has(*factor.first, x) ? varying : constant).push_back(std::move(factor));
+            if (!(p.coefficient == core::Rational(1)) || !constant.empty()) {
+                ExprPtr c = rebuild(p.coefficient, constant);
+                return b::mul(std::move(c), integrate(*rebuild(core::Rational(1), varying), x, depth));
+            }
+        }
+    }
+    // 2-5
+    if (ExprPtr r = table(f, x)) return r;
+    std::string unsupported;   // partial fractions may not handle a factor, while substitution still can
+    try {
+        if (ExprPtr r = rational(f, x)) return r;
+    } catch (const NoRule& e) {
+        unsupported = e.what();
+    }
+    if (ExprPtr r = substitution(f, x, depth)) return r;
+    if (ExprPtr r = by_parts(f, x, depth)) return r;
+    if (!unsupported.empty()) throw NoRule(unsupported);
+    throw NoRule("no rule for the integral of " + core::pretty(f) + " with respect to " + x);
+}
+
+} // namespace
+
+core::ExprPtr antiderivative(const core::Expression& f, const std::string& var) {
+    // The shorter of the simplified form and the one with like terms gathered (2 * (1/2 * sin(x^2)) is sin(x^2)).
+    const ExprPtr F = integrate(f, var, 0);
+    ExprPtr plain = core::simplify(*F);
+    ExprPtr gathered = core::combine_like_terms(*F);
+    return core::node_count(*gathered) < core::node_count(*plain) ? std::move(gathered) : std::move(plain);
+}
+
+} // namespace calculus
+} // namespace cppmath

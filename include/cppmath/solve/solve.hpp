@@ -41,7 +41,8 @@ struct SolveOptions {
  * @endcode
  * @throws core::parse::ParseError for malformed text.
  * @throws std::invalid_argument for something it can't solve: an inequality, a nonlinear system, a nonlinear
- *         equation in several unknowns, or a symbol that isn't one of the unknowns (a parameter).
+ *         equation in several unknowns, or a symbol that isn't one of the unknowns (a parameter); and for a
+ *         differential equation (a derivative y' or diff(y, x)), which belongs to diffeq::solve_ode.
  */
 SolutionSet solve(const std::string& text, const SolveOptions& options = {});
 

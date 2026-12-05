@@ -127,6 +127,10 @@ Interpretation<double> build_real() {
         return std::acos(a[0]);
     });
     r.define("atan", [](const Args& a) { return std::atan(a[0]); });
+    r.define("diff", [](const Args&) -> double {
+        throw std::invalid_argument("diff: the derivative of an unknown function has no value until the differential "
+                                    "equation is solved (diffeq::solve_ode)");
+    });
     r.define("exp", [](const Args& a) { return std::exp(a[0]); });
     r.define("log", [](const Args& a) {
         if (a[0] <= 0.0) throw std::invalid_argument("log: argument must be positive");

@@ -4,6 +4,8 @@
 #include "cppmath/algebra/expression.hpp"
 #include "cppmath/algebra/factor_rational.hpp"
 #include "cppmath/calculus/diff.hpp"
+#include "cppmath/calculus/integrate.hpp"
+#include "cppmath/diffeq/solve.hpp"
 #include "cppmath/core/Analysis.hpp"
 #include "cppmath/core/Builders.hpp"
 #include "cppmath/core/Printer.hpp"
@@ -69,6 +71,10 @@ TEST_CASE("the guide's snippets") {
 
     // 7. Differentiating
     CHECK(pretty(*calculus::differentiate(*parser.parse("x^3 * sin(x)"), "x")) == "3 * x ^ 2 * sin(x) + x ^ 3 * cos(x)");
+    CHECK(pretty(*calculus::antiderivative(*parser.parse("x * exp(x)"), "x")) == "x * exp(x) - exp(x)");
+    CHECK(pretty(*calculus::antiderivative(*parser.parse("2*x*cos(x^2)"), "x")) == "sin(x ^ 2)");
+    CHECK_THROWS_AS(calculus::antiderivative(*parser.parse("exp(x^2)"), "x"), std::invalid_argument);
+    CHECK(calculus::differentiate(*parser.parse("x * y"), "x", {{"y", {"x"}}})->toString() == "(y + (x * diff(y, x)))");
 
     // 8. Polynomials
     auto p = algebra::from_expression(*parser.parse("(x - 1)*(x + 2)"), "x");
@@ -113,4 +119,12 @@ TEST_CASE("the guide's snippets") {
           "x = pi / 6 + 2 * k * pi or x = 5 * pi / 6 + 2 * k * pi (k an integer)");
     CHECK(solve::solve("3 \\cdot 2^{x} - 3 = 0").toString() == "x = 0");
     CHECK(solve::solve("2^{x} = 8").toString() == "x = 3");
+
+    // 12. Differential equations
+    CHECK(diffeq::solve_ode("y' = -2y; y(0) = 1").toString() == "y = exp(-(2 * x))");
+    CHECK(diffeq::solve_ode("y'' + y = sin(x)").toString() == "y = C₁ * cos(x) + C₂ * sin(x) - 1 / 2 * x * cos(x)");
+    CHECK(diffeq::solve_ode("y' = y^2").toString() == "y = -(1 / (x + C₁))");
+    CHECK(diffeq::solve_ode("\\frac{dy}{dx} = 3y \\\\ y(0) = 2").toLatex() == "y = 2e^{3x}");
+    CHECK(diffeq::solve_ode("y'' = -sin(y); y(0) = 1; y'(0) = 0").form == diffeq::Form::Numeric);
 }
+

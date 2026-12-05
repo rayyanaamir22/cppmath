@@ -1,6 +1,6 @@
 # numerics plan
 
-_Last updated 2026-11-20 · status: **early** · scope beyond the root functions is *proposed*_
+_Last updated 2026-12-05 · status: **early** · scope beyond root finding and ODEs is *proposed*_
 
 Numerical methods: root finding, quadrature, ODE solvers and floating-point care. It is the numerical fallback behind the symbolic engine: when [calculus](../calculus/plan.md) can't integrate symbolically, or the solving track can't solve in closed form, numerics does it to a tolerance. Methods should accept core expressions as well as plain C++ callables.
 
@@ -8,7 +8,8 @@ Numerical methods: root finding, quadrature, ODE solvers and floating-point care
 
 - `root.hpp`: `bisect`, `brent`, `newton`, `sign_changes`; `expression.hpp`: `as_function`, `newton` and `find_roots` on core expressions (derivatives from calculus). Used by [solve](../solve/plan.md).
 - `root.hpp`: `newton_sqrt(x, tolerance, max_iterations)` and `newton_cbrt(...)`. Negative input to `newton_sqrt` throws `std::invalid_argument`; a TODO notes complex roots for later.
-- `test_root`, `bench_root_newton` (Newton vs `std::sqrt`: speed and mean absolute error).
+- `ode.hpp`: `euler`, `rk4` and adaptive `dormand_prince` on `Y' = F(t, Y)` over `linalg::Vector`, returning a `Trajectory` with dense output. Used by [diffeq](../diffeq/plan.md).
+- `test_root`, `test_ode`; `bench_root_newton` (Newton vs `std::sqrt`), `bench_ode` (work against precision, RK4 vs Dormand–Prince).
 
 ## Roadmap *(proposed)*
 
@@ -19,7 +20,7 @@ Numerical methods: root finding, quadrature, ODE solvers and floating-point care
   - All of them report non-convergence by throwing, with the iteration count.
   - *Tests:* polynomials with known roots, multiple roots (Newton's slowdown), functions without a bracket.
 - [ ] **2. Quadrature:** trapezoid and Simpson (composite), Gauss–Legendre (fixed orders), adaptive Simpson / Gauss–Kronrod with an error estimate. This is the numerical fallback for [calculus](../calculus/plan.md)' integral.
-- [ ] **3. ODE solvers:** explicit Euler, RK4, and adaptive RK45 (Dormand–Prince) for systems `y' = f(t, y)` over `linalg::Vector`.
+- [x] **3. ODE solvers:** explicit Euler, RK4, and adaptive RK45 (Dormand–Prince) for systems `y' = f(t, y)` over `linalg::Vector`. Implicit methods for stiff systems: [diffeq](../diffeq/plan.md) item 8.
 - [ ] **4. Numerical differentiation:** central differences with Richardson extrapolation. Used to cross-check calculus, as `test_diff` already does by hand.
 - [ ] **5. Floating-point helpers** (shared through [utils](../utils/plan.md)): ULP distance and `approx_equal`, Kahan/Neumaier compensated summation, and a guide to tolerances.
 - [ ] **6. Interpolation and approximation:** cubic splines, Chebyshev approximation (complementing [algebra](../algebra/plan.md)'s polynomial interpolation).

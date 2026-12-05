@@ -343,3 +343,75 @@ RationalFunction to_rational_function(const core::Expression& expr, const std::s
 
 } // namespace algebra
 } // namespace cppmath
+
+namespace cppmath {
+namespace algebra {
+
+namespace {
+// A non-negative integer as an exact expression. Doubles hold integers exactly only up to 2^53, so a larger one is
+// written in base 10^15, Horner style: ((d2 * 10^15) + d1) * 10^15 + d0.
+core::ExprPtr natural(const number_theory::BigInteger& n) {
+    namespace b = core::build;
+    const number_theory::BigInteger base("1000000000000000");
+    if (n < base) return b::num(static_cast<double>(n.to_long_long()));
+    const auto qr = n.divmod(base);
+    core::ExprPtr high = b::mul(natural(qr.first), b::pow(b::num(10), b::num(15)));
+    return qr.second.is_zero() ? std::move(high) : b::add(std::move(high), natural(qr.second));
+}
+} // namespace
+
+core::ExprPtr to_expression(const number_theory::BigRational& q) {
+    namespace b = core::build;
+    if (q.is_integer()) {
+        const auto& n = q.numerator();
+        return n.sign() < 0 ? b::neg(natural(-n)) : natural(n);
+    }
+    core::ExprPtr fraction = b::div(natural(q.numerator().abs()), natural(q.denominator()));
+    return q.sign() < 0 ? b::neg(std::move(fraction)) : std::move(fraction);
+}
+
+core::ExprPtr sqrt_expression(const number_theory::BigRational& q) {
+    namespace b = core::build;
+    using number_theory::BigInteger;
+    using number_theory::BigRational;
+    if (q.sign() < 0) throw std::invalid_argument("sqrt_expression: negative argument");
+    // sqrt(p/q) = sqrt(p q) / q, and p q = k^2 d with d free of small square factors: k sqrt(d) / q.
+    BigInteger n = q.numerator() * q.denominator();
+    BigInteger k(1);
+    for (long long f = 2; f <= 10000; ++f) {
+        const BigInteger sq(f * f);
+        if (sq > n) break;
+        while (n.divmod(sq).second.is_zero()) {
+            n = n.divmod(sq).first;
+            k = k * BigInteger(f);
+        }
+    }
+    const BigRational outside(k, q.denominator());
+    if (n == BigInteger(1)) return to_expression(outside);
+    core::ExprPtr root = b::sqrt(to_expression(BigRational(n)));
+    if (outside == BigRational(1)) return root;
+    if (outside.is_integer()) return b::mul(to_expression(outside), std::move(root));
+    core::ExprPtr top = outside.numerator() == BigInteger(1) ? std::move(root)
+                                                             : b::mul(to_expression(BigRational(outside.numerator())), std::move(root));
+    return b::div(std::move(top), to_expression(BigRational(outside.denominator())));
+}
+
+core::ExprPtr to_expression(const Polynomial<number_theory::BigRational>& p, const std::string& var) {
+    namespace b = core::build;
+    using number_theory::BigRational;
+    core::ExprPtr out;
+    for (std::size_t i = p.coefficients().size(); i-- > 0;) {
+        const BigRational& c = p.coefficients()[i];
+        if (c.sign() == 0) continue;
+        core::ExprPtr power = i == 0 ? nullptr : i == 1 ? b::var(var) : b::pow(b::var(var), b::num(static_cast<double>(i)));
+        const BigRational size = c.sign() < 0 ? -c : c;
+        core::ExprPtr t = !power ? to_expression(size)
+                                 : size == BigRational(1) ? std::move(power) : b::mul(to_expression(size), std::move(power));
+        if (!out) out = c.sign() < 0 ? b::neg(std::move(t)) : std::move(t);
+        else out = c.sign() < 0 ? b::sub(std::move(out), std::move(t)) : b::add(std::move(out), std::move(t));
+    }
+    return out ? std::move(out) : b::num(0);
+}
+
+} // namespace algebra
+} // namespace cppmath

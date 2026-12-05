@@ -125,7 +125,25 @@ struct Tex {
     bool number;          // a numeral, so a following letter can be juxtaposed: 2x
     bool big;             // \sum, \int: their body runs to the right, so as an operand they are always wrapped
     bool atomic_fraction; // \frac{..}{..}
+    bool name = false;    // a variable, so it can be the function or a variable of a derivative
 };
+
+// diff(y, x, x) as d^{2}y/dx^{2}; with different variables it is a partial derivative, written with \partial.
+std::string derivative_tex(const std::vector<Tex>& kids) {
+    bool same = true;
+    for (std::size_t i = 2; i < kids.size(); ++i) same = same && kids[i].text == kids[1].text;
+    const std::string d = same ? "d" : "\\partial ";
+    const std::size_t n = kids.size() - 1;
+    std::string top = d + (n > 1 ? "^{" + std::to_string(n) + "}" : "") + kids[0].text;
+    std::string bottom;
+    for (std::size_t i = 1; i < kids.size();) {   // runs of the same variable: \partial x^{2} \partial t
+        std::size_t j = i;
+        while (j < kids.size() && kids[j].text == kids[i].text) ++j;
+        bottom += d + kids[i].text + (j - i > 1 ? "^{" + std::to_string(j - i) + "}" : "");
+        i = j;
+    }
+    return "\\frac{" + top + "}{" + bottom + "}";
+}
 
 std::string paren(const std::string& s) { return "\\left(" + s + "\\right)"; }
 
@@ -217,7 +235,7 @@ std::string latex(const Expression& expr) {
     Tex result = fold<Tex>(
         expr,
         [](const Constant& k) { return Tex{decimal(k.value()), nullptr, true, false, false}; },
-        [](const Variable& x) { return Tex{tex_name(x.name()), nullptr, false, false, false}; },
+        [](const Variable& x) { return Tex{tex_name(x.name()), nullptr, false, false, false, true}; },
         [pow](const Operator& op, std::vector<Tex> kids) -> Tex {
             const std::string& sym = op.symbol();
             switch (op.notation()) {
@@ -261,6 +279,8 @@ std::string latex(const Expression& expr) {
                     if (n == "asin" || n == "acos" || n == "atan")
                         return Tex{"\\arc" + n.substr(1) + paren(kids[0].text), nullptr, false, false, false};
                     if (n == "log") return Tex{"\\ln" + paren(kids[0].text), nullptr, false, false, false};
+                    if (n == "diff" && std::all_of(kids.begin(), kids.end(), [](const Tex& k) { return k.name; }))
+                        return Tex{derivative_tex(kids), nullptr, false, false, true};
                     if (n == "exp") return Tex{"e^{" + kids[0].text + "}", pow, false, false, false};
                     if (n == "sqrt") return Tex{"\\sqrt{" + kids[0].text + "}", nullptr, false, false, false};
                     if (n == "abs" || n == "cardinality") return Tex{"\\left|" + kids[0].text + "\\right|", nullptr, false, false, false};

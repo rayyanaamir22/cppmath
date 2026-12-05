@@ -117,12 +117,24 @@ sub.bind("x", *parser.parse("t + 1"));
 pretty(*sub.apply(*e));   // "2 * (t + 1) ^ 2 - 3 * (t + 1) + 1"
 ```
 
-## 7. Differentiating
+## 7. Differentiating and integrating
 
 `calculus::differentiate(expr, var)` (`calculus/diff.hpp`) returns the derivative, already simplified. It handles the chain rule, `sum`, `integral` (by Leibniz's rule) and `if`.
 
+`calculus::antiderivative(expr, var)` (`calculus/integrate.hpp`) goes the other way, without the constant.
+- **Rules,** tried in order: linearity, a table of standard integrals, partial fractions for rational functions, substitution (f = g(u)·u'), and integration by parts.
+- **No rule:** it throws, as for exp(x²), which has no elementary antiderivative.
+
 ```cpp
 pretty(*calculus::differentiate(*parser.parse("x^3 * sin(x)"), "x"));   // "3 * x ^ 2 * sin(x) + x ^ 3 * cos(x)"
+pretty(*calculus::antiderivative(*parser.parse("x * exp(x)"), "x"));     // "x * exp(x) - exp(x)"
+pretty(*calculus::antiderivative(*parser.parse("2*x*cos(x^2)"), "x"));   // "sin(x ^ 2)"
+```
+
+For differential equations, a third argument says which variables are unknown functions of which, so d/dx y is y'.
+
+```cpp
+calculus::differentiate(*parser.parse("x * y"), "x", {{"y", {"x"}}})->toString();   // "(y + (x * diff(y, x)))"
 ```
 
 ## 8. Polynomials
@@ -229,7 +241,39 @@ These come from a book of **identities** (`solve/identities.hpp`), written in La
 - **Conventions:** 0⁰ = 1, and a negative base takes integer exponents only, as in `std::pow`.
 - **Command line:** `./example_solve --assume "a > 0" 'a^{x} = b'`, and `--for a` to choose the unknown.
 
-## 12. Extending
+## 12. Differential equations
+
+`diffeq::solve_ode(text)` (`diffeq/solve.hpp`) solves an ordinary differential equation, with or without conditions, separated by `;`:
+
+```cpp
+diffeq::solve_ode("y' = -2y; y(0) = 1").toString();                // "y = exp(-(2 * x))"
+diffeq::solve_ode("y'' + y = sin(x)").toString();
+// "y = C₁ * cos(x) + C₂ * sin(x) - 1 / 2 * x * cos(x)"
+diffeq::solve_ode("y' = y^2").toString();                          // "y = -(1 / (x + C₁))"
+diffeq::solve_ode("\\frac{dy}{dx} = 3y \\\\ y(0) = 2").toLatex();   // "y = 2e^{3x}"
+```
+
+- **Writing derivatives:** `y'` and `y''` in both syntaxes, `diff(y, x)` in plain text, and `\frac{dy}{dx}`, `\frac{d^{2}y}{dx^{2}}` in LaTeX. `y(x)` may be written for y.
+  - **The variable** is the one in a derivative or in `y(t)`, or else x, or else t; `ProblemOptions` can name it.
+  - **Conditions** look like `y(0) = 1` and `y'(0) = 0`.
+- **Methods,** in order:
+
+  | Equation | Method | Answer |
+  |---|---|---|
+  | y' + p(x) y = q(x) | integrating factor | explicit |
+  | y' = A(x) B(y) | separation of variables | explicit if y can be isolated, else implicit; constant solutions in `notes` |
+  | M(x, y) + N(x, y) y' = 0 with ∂M/∂y = ∂N/∂x | exact equation | implicit Φ(x, y) = C |
+  | aₙ y⁽ⁿ⁾ + … + a₀ y = r(x), rational aₖ | characteristic roots, and undetermined coefficients when r is polynomials, e^{ax}, cos bx, sin bx | explicit, including resonance |
+  | anything else, with y, y', … given at one point | Dormand–Prince (adaptive Runge–Kutta) | numeric |
+- **The answer:** an `OdeSolution`.
+  - `form`: Explicit (`branches`), Implicit (`relation`) or Numeric (`trajectory`).
+  - `constants`: the arbitrary constants C₁, C₂, … that are left.
+  - `method`, `notes`, and `verified`, which says the answer was substituted back into the equation.
+- **Conditions fix the constants,** including boundary conditions at two points for linear equations.
+- **Numerical tools:** `numerics/ode.hpp` has the integrators themselves (`euler`, `rk4`, `dormand_prince`) for any system Y' = F(t, Y). `Ode::system()` turns an equation of order n into such a system.
+- **Command line:** `./example_ode "y' = -2y; y(0) = 1"`, with `--to 20` to set where a numerical solution stops.
+
+## 13. Extending
 
 The vocabulary is data, so most extensions need no change to core:
 - **A new operator:** build a `Signature` that `extend`s `Signature::standard()` and `add` the `Operator`. Copy an interpretation and `define` its meaning. To differentiate it, add a rule to a copy of `calculus::DerivativeRules::standard()`.

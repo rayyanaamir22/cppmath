@@ -40,23 +40,9 @@ namespace b = core::build;
 
 // ---- exact numbers as expressions ------------------------------------------------------------------
 
-// A non-negative integer as an exact expression. Doubles hold integers exactly only up to 2^53, so a larger one is
-// written in base 10^15, Horner style: ((d2 * 10^15) + d1) * 10^15 + d0.
-ExprPtr natural(const BigInteger& n) {
-    const BigInteger base("1000000000000000");
-    if (n < base) return b::num(static_cast<double>(n.to_long_long()));
-    const auto qr = n.divmod(base);
-    ExprPtr high = b::mul(natural(qr.first), b::pow(b::num(10), b::num(15)));
-    return qr.second.is_zero() ? std::move(high) : b::add(std::move(high), natural(qr.second));
-}
-
-ExprPtr integer(const BigInteger& n) { return n.sign() < 0 ? b::neg(natural(-n)) : natural(n); }
-
-ExprPtr rational(const BigRational& q) {
-    if (q.is_integer()) return integer(q.numerator());
-    ExprPtr fraction = b::div(natural(q.numerator().abs()), natural(q.denominator()));
-    return q.sign() < 0 ? b::neg(std::move(fraction)) : std::move(fraction);
-}
+ExprPtr rational(const BigRational& q) { return algebra::to_expression(q); }
+ExprPtr integer(const BigInteger& n) { return algebra::to_expression(BigRational(n)); }
+ExprPtr natural(const BigInteger& n) { return integer(n); }
 
 // The text of a polynomial with exact coefficients, highest power first: 2*x^2 - 3*x + 1.
 std::string polynomial_text(const algebra::RationalPolynomial& p, const std::string& var) {
@@ -862,7 +848,25 @@ SolutionSet solve(const std::string& text, const SolveOptions& options) {
     return solve(parse_equations(text, {}, options.syntax), options);
 }
 
+namespace {
+// Whether e has a derivative of an unknown function: a diff node, or a primed name (y').
+bool has_derivative(const core::Expression& e) {
+    for (const auto& name : core::free_variables(e))
+        if (!name.empty() && name.back() == '\'') return true;
+    auto* a = dynamic_cast<const core::Apply*>(&e);
+    if (!a) return false;
+    if (a->op().name() == "diff") return true;
+    for (const auto& k : a->args())
+        if (has_derivative(*k)) return true;
+    return false;
+}
+} // namespace
+
 SolutionSet solve(const std::vector<Equation>& equations, const SolveOptions& options) {
+    for (const auto& e : equations)
+        if (has_derivative(*e.lhs) || has_derivative(*e.rhs))
+            throw std::invalid_argument("this is a differential equation: solve it with diffeq::solve_ode "
+                                        "(on the command line, ./example_ode)");
     std::set<std::string> symbols;
     for (const auto& e : equations)
         for (const auto& v : e.variables()) symbols.insert(v);

@@ -3,6 +3,7 @@
 #include "cppmath/core/Expression.hpp"
 #include <functional>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -75,6 +76,23 @@ private:
  *         or the bounds of a `sum` depend on `var` (the sum is then not a differentiable function of it here).
  */
 core::ExprPtr differentiate(const core::Expression& expr, const std::string& var,
+                            const DerivativeRules& rules = DerivativeRules::standard());
+
+/// Which unknown functions depend on which variables: {"y", {"x"}} says y is a function of x.
+using Dependencies = std::map<std::string, std::set<std::string>>;
+
+/**
+ * @brief The derivative of an expression containing unknown functions, for differential equations.
+ *
+ * A variable y with `var` in `dependencies[y]` is a function of var, so d/dvar y = diff(y, var), and
+ * d/dvar diff(y, x) = diff(y, x, var). Other variables are constants, as in `differentiate`. Without an entry
+ * for y, diff(y, x, ...) is taken to depend on the variables it is already differentiated by.
+ * @code
+ *   differentiate(*parser.parse("x * y"), "x", {{"y", {"x"}}});   // y + x * diff(y, x)
+ * @endcode
+ * @throws std::invalid_argument as `differentiate`, or for a `diff` whose arguments aren't variables.
+ */
+core::ExprPtr differentiate(const core::Expression& expr, const std::string& var, const Dependencies& dependencies,
                             const DerivativeRules& rules = DerivativeRules::standard());
 
 } // namespace calculus

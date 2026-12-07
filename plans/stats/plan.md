@@ -17,12 +17,12 @@ Probability and statistics: descriptive statistics, probability distributions, s
   - covariance and Pearson correlation.
   - *Tests:* known datasets; stability on large-offset data (where the naive formula fails).
   - Add `tests/stats/test_stats.cpp` and Makefile rules.
-- [ ] **2. SIMD reductions:** vectorised sum, mean, variance and dot-product-based covariance through [utils](../utils/plan.md)' SIMD helper (AVX and NEON). Compare against the scalar version, and benchmark in `benchmarks/stats/`.
+- [ ] **2. SIMD reductions:** vectorised sum, mean, variance and dot-product-based covariance through [utils](../utils/plan.md)' SIMD helper (AVX and NEON; done, `utils/simd.hpp`), as `Vector::dot_product` does. Compare against the scalar version, and benchmark in `benchmarks/stats/`.
 - [ ] **3. Distributions:** uniform, normal, binomial (via [combinatorics](../combinatorics/plan.md)), Poisson, exponential.
   - `pdf`/`pmf`, `cdf`, `quantile`, `mean`, `variance`.
   - Sampling through `<random>` engines.
   - A common interface (decision below). The normal cdf needs `erf` (numerics or `std::erf`).
-- [ ] **4. Regression:** ordinary least squares via [linalg](../linalg/plan.md)'s QR; simple linear regression with r².
+- [ ] **4. Regression:** ordinary least squares via [linalg](../linalg/plan.md)'s QR (`linalg::least_squares`, done); simple linear regression with r².
 - [ ] **5. Later:** hypothesis tests (z, t, χ²), confidence intervals, kernel density estimates, Monte Carlo integration (a cross-check for [calculus](../calculus/plan.md) integrals).
 
 ## Performance

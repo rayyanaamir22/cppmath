@@ -96,3 +96,42 @@ TEST_CASE("Determinant computation (not implemented)") {
     // CHECK(m.det() == -2);
     CHECK(true); // Remove when implemented
 } 
+TEST_CASE("Matrix basics: literals, identity, transpose, arithmetic") {
+    using M = cppmath::linalg::Matrix<double>;
+    const M a{{1, 2, 3}, {4, 5, 6}};
+    CHECK(a.rows() == 2);
+    CHECK(a.cols() == 3);
+    CHECK(a(1, 2) == 6);
+    CHECK_THROWS_AS((M{{1, 2}, {3}}), std::invalid_argument);
+
+    CHECK(a.transpose() == M{{1, 4}, {2, 5}, {3, 6}});
+    CHECK(a.transpose().transpose() == a);
+    CHECK(M::identity(2) == M{{1, 0}, {0, 1}});
+    CHECK(M::identity(2) * M{{1, 2}, {3, 4}} == M{{1, 2}, {3, 4}});
+
+    CHECK(a + a == a * 2.0);
+    CHECK(2.0 * a == a * 2.0);
+    CHECK(a - a == M(2, 3));
+    CHECK(-a == a * -1.0);
+    CHECK(a != a.transpose());
+    CHECK_THROWS_AS(a + a.transpose(), std::invalid_argument);
+    CHECK(M(2, 2, 7.0) == M{{7, 7}, {7, 7}});
+}
+
+TEST_CASE("Matrix basics: checked access, Matrix x Vector, toString") {
+    using M = cppmath::linalg::Matrix<double>;
+    using cppmath::linalg::Vector;
+    M a{{1, 2}, {3, 4}};
+    a.at(0, 1) = 5;
+    CHECK(a.at(0, 1) == 5);
+    CHECK_THROWS_AS(a.at(2, 0), std::out_of_range);
+    CHECK_THROWS_AS(a.at(0, 2), std::out_of_range);
+
+    CHECK(M{{1, 2}, {3, 4}} * Vector{1, 1} == Vector{3, 7});
+    CHECK_THROWS_AS((a * Vector{1, 2, 3}), std::invalid_argument);
+
+    CHECK(M{{1, 0.5}, {-3, 4}}.toString() == "[[1, 0.5], [-3, 4]]");
+    CHECK(cppmath::linalg::Matrix<int>{{1, 2}}.toString() == "[[1, 2]]");
+    CHECK(cppmath::linalg::approx_equal(M{{1, 2}}, M{{1, 2 + 1e-12}}));
+    CHECK_FALSE(cppmath::linalg::approx_equal(M{{1, 2}}, M{{1, 2.1}}));
+}

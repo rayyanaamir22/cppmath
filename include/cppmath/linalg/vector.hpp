@@ -12,8 +12,9 @@ namespace linalg {
  * @brief A vector in R^n with double components.
  *
  * Concrete and standalone; not (yet) tied to abstract_algebra::VectorSpace.
- * `vector_add` / `vector_sub` have an optional SIMD path (AVX on x86_64 only);
- * the operators always use a scalar loop.
+ * `vector_add`, `vector_sub`, `add_assign`, `sub_assign`, `dot_product` and `magnitude` take a `vectorize` flag that
+ * selects a SIMD path (AVX on x86-64 built with `-mavx`, NEON on arm64, through `utils/simd.hpp`); the operators
+ * always use the scalar loop.
  */
 class Vector {
 private:
@@ -71,17 +72,27 @@ public:
     /** @brief Same as `*this * scalar`. */
     Vector scalar_multiply(double scalar) const;
     
-    /** @brief Dot product sum(a_i * b_i). @throws std::invalid_argument if the dimensions differ. */
-    double dot_product(const Vector& other) const;
+    /**
+     * @brief Dot product sum(a_i * b_i).
+     *
+     * With `vectorize`, four SIMD accumulators with fused multiply-adds; the sum is then taken in a different order,
+     * so it may differ from the scalar result by rounding (relatively, about n · ε at worst).
+     * @throws std::invalid_argument if the dimensions differ.
+     */
+    double dot_product(const Vector& other, bool vectorize = false) const;
     /** @brief Cross product a x b. @throws std::invalid_argument unless both vectors are 3-dimensional. */
     Vector cross_product(const Vector& other) const;
-    /** @brief Euclidean length sqrt(v . v). */
-    double magnitude() const;
+    /** @brief Euclidean length sqrt(v . v); `vectorize` as for `dot_product`. */
+    double magnitude(bool vectorize = false) const;
     /** @brief The unit vector v / |v|. @throws std::invalid_argument for the zero vector. */
     Vector normalize() const;
     
     /// The dimension n.
     size_t size() const { return dimension; }
+    /// The components as a contiguous array of size() doubles (unchecked access, for inner loops).
+    const double* data() const { return components.data(); }
+    /// The components as a contiguous array of size() doubles (modifiable).
+    double* data() { return components.data(); }
     /** @brief True if every component is exactly 0 (true for the empty vector too). */
     bool is_zero() const;
     /** @brief Change the dimension in place; new components are 0, extra ones are dropped. */
@@ -106,6 +117,16 @@ public:
      * @return The difference vector.
      */
     Vector vector_sub(const Vector& other, bool vectorize) const;
+    /**
+     * @brief `*this += other` in place, optionally with SIMD (what `operator+=` does with vectorize = false).
+     * @throws std::invalid_argument if the dimensions differ.
+     */
+    Vector& add_assign(const Vector& other, bool vectorize);
+    /**
+     * @brief `*this -= other` in place, optionally with SIMD (what `operator-=` does with vectorize = false).
+     * @throws std::invalid_argument if the dimensions differ.
+     */
+    Vector& sub_assign(const Vector& other, bool vectorize);
 };
 
 /**

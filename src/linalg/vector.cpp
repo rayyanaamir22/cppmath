@@ -2,9 +2,8 @@
 #include <cmath>
 #include <algorithm>
 #include <stdexcept>
-#if defined(__x86_64__) || defined(_M_X64)
-#include <immintrin.h>
-#endif
+#include <string>
+#include "cppmath/utils/simd.hpp"
 
 namespace cppmath {
 namespace linalg {
@@ -42,66 +41,53 @@ Vector Vector::operator-(const Vector& other) const {
     return vector_sub(other, false);
 }
 
+// The SIMD paths go through utils/simd.hpp: one body per pack and one per element, and the helper supplies the
+// loop, the scalar tail, and the per-ISA intrinsics (AVX on x86-64, NEON on arm64).
+namespace simd = utils::simd;
+
+namespace {
+
+void require_same_dimension(size_t a, size_t b, const char* what) {
+    if (a != b) throw std::invalid_argument(std::string("Vectors must have the same dimension for ") + what);
+}
+} // namespace
+
 Vector Vector::vector_add(const Vector& other, bool vectorize) const {
-    if (dimension != other.dimension) {
-        throw std::invalid_argument("Vectors must have the same dimension for addition");
-    }
+    require_same_dimension(dimension, other.dimension, "addition");
     Vector result(dimension);
-#if defined(__x86_64__) || defined(_M_X64)
-    if (vectorize && dimension >= 4) {
-        size_t i = 0;
-        for (; i + 3 < dimension; i += 4) {
-            __m256d a = _mm256_loadu_pd(&components[i]);
-            __m256d b = _mm256_loadu_pd(&other.components[i]);
-            __m256d c = _mm256_add_pd(a, b);
-            _mm256_storeu_pd(&result.components[i], c);
-        }
-        for (; i < dimension; ++i) {
-            result.components[i] = components[i] + other.components[i];
-        }
-    } else {
-        for (size_t i = 0; i < dimension; ++i) {
-            result.components[i] = components[i] + other.components[i];
-        }
-    }
-#else
-    // Scalar fallback for non-x86 platforms
-    for (size_t i = 0; i < dimension; ++i) {
-        result.components[i] = components[i] + other.components[i];
-    }
-#endif
+    const double *a = components.data(), *b = other.components.data();
+    double* out = result.components.data();
+    simd::for_each_pack(dimension, vectorize, [&](size_t i) { simd::store(out + i, simd::add(simd::load(a + i), simd::load(b + i))); },
+                  [&](size_t i) { out[i] = a[i] + b[i]; });
     return result;
 }
 
 Vector Vector::vector_sub(const Vector& other, bool vectorize) const {
-    if (dimension != other.dimension) {
-        throw std::invalid_argument("Vectors must have the same dimension for subtraction");
-    }
+    require_same_dimension(dimension, other.dimension, "subtraction");
     Vector result(dimension);
-#if defined(__x86_64__) || defined(_M_X64)
-    if (vectorize && dimension >= 4) {
-        size_t i = 0;
-        for (; i + 3 < dimension; i += 4) {
-            __m256d a = _mm256_loadu_pd(&components[i]);
-            __m256d b = _mm256_loadu_pd(&other.components[i]);
-            __m256d c = _mm256_sub_pd(a, b);
-            _mm256_storeu_pd(&result.components[i], c);
-        }
-        for (; i < dimension; ++i) {
-            result.components[i] = components[i] - other.components[i];
-        }
-    } else {
-        for (size_t i = 0; i < dimension; ++i) {
-            result.components[i] = components[i] - other.components[i];
-        }
-    }
-#else
-    // Scalar fallback for non-x86 platforms
-    for (size_t i = 0; i < dimension; ++i) {
-        result.components[i] = components[i] - other.components[i];
-    }
-#endif
+    const double *a = components.data(), *b = other.components.data();
+    double* out = result.components.data();
+    simd::for_each_pack(dimension, vectorize, [&](size_t i) { simd::store(out + i, simd::sub(simd::load(a + i), simd::load(b + i))); },
+                  [&](size_t i) { out[i] = a[i] - b[i]; });
     return result;
+}
+
+Vector& Vector::add_assign(const Vector& other, bool vectorize) {
+    require_same_dimension(dimension, other.dimension, "addition");
+    double* a = components.data();
+    const double* b = other.components.data();
+    simd::for_each_pack(dimension, vectorize, [&](size_t i) { simd::store(a + i, simd::add(simd::load(a + i), simd::load(b + i))); },
+                  [&](size_t i) { a[i] += b[i]; });
+    return *this;
+}
+
+Vector& Vector::sub_assign(const Vector& other, bool vectorize) {
+    require_same_dimension(dimension, other.dimension, "subtraction");
+    double* a = components.data();
+    const double* b = other.components.data();
+    simd::for_each_pack(dimension, vectorize, [&](size_t i) { simd::store(a + i, simd::sub(simd::load(a + i), simd::load(b + i))); },
+                  [&](size_t i) { a[i] -= b[i]; });
+    return *this;
 }
 
 Vector Vector::operator*(double scalar) const {
@@ -125,25 +111,9 @@ Vector Vector::operator/(double scalar) const {
 }
 
 // Compound assignment operators
-Vector& Vector::operator+=(const Vector& other) {
-    if (dimension != other.dimension) {
-        throw std::invalid_argument("Vectors must have the same dimension for addition");
-    }
-    for (size_t i = 0; i < dimension; ++i) {
-        components[i] += other.components[i];
-    }
-    return *this;
-}
+Vector& Vector::operator+=(const Vector& other) { return add_assign(other, false); }
 
-Vector& Vector::operator-=(const Vector& other) {
-    if (dimension != other.dimension) {
-        throw std::invalid_argument("Vectors must have the same dimension for subtraction");
-    }
-    for (size_t i = 0; i < dimension; ++i) {
-        components[i] -= other.components[i];
-    }
-    return *this;
-}
+Vector& Vector::operator-=(const Vector& other) { return sub_assign(other, false); }
 
 Vector& Vector::operator*=(double scalar) {
     for (size_t i = 0; i < dimension; ++i) {
@@ -186,16 +156,34 @@ Vector Vector::add(const Vector& other) const { return *this + other; }
 Vector Vector::scalar_multiply(double scalar) const { return *this * scalar; }
 
 // Additional vector operations
-double Vector::dot_product(const Vector& other) const {
-    if (dimension != other.dimension) {
-        throw std::invalid_argument("Vectors must have the same dimension for dot product");
+namespace {
+// sum(a_i * b_i). The scalar loop is a chain of dependent additions, and the compiler may not reorder floating-point
+// additions (that would change the rounding), so it can't vectorise it at -O3 and each add waits for the previous
+// one. The SIMD path keeps four independent pack accumulators: 4 · lanes partial sums in flight, which hides the
+// latency of the fused multiply-add, and adds them up once at the end. The order of the additions differs, so the
+// result can differ from the scalar one in the last bits.
+double dot(const double* a, const double* b, size_t n, bool vectorize) {
+    size_t i = 0;
+    double total = 0.0;
+    if (vectorize && simd::enabled) {
+        simd::pack acc0 = simd::broadcast(0), acc1 = simd::broadcast(0), acc2 = simd::broadcast(0), acc3 = simd::broadcast(0);
+        for (; i + 4 * simd::lanes <= n; i += 4 * simd::lanes) {
+            acc0 = simd::fma(simd::load(a + i), simd::load(b + i), acc0);
+            acc1 = simd::fma(simd::load(a + i + simd::lanes), simd::load(b + i + simd::lanes), acc1);
+            acc2 = simd::fma(simd::load(a + i + 2 * simd::lanes), simd::load(b + i + 2 * simd::lanes), acc2);
+            acc3 = simd::fma(simd::load(a + i + 3 * simd::lanes), simd::load(b + i + 3 * simd::lanes), acc3);
+        }
+        for (; i + simd::lanes <= n; i += simd::lanes) acc0 = simd::fma(simd::load(a + i), simd::load(b + i), acc0);
+        total = simd::sum(simd::add(simd::add(acc0, acc1), simd::add(acc2, acc3)));
     }
-    
-    double result = 0.0;
-    for (size_t i = 0; i < dimension; ++i) {
-        result += components[i] * other.components[i];
-    }
-    return result;
+    for (; i < n; ++i) total += a[i] * b[i];
+    return total;
+}
+} // namespace
+
+double Vector::dot_product(const Vector& other, bool vectorize) const {
+    require_same_dimension(dimension, other.dimension, "dot product");
+    return dot(components.data(), other.components.data(), dimension, vectorize);
 }
 
 Vector Vector::cross_product(const Vector& other) const {
@@ -210,12 +198,8 @@ Vector Vector::cross_product(const Vector& other) const {
     return result;
 }
 
-double Vector::magnitude() const {
-    double sum = 0.0;
-    for (const auto& component : components) {
-        sum += component * component;
-    }
-    return std::sqrt(sum);
+double Vector::magnitude(bool vectorize) const {
+    return std::sqrt(dot(components.data(), components.data(), dimension, vectorize));
 }
 
 Vector Vector::normalize() const {

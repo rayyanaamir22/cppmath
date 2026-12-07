@@ -1,50 +1,54 @@
 # linalg plan
 
-_Last updated 2026-11-20 · status: **active**_
+_Last updated 2026-12-07 · status: **active** · roadmap items 1–10 done; next steps under "Later"_
 
 Numerical linear algebra: vectors, matrices, decompositions and solvers. It is the main **SIMD/performance** module of cppmath, and the reference for how every SIMD path in the library is written and benchmarked (see the SIMD section of [CLAUDE.md](../../CLAUDE.md)).
 
-No architecture doc yet. Create `docs/architecture/linalg.md` when the SIMD helper and decompositions land.
+How it is built: [docs/architecture/linalg.md](../../docs/architecture/linalg.md).
 
 ## Status
 
-- **`Vector`:** concrete class of `double`.
-  - `vector_add` / `vector_sub` have an AVX path behind a `vectorize` flag, with scalar fallback and tail loop.
-  - Operators, dot and cross products, magnitude and normalise are scalar.
-  - Bounds-checked `operator[]`.
-- **`Matrix<T>`:** header-only, row-major flat storage, unchecked `operator()`, naive triple-loop `operator*` that throws on a dimension mismatch.
-- **Empty files:** `src/linalg/decomposition.cpp`; `src/linalg/matrix.cpp` (intentionally, since Matrix is header-only).
-- **Tests and demos:** `test_vector`, `test_matrix`, `bench_vector_simd`; examples `example_vector`, `example_matrix`, `example_ml_pipeline`.
+- **`Vector`:** concrete class of `double`, with bounds-checked `operator[]` and raw `data()`.
+  - `vector_add`, `vector_sub`, `add_assign`, `sub_assign`, `dot_product` and `magnitude` take a `vectorize` flag: NEON on arm64, AVX with `-mavx`, through `utils/simd.hpp`. The operators use the scalar path.
+  - Cross product and normalise are scalar.
+- **`Matrix<T>`:** header-only, row-major flat storage.
+  - Unchecked `operator()` and checked `at()`; literals `Matrix<double>{{1, 2}, {3, 4}}`, `identity`, `transpose`, `+ −`, scalar multiples, `Matrix × Vector`, `==`, `toString` in the parser's literal syntax, `approx_equal`.
+  - The naive triple-loop `operator*` stays as the baseline; `multiply` (`matmul.hpp`) is the fast product.
+- **Decompositions** (`decomposition.hpp`): LU with partial pivoting (solve, determinant, inverse), Householder QR (least squares), Cholesky; `solve_tridiagonal` in `banded.hpp`.
+- **Eigenvalues** (`eigen.hpp`): power and inverse iteration, the Francis double-shift QR algorithm (complex pairs included), Jacobi for symmetric matrices.
+- **Matrix functions** (`matrix_functions.hpp`): `expm`, `sqrtm`, `logm`.
+- **Expression templates** (`lazy.hpp`), opt-in.
+- **In expressions:** `det`, `inverse`, `solve`, and `exp`, `log`, `sqrt` of a matrix.
+- **Empty file:** `src/linalg/matrix.cpp` (intentionally, since Matrix is header-only).
+- **Tests:** `test_vector`, `test_matrix`, `test_matmul`, `test_lazy`, `test_decomposition`, `test_eigen`, `test_matrix_functions`, `test_linear`; `test_simd` for the shared helper.
+- **Benchmarks:** `bench_vector_simd`, `bench_matmul`, `bench_lazy`, `bench_decomposition`, results in [benchmarks.md](../../benchmarks/benchmarks.md).
+- **Examples:** `example_vector`, `example_matrix`, `example_decomposition`, `example_eigen`, `example_ml_pipeline`.
 
-**Known issues** *(moved from the root plan)*
-- **SIMD never runs on the dev machine.** The paths are AVX-only, so on Apple Silicon (arm64) `vectorize = true` falls back to scalar, and `bench_vector_simd` compares scalar with itself (identical timings).
-- **Compound operators** `+=` / `-=` have no SIMD / `vectorize` option, unlike `vector_add` / `vector_sub`.
+**Known issues**
 - **`Vector` is disconnected from `abstract_algebra::VectorSpace`** (it used to inherit `VectorElement`). Shared with [abstract_algebra](../abstract_algebra/plan.md), item 9.
 
 ## Roadmap
 
-- [ ] **1. NEON and a shared SIMD helper.**
-  - Add ARM NEON paths (`float64x2_t`, `vaddq_f64` / `vsubq_f64`) next to AVX.
-  - Move the per-ISA loads, stores and loops into [utils](../utils/plan.md)' `utils/simd.hpp`, so each operation isn't three copies of the loop.
-  - Give `+=` / `-=` the same paths.
-  - *Tests:* every SIMD path matches the scalar path on lengths 0…17 (tails).
-  - *Done when:* the benchmark shows a real speed-up on arm64.
-- [ ] **2. Reductions.** SIMD `dot_product` (horizontal reduction) and `magnitude`, with FMA (`_mm256_fmadd_pd` / `vfmaq_f64`) where available. The tests compare against the scalar path within a stated tolerance, since summation order changes rounding.
-- [ ] **3. Matrix basics.** Optional bounds checking (an `at()` that throws), `transpose`, `identity`, `+ −`, scalar multiplication, `Matrix × Vector`, equality, `toString`.
-- [ ] **4. Fast matrix multiply.** Cache-blocked (tiled) multiply, then SIMD inner kernels; keep the naive version as the baseline. Benchmark sizes 64…1024 (`benchmarks/linalg/bench_matmul.cpp`).
-- [ ] **5. Decompositions and solvers** (fills `decomposition.cpp`). Done so far: `banded.hpp`, `solve_tridiagonal` (Thomas), for Crank–Nicolson in [diffeq](../diffeq/plan.md).
-  - LU with partial pivoting → `solve`, `determinant`, `inverse`;
-  - QR by Householder reflections → least squares (for [stats](../stats/plan.md) regression);
-  - Cholesky for symmetric positive-definite matrices.
-  - *Tests:* reconstruct A from the factors; known solutions; singular matrices throw.
-- [ ] **6. Eigenvalues.** Power iteration (dominant eigenpair), then the QR algorithm with shifts for small dense matrices. Needed by [graph](../graph/plan.md) (spectra) and [algebra](../algebra/plan.md) (companion-matrix roots).
-- [x] **7. Core interpretation.** `linalg/interpretation.hpp`: sorts, literals, overloads and an interpretation, so `A * x = b` parses and evaluates; `test_linear`. Determinants and solving join it once item 5 exists.
-- [ ] **8. Expression templates and parallelism.** Lazy evaluation of `a + b + c` without temporaries, and multithreaded large multiplies, each only if a benchmark justifies it.
-- [ ] **9. Benchmark discipline** (applies to every item above):
-  - run each case several times and report min and median;
-  - prevent dead-code elimination;
-  - record machine, compiler, flags and numbers in [benchmarks/benchmarks.md](../../benchmarks/benchmarks.md).
-- [ ] **10. Matrix exponential and logarithm** *(proposed)*: exp by scaling and squaring with a Padé approximant, log by inverse scaling and squaring. For matrix Lie groups ([abstract_algebra](../abstract_algebra/plan.md) item 13) and linear ODEs x' = Ax ([numerics](../numerics/plan.md)). *Tests:* exp of a skew-symmetric matrix is a rotation; exp(A) exp(−A) = I; closed forms for diagonal and nilpotent matrices.
+- [x] **1. NEON and a shared SIMD helper.** `utils/simd.hpp` ([utils](../utils/plan.md) item 1): a pack type per ISA (AVX, NEON, scalar) and `for_each_pack`. `vector_add` / `vector_sub` use it, and `add_assign` / `sub_assign` give `+=` / `-=` the same paths. *Tests:* every path against scalar on lengths 0…17. *Benchmark:* the element-wise operations only tie clang's own auto-vectorisation at `-O3` (NEON is 2x faster than true scalar code); the reductions of item 2 are where the explicit path wins.
+- [x] **2. Reductions.** SIMD `dot_product` and `magnitude` with four FMA accumulators: 5–7x faster on arm64, compared to the scalar path within a rounding tolerance.
+- [x] **3. Matrix basics.**
+- [x] **4. Fast matrix multiply** (`matmul.hpp`, `bench_matmul`): naive, reordered (i, k, j), blocked, and a register-tiled SIMD micro-kernel, 1.7 → 39 GFLOP/s on one M2 core at n = 1024.
+- [x] **5. Decompositions and solvers** (`decomposition.hpp`): LU with partial pivoting, Householder QR, Cholesky, Thomas.
+- [x] **6. Eigenvalues** (`eigen.hpp`): power iteration, inverse iteration, Hessenberg + Francis double-shift QR, Jacobi; stress-tested on 3000 random, sparse, integer and Jordan matrices.
+- [x] **7. Core interpretation.** `linalg/interpretation.hpp`: sorts, literals, overloads and an interpretation, so `A * x = b` parses and evaluates, with `det`, `inverse`, `solve`, and matrix `exp`, `log`, `sqrt`; `test_linear`.
+- [x] **8. Expression templates and parallelism**, both justified by benchmarks: `lazy.hpp` is 2–2.6x faster than eager `a + b + c + d` (as fast as a hand loop); threaded `multiply` reaches 140–150 GFLOP/s on 8 cores, and stays single-threaded below 128³ where threads cost more than they save.
+- [x] **9. Benchmark discipline.** `utils/benchmark.hpp` ([utils](../utils/plan.md) item 3): warm-up, min and median, `do_not_optimize`; every linalg benchmark uses it, and the results are recorded with machine, compiler and flags.
+- [x] **10. Matrix exponential and logarithm** (`matrix_functions.hpp`): `expm` by scaling and squaring with [6/6] Padé, `sqrtm` by Denman–Beavers, `logm` by inverse scaling and squaring with Gauss–Legendre (= Padé). For linear ODEs x' = Ax ([diffeq](../diffeq/plan.md) item 9) and matrix Lie groups ([abstract_algebra](../abstract_algebra/plan.md)).
+
+## Later
+
+Not scheduled; each is a natural next step from what exists.
+- **SVD** (Golub–Kahan bidiagonalisation, then implicit QR): numerical rank, pseudo-inverse, condition numbers, least squares for rank-deficient A.
+- **QR with column pivoting**, to count the rank (QR now only tests for full rank).
+- **Eigenvectors of general matrices:** accumulate the Schur vectors in the QR algorithm, then back-substitute; and balancing before the Hessenberg reduction, for badly scaled matrices.
+- **Symmetric tridiagonal QR** in place of Jacobi for large symmetric matrices (Jacobi takes 1 s at n = 400).
+- **Packing** A and B into contiguous panels in `multiply`, the step BLAS libraries take to go from ~60% to ~90% of peak.
+- **A faster `LUDecomposition::solve(Matrix)`:** it solves column by column through `Vector`'s checked `operator[]`, which is most of `expm`'s remaining cost.
 
 ## Performance
 
@@ -52,12 +56,11 @@ This whole module is the performance track. The rules: every SIMD path has a sca
 
 ## Connections
 
-- **Offers:** matrices and solvers to [stats](../stats/plan.md) (regression), [geometry](../geometry/plan.md) (transforms), [graph](../graph/plan.md) (spectral), [abstract_algebra](../abstract_algebra/plan.md) (representations), [algebra](../algebra/plan.md) (roots), [calculus](../calculus/plan.md) (Jacobians), and [core](../core/plan.md) (a matrix interpretation).
-- **Needs:** [utils](../utils/plan.md) (SIMD helper, benchmark harness).
+- **Offers:** matrices and solvers to [stats](../stats/plan.md) (regression), [geometry](../geometry/plan.md) (transforms), [graph](../graph/plan.md) (spectra, via `eigen.hpp`), [diffeq](../diffeq/plan.md) (exp(tA), LU for implicit methods), [abstract_algebra](../abstract_algebra/plan.md) (representations), [algebra](../algebra/plan.md) (roots), [calculus](../calculus/plan.md) (Jacobians), and [core](../core/plan.md) (a matrix interpretation).
+- **Needs:** [utils](../utils/plan.md) (`simd.hpp`, `benchmark.hpp`).
 
 ## Decisions needed
 
 - **`Vector` and `Matrix<T>`:** should `Vector` become `Matrix`-compatible (a column matrix), or stay separate with `Matrix × Vector` only?
 - **Templating `Vector`:** template it on the scalar type like `Matrix<T>`, or keep it `double`-only for SIMD simplicity?
-- **Error policy for `operator()`:** keep it unchecked (fast) with `at()` checked, as `std::vector` does?
 - **Relation to `VectorSpace`:** decide together with [abstract_algebra](../abstract_algebra/plan.md).

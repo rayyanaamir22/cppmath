@@ -23,7 +23,10 @@ core::Sort matrix_sort();
  *    inside a matrix literal; alone, that text is an interval.
  *  - **Overloads:** `+ -` on vectors and on matrices, unary `-`, `*` for scalar, matrix-vector and matrix products,
  *    `/` by a scalar, `=` and `!=`.
- *  - **Functions:** `dot(u, v)`, `cross(u, v)`, `norm(v)`, `transpose(A)`.
+ *  - **Functions:** `dot(u, v)`, `cross(u, v)`, `norm(v)`, `transpose(A)`, and through `decomposition.hpp`
+ *    `det(A)`, `inverse(A)` and `solve(A, b)` (the x with A x = b).
+ *  - **Matrix functions:** `exp(A)`, `log(A)` and `sqrt(A)` on a matrix are `expm`, `logm` and `sqrtm` from
+ *    `matrix_functions.hpp` (not entrywise).
  *
  * Pass it to `core::parse::Parser`, and declare vector and matrix variables with `vector_sort()` and `matrix_sort()`.
  */
@@ -32,7 +35,9 @@ const core::Signature& signature();
 /**
  * @brief The meaning of `signature()` over `core::Value`, extending `core::value_interpretation()`.
  *
- * Dimension mismatches, ragged matrix literals and division by zero throw `std::invalid_argument`.
+ * Dimension mismatches, ragged matrix literals and division by zero throw `std::invalid_argument`; `inverse` and
+ * `solve` of a singular matrix, and `log` or `sqrt` of a matrix with an eigenvalue on the closed negative real axis,
+ * throw `std::domain_error`.
  */
 const core::Interpretation<core::Value>& interpretation();
 

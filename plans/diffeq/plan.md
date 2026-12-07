@@ -27,8 +27,8 @@ How it is built: [docs/architecture/diffeq.md](../../docs/architecture/diffeq.md
   - a numerical fallback. Every answer is checked by substitution.
 - [x] **6. Answers, `example_ode`, guide and architecture docs.**
 - [ ] **7. Boundary value problems** by shooting (`numerics::brent` on the endpoint mismatch).
-- [ ] **8. Stiff equations:** backward Euler, BDF2 or implicit RK, with Newton steps. Needs `calculus::jacobian` (calculus item 1) and LU ([linalg](../linalg/plan.md) item 5).
-- [ ] **9. Linear systems x' = Ax + f:** exp(tA) by scaling and squaring ([linalg](../linalg/plan.md) item 10).
+- [ ] **8. Stiff equations:** backward Euler, BDF2 or implicit RK, with Newton steps. Needs `calculus::jacobian` (calculus item 1); LU is done ([linalg](../linalg/plan.md) item 5).
+- [ ] **9. Linear systems x' = Ax + f:** x(t) = exp(tA) x₀ + ∫ exp((t − s)A) f(s) ds; `linalg::expm` is done ([linalg](../linalg/plan.md) item 10).
 - [ ] **10. Lie-group integrators:** Lie–Euler and RKMK for R' = R ω̂(t) on SO(3) and SU(2) through `LieGroup::exp` ([abstract_algebra](../abstract_algebra/plan.md)), which stays on the group where RK45 drifts off it.
 - [ ] **11. Series solutions:** Taylor about ordinary points ([calculus](../calculus/plan.md) item 3), and Frobenius at regular singular points.
 - [ ] **12. Lie point symmetries** *(proposed)*: find a symmetry and reduce the order. This unifies the separable and homogeneous methods.

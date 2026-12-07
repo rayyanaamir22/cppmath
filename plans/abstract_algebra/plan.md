@@ -41,7 +41,7 @@ How it is built (CRTP hierarchy, operations as objects): [docs/architecture/abst
 - [ ] **4. General symmetric groups Sₙ.** A `FiniteGroup`, generalising `SymmetricGroup3`, using [combinatorics](../combinatorics/plan.md)'s permutation generation; cycle notation, sign and order of an element.
 - [ ] **5. Modules over rings,** generalising `VectorSpace` from fields to rings.
 - [ ] **6. Field extensions and Galois groups:** degree, minimal polynomials, automorphisms of small extensions (exploratory).
-- [ ] **7. Representations:** group homomorphisms into `linalg::Matrix` (permutation and regular representations), characters later. Needs [linalg](../linalg/plan.md) matrix basics.
+- [ ] **7. Representations:** group homomorphisms into `linalg::Matrix` (permutation and regular representations), characters later. Needs [linalg](../linalg/plan.md) matrix basics (done).
 - [ ] **8. More core interpretations:** Z/nZ (a ring, so `div` is undefined where there is no inverse) and group words (`a * b^-1`) evaluated in a finite group.
 - [ ] **9. Reconnect `linalg::Vector` and `VectorSpace`:** for example, `Vector` as the element type of a `RealVectorSpace<n>` whose structure supplies the operations. Decided together with linalg.
 - [ ] **10. Category theory (exploratory):** structures as objects and homomorphisms as morphisms. Ties to core's Signature/Interpretation view; see the [core plan](../core/plan.md) item 10.
@@ -62,7 +62,7 @@ How it is built (CRTP hierarchy, operations as objects): [docs/architecture/abst
   - [x] **d. Exp of a sum and the bracket:** exp(X) exp(Y) ≠ exp(X + Y) unless [X, Y] = 0. The Baker–Campbell–Hausdorff series log(exp X exp Y) = X + Y + ½[X, Y] + … checked numerically on so(3), and exactly on the Heisenberg group, where it stops after the bracket term. `bch` (to order 4).
   - [x] **e. Adjoint representations:** Ad_g(X) = g X g⁻¹ (`LieGroup::adjoint`, exact for each group) and ad_X(Y) = [X, Y], as matrices (`adjoint_matrix`, `ad_matrix`). The Killing form (`killing`, `killing_form`) is negative definite for so(3) (compact) and zero for the Heisenberg algebra (nilpotent).
   - [x] **f. Homomorphisms:** the double cover SU(2) → SO(3) (`double_cover`), with kernel {±1}, and the isomorphism su(2) ≅ so(3) it induces on the algebras (`double_cover_algebra`, v ↦ 2v). Generic `is_homomorphism`, `kernel`, `differential`, `is_lie_algebra_homomorphism`. Ties to item 10.
-  - [ ] **g. Matrix Lie groups in general:** GL(n), SL(n), O(n), U(n), with the matrix exponential and logarithm from [linalg](../linalg/plan.md) item 10.
+  - [ ] **g. Matrix Lie groups in general:** GL(n), SL(n), O(n), U(n), with the matrix exponential and logarithm from [linalg](../linalg/plan.md) item 10 (`expm`, `logm`, done).
 
 ## Performance
 

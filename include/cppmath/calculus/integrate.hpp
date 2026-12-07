@@ -28,5 +28,47 @@ namespace calculus {
  */
 core::ExprPtr antiderivative(const core::Expression& f, const std::string& var);
 
+/** @brief A definite integral and how it was found. */
+struct IntegralResult {
+    core::ExprPtr value;   ///< the integral: exact (`2`, `pi / 4`, `1 - exp(-1)`), or a number if only numerical
+    double numeric = 0;    ///< its value as a double
+    double error = 0;      ///< the quadrature's error estimate (also for an exact value, as the check's precision)
+    bool exact = false;    ///< whether `value` is exact
+    std::string method;    ///< "antiderivative, checked by quadrature" or "numerical (Gauss-Kronrod)"
+};
+
+/**
+ * @brief ∫ₐᵇ f d(var), exactly where possible: the bounds may be closed expressions (`pi`, `1/2`) or `inf` / `-inf`.
+ *
+ *  1. **Exactly:** F = `antiderivative(f, var)`, and the integral is lim F at b (from below) minus lim F at a (from
+ *     above), by `calculus::limit`. The limits handle infinite bounds and integrable singularities at the ends
+ *     (∫₀¹ dx/√x = 2).
+ *  2. **Numerically:** adaptive Gauss–Kronrod (`numerics::integrate`), always, as a check: an exact value is kept only
+ *     if the quadrature agrees. The fundamental theorem needs F continuous on [a, b], and a singularity inside the
+ *     interval breaks that silently (it would give ∫₋₁¹ dx/x² = −2).
+ *  3. **Otherwise** the numerical value is the answer (`exact = false`), as for e^(−x²).
+ * @code
+ *   definite_integral(*parse("x * exp(-x)"), "x", *parse("0"), *parse("inf")).value;   // 1
+ * @endcode
+ * @throws std::invalid_argument if f has a free variable other than `var`, or a bound is not a closed expression;
+ *         std::domain_error if the integral diverges (an infinite limit of F, or a quadrature that doesn't converge,
+ *         as for ∫₋₁¹ dx/x²).
+ */
+IntegralResult definite_integral(const core::Expression& f, const std::string& var, const core::Expression& a,
+                                 const core::Expression& b);
+
+/**
+ * @brief The double integral ∫_{ax}^{bx} ∫_{ay}^{by} f dy dx over a rectangle.
+ *
+ * Exactly as iterated integrals when the bounds are finite and an antiderivative exists at each step (the inner one
+ * in y, with x as a parameter); always numerically as well (`numerics::integrate2d`), as a check and fallback, as for
+ * `definite_integral`. Infinite bounds are handled numerically.
+ * @throws std::invalid_argument if f has a free variable other than x and y, or a bound is not closed;
+ *         std::domain_error if the integral diverges.
+ */
+IntegralResult double_integral(const core::Expression& f, const std::string& x, const core::Expression& ax,
+                               const core::Expression& bx, const std::string& y, const core::Expression& ay,
+                               const core::Expression& by);
+
 } // namespace calculus
 } // namespace cppmath

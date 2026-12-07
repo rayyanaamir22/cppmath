@@ -100,6 +100,10 @@ TEST_CASE("the guide's snippets") {
         CHECK(pretty(*J[0][1]) == "2 * y");
         CHECK(pretty(*J[1][0]) == "y");
         CHECK(pretty(*J[1][1]) == "x");
+        CHECK(pretty(*calculus::definite_integral(*parser.parse("x * exp(-x)"), "x", *parser.parse("0"), *parser.parse("inf")).value) == "1");
+        const auto gauss = calculus::definite_integral(*parser.parse("exp(-x^2)"), "x", *parser.parse("0"), *parser.parse("1"));
+        CHECK_FALSE(gauss.exact);
+        CHECK(gauss.numeric == doctest::Approx(0.746824132812427));
         CHECK(pretty(*calculus::laplacian(*parser.parse("x^2 - y^2"), {"x", "y"})) == "0");
         CHECK(pretty(*calculus::taylor(*parser.parse("exp(x)"), "x", *parser.parse("0"), 3)) == "1 + x + x ^ 2 / 2 + x ^ 3 / 6");
         CHECK(pretty(*calculus::taylor(*parser.parse("log(x)"), "x", *parser.parse("1"), 2)) == "x - 1 - (x - 1) ^ 2 / 2");

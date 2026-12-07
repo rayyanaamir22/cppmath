@@ -147,6 +147,13 @@ For differential equations, a third argument says which variables are unknown fu
 calculus::differentiate(*parser.parse("x * y"), "x", {{"y", {"x"}}})->toString();   // "(y + (x * diff(y, x)))"
 ```
 
+`calculus::definite_integral(f, x, a, b)` integrates over an interval: exactly through the antiderivative, with limits at the bounds (so `inf` and singular ends work), and always checked by numerical quadrature, which is also the fallback. `double_integral` does rectangles.
+
+```cpp
+pretty(*calculus::definite_integral(*parser.parse("x * exp(-x)"), "x", *parser.parse("0"), *parser.parse("inf")).value);   // "1"
+calculus::definite_integral(*parser.parse("exp(-x^2)"), "x", *parser.parse("0"), *parser.parse("1")).numeric;            // 0.746824..., numerically
+```
+
 ### Several variables
 
 `calculus/multivariable.hpp` has `gradient`, `jacobian`, `hessian`, `divergence`, `laplacian` and `curl`. They return expressions (an `ExpressionVector`, or an `ExpressionMatrix` row by row), and `calculus::evaluate` turns them into a `linalg::Vector` or `linalg::Matrix<double>` at a point.

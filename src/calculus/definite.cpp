@@ -1,0 +1,161 @@
+// Definite integrals: exactly by an antiderivative and limits at the bounds, checked by quadrature, which is also the
+// fallback. Kept apart from integrate.cpp so that code needing only antiderivative() doesn't link limits and quadrature.
+#include "cppmath/calculus/integrate.hpp"
+#include "cppmath/calculus/limit.hpp"
+#include "cppmath/core/Analysis.hpp"
+#include "cppmath/core/Builders.hpp"
+#include "cppmath/core/RealInterpretation.hpp"
+#include "cppmath/core/Simplify.hpp"
+#include "cppmath/core/Substitution.hpp"
+#include "cppmath/numerics/quadrature.hpp"
+#include "cppmath/utils/format.hpp"
+#include <cmath>
+#include <optional>
+#include <set>
+#include <stdexcept>
+
+namespace cppmath {
+namespace calculus {
+
+namespace build = core::build;
+
+namespace {
+void require_variables(const core::Expression& f, const std::set<std::string>& allowed, const char* who) {
+    for (const auto& v : core::free_variables(f))
+        if (!allowed.count(v)) throw std::invalid_argument(std::string(who) + ": the integrand has another free variable, " + v);
+}
+
+double bound_value(const core::Expression& e, const char* who) {
+    if (!core::free_variables(e).empty())
+        throw std::invalid_argument(std::string(who) + ": a bound must be a closed expression, got " + e.toString());
+    const double v = core::evaluate_real(e);
+    if (std::isnan(v)) throw std::invalid_argument(std::string(who) + ": a bound is not a number");
+    return v;
+}
+
+// The shorter of simplify's form and the one with like terms gathered.
+core::ExprPtr tidy(const core::Expression& e) {
+    core::ExprPtr plain = core::simplify(e);
+    try {
+        core::ExprPtr gathered = core::combine_like_terms(*plain);
+        if (gathered->toString().size() < plain->toString().size()) return gathered;
+    } catch (const std::exception&) {
+    }
+    return plain;
+}
+
+struct Exact {
+    core::ExprPtr value;
+    double numeric;
+};
+
+// F(b⁻) − F(a⁺) for an antiderivative F of f, if there is one. Throws std::domain_error if a limit is infinite (the
+// integral diverges at that end); returns nothing if no antiderivative or limit could be found.
+std::optional<Exact> by_antiderivative(const core::Expression& f, const std::string& var, const core::Expression& a,
+                                       const core::Expression& b) {
+    core::ExprPtr F;
+    try {
+        F = antiderivative(f, var);
+    } catch (const std::exception&) {
+        return std::nullopt;
+    }
+    LimitResult upper, lower;
+    try {
+        upper = limit(*F, var, b, Side::Left);
+        lower = limit(*F, var, a, Side::Right);
+    } catch (const std::invalid_argument&) {
+        return std::nullopt;
+    } catch (const std::domain_error&) {
+        return std::nullopt;   // F has no limit at an end (it oscillates): leave it to quadrature
+    }
+    if (std::isinf(upper.numeric) || std::isinf(lower.numeric))
+        throw std::domain_error("definite_integral: the integral diverges (the antiderivative " + F->toString() +
+                                " is infinite at an end)");
+    if (!upper.exact || !lower.exact) return std::nullopt;
+    core::ExprPtr value = tidy(*build::sub(std::move(upper.value), std::move(lower.value)));
+    return Exact{std::move(value), upper.numeric - lower.numeric};
+}
+
+IntegralResult combine(std::optional<Exact> exact, const std::optional<numerics::QuadratureResult>& numeric,
+                       const char* who) {
+    if (!numeric) {
+        // Quadrature failed. An exact value can't be trusted then: a singularity inside the interval (where the
+        // fundamental theorem doesn't apply) looks just like this.
+        throw std::domain_error(std::string(who) + ": the integral diverges, or the integrand has a singularity in the "
+                                                  "interval (quadrature did not converge)" +
+                                (exact ? "; the antiderivative alone would give " + exact->value->toString() : ""));
+    }
+    if (exact) {
+        const double scale = std::max(1.0, std::abs(exact->numeric));
+        if (std::abs(exact->numeric - numeric->value) <= std::max(1e-7, 100 * numeric->error) * scale)
+            return {std::move(exact->value), exact->numeric, numeric->error, true, "antiderivative, checked by quadrature"};
+    }
+    return {build::num(numeric->value), numeric->value, numeric->error, false, "numerical (Gauss-Kronrod)"};
+}
+} // namespace
+
+IntegralResult definite_integral(const core::Expression& f, const std::string& var, const core::Expression& a,
+                                 const core::Expression& b) {
+    require_variables(f, {var}, "definite_integral");
+    const double lo = bound_value(a, "definite_integral"), hi = bound_value(b, "definite_integral");
+    if (lo == hi) return {build::num(0), 0, 0, true, "empty interval"};
+    if (lo > hi) {   // ∫ₐᵇ = −∫ᵇₐ
+        IntegralResult r = definite_integral(f, var, b, a);
+        r.value = tidy(*build::neg(std::move(r.value)));
+        r.numeric = -r.numeric;
+        return r;
+    }
+    std::optional<Exact> exact = by_antiderivative(f, var, a, b);
+    std::optional<numerics::QuadratureResult> numeric;
+    try {
+        numeric = numerics::integrate(
+            [&](double x) {
+                core::Environment<double> env;
+                env.bind(var, x);
+                return core::evaluate_real(f, env);
+            },
+            lo, hi);
+    } catch (const std::exception&) {
+    }
+    return combine(std::move(exact), numeric, "definite_integral");
+}
+
+IntegralResult double_integral(const core::Expression& f, const std::string& x, const core::Expression& ax,
+                               const core::Expression& bx, const std::string& y, const core::Expression& ay,
+                               const core::Expression& by) {
+    require_variables(f, {x, y}, "double_integral");
+    const double x0 = bound_value(ax, "double_integral"), x1 = bound_value(bx, "double_integral");
+    const double y0 = bound_value(ay, "double_integral"), y1 = bound_value(by, "double_integral");
+
+    // Exactly, as iterated integrals: the inner one in y (x is a parameter, so the bounds are substituted rather than
+    // taken as limits), then the outer one in x by definite_integral, which checks itself.
+    std::optional<Exact> exact;
+    if (std::isfinite(x0) && std::isfinite(x1) && std::isfinite(y0) && std::isfinite(y1)) {
+        try {
+            const core::ExprPtr G = antiderivative(f, y);
+            core::Substitution top, bottom;
+            top.bind(y, by);
+            bottom.bind(y, ay);
+            const core::ExprPtr inner = tidy(*build::sub(top.apply(*G), bottom.apply(*G)));
+            IntegralResult outer = definite_integral(*inner, x, ax, bx);
+            if (outer.exact) exact = Exact{std::move(outer.value), outer.numeric};
+        } catch (const std::exception&) {
+        }
+    }
+    std::optional<numerics::QuadratureResult> numeric;
+    try {
+        numeric = numerics::integrate2d(
+            [&](double xv, double yv) {
+                core::Environment<double> env;
+                env.bind(x, xv);
+                env.bind(y, yv);
+                return core::evaluate_real(f, env);
+            },
+            x0, x1, y0, y1);
+    } catch (const std::exception&) {
+    }
+    return combine(std::move(exact), numeric, "double_integral");
+}
+
+} // namespace calculus
+} // namespace cppmath

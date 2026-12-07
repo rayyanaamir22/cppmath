@@ -15,6 +15,7 @@ make run-benchmarks
 | `linalg/bench_decomposition` | LU, QR, Cholesky, `eigenvalues`, `symmetric_eigen`, `expm` at n = 50 … 400 |
 | `algebra/bench_polynomial` | `evaluate_many` scalar vs SIMD (NEON/AVX), 200,000 points, degrees 4, 16, 64 |
 | `numerics/bench_root_newton` | `newton_sqrt` vs `std::sqrt` (speed + mean abs error) |
+| `numerics/bench_quadrature` | evaluations against error for trapezoid, Simpson, Gauss–Legendre, adaptive Simpson and Gauss–Kronrod |
 
 **The harness:** `utils/benchmark.hpp` runs each case once to warm up, then `runs` times, and reports the minimum and median; `do_not_optimize` keeps the optimiser from deleting work whose result is unused. New benchmarks should use it. Record results below with the machine, compiler and flags.
 
@@ -85,3 +86,20 @@ Blocking for the cache doesn't beat the reordered loop on this chip, even at n =
 | expm | 0.301 | 2.12 | 12.6 | 104 |
 
 Before the row-oriented updates, QR took 32.1 ms at n = 400 and the QR algorithm 120 ms; before `expm` used the SIMD `multiply`, it took 1005 ms.
+
+### `numerics/bench_quadrature` (2026-12-07)
+
+Apple M2, Apple clang 17.0.0, `-O3`. Evaluations of f, and the error reached.
+
+| Rule | exp(x) on [0, 1] | 1/(10⁻⁴ + x²) on [−1, 1] (a peak of width 0.01) |
+|---|---|---|
+| trapezoid, n = 4096 | 4097 evaluations, error 8.5e-9 | 4097, 8.0e-8 |
+| Simpson, n = 4096 | 4097, 8.9e-16 | 4097, 8.5e-13 |
+| Gauss–Legendre, n = 10 | 10, 4.4e-16 | 10, 2.8e+2 |
+| Gauss–Legendre, n = 80 | 80, 2.2e-16 | 80, 1.1e+2 |
+| adaptive Simpson, tol 1e-10 | 129, 6.7e-16 | 18473, 5.7e-14 |
+| Gauss–Kronrod, tol 1e-10 | 60, 2.2e-16 | 420, 0 |
+
+- On the smooth integrand Gauss–Legendre reaches machine precision with 10 evaluations, where Simpson needs thousands: a Gauss rule is exact to degree 2n − 1, Simpson's only to 3.
+- On the peak, every fixed rule fails until its grid resolves the width (Gauss–Legendre is still wrong at 80 points). The adaptive rules concentrate their points there, and Gauss–Kronrod, which refines high-order panels, needs 44 times fewer evaluations than adaptive Simpson at the same tolerance.
+- `gauss_legendre` computes its nodes on every call (Newton on Pₙ, O(n²)), which is most of its time at n = 80: for repeated use, compute `gauss_legendre_rule(n)` once.

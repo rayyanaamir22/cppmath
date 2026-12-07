@@ -4,6 +4,9 @@
 #include "cppmath/algebra/expression.hpp"
 #include "cppmath/algebra/factor_rational.hpp"
 #include "cppmath/calculus/diff.hpp"
+#include "cppmath/calculus/limit.hpp"
+#include "cppmath/calculus/multivariable.hpp"
+#include "cppmath/calculus/taylor.hpp"
 #include "cppmath/calculus/integrate.hpp"
 #include "cppmath/diffeq/pde_solve.hpp"
 #include "cppmath/diffeq/solve.hpp"
@@ -88,6 +91,23 @@ TEST_CASE("the guide's snippets") {
     CHECK(pretty(*calculus::antiderivative(*parser.parse("2*x*cos(x^2)"), "x")) == "sin(x ^ 2)");
     CHECK_THROWS_AS(calculus::antiderivative(*parser.parse("exp(x^2)"), "x"), std::invalid_argument);
     CHECK(calculus::differentiate(*parser.parse("x * y"), "x", {{"y", {"x"}}})->toString() == "(y + (x * diff(y, x)))");
+    {
+        calculus::ExpressionVector F;
+        F.push_back(parser.parse("x^2 + y^2 - 4"));
+        F.push_back(parser.parse("x * y - 1"));
+        const calculus::ExpressionMatrix J = calculus::jacobian(F, {"x", "y"});
+        CHECK(pretty(*J[0][0]) == "2 * x");
+        CHECK(pretty(*J[0][1]) == "2 * y");
+        CHECK(pretty(*J[1][0]) == "y");
+        CHECK(pretty(*J[1][1]) == "x");
+        CHECK(pretty(*calculus::laplacian(*parser.parse("x^2 - y^2"), {"x", "y"})) == "0");
+        CHECK(pretty(*calculus::taylor(*parser.parse("exp(x)"), "x", *parser.parse("0"), 3)) == "1 + x + x ^ 2 / 2 + x ^ 3 / 6");
+        CHECK(pretty(*calculus::taylor(*parser.parse("log(x)"), "x", *parser.parse("1"), 2)) == "x - 1 - (x - 1) ^ 2 / 2");
+        const auto r = calculus::limit(*parser.parse("sin(x)/x"), "x", *parser.parse("0"));
+        CHECK(pretty(*r.value) == "1");
+        CHECK(r.method == "L'Hôpital's rule (1 time)");
+        CHECK(pretty(*calculus::limit(*parser.parse("(1 + 1/x)^x"), "x", *parser.parse("inf")).value) == "exp(1)");
+    }
 
     // 8. Polynomials
     auto p = algebra::from_expression(*parser.parse("(x - 1)*(x + 2)"), "x");

@@ -39,11 +39,12 @@ How each finished item works is in the [architecture doc](../../docs/architectur
 - [x] **8. Equality and identity:** `equals` and `hash` ignore bound names. (No benchmark asks for hash-consing.)
 - [x] **9. Parser polish:** implicit products, UTF-8 identifiers, `Notation::Postfix`.
 - [x] **10. Category theory:** a first step, now in its own [plan](../category/plan.md).
-- [ ] **11. Functions of other sorts** *(proposed)*: λ is Real → Real only; several parameters and other sorts need function sorts like `A -> B`.
+- [ ] **11. Functions of other sorts** *(proposed)*: λ is Real → Real only; several parameters and other sorts need function sorts like `A -> B`. Includes `core::Function` with several parameters (moved from [calculus](../calculus/plan.md) item 1): its domain is a `sets::Set` of doubles, so it needs product sets too.
 - [ ] **12. Symbolic integration:** `integral` is evaluated numerically; antiderivatives belong to [calculus](../calculus/plan.md) item 5.
 - [x] **14. LaTeX syntax** (issue #17): `parse::LatexParser` and `latex()`, round-tripping; still open: `\forall`/`\exists`, `\lambda`, `\begin{cases}` as `if`. (Inverse functions: item 15.)
 - [x] **15. Pattern matching and inverse trigonometry** for [identities](../identities/plan.md): `core/Match.hpp`; `asin acos atan` (`\arcsin`, `\sin^{-1}`), with exact values; `simplify` decides numeric comparisons and exact log ratios.
 - [x] **16. Derivatives of unknown functions:** the `diff(y, x, ...)` operator (a multi-index, for ODEs and PDEs), `\frac{dy}{dx}` and `\partial` in LaTeX, primes in identifiers (`y'`), for [diffeq](../diffeq/plan.md). Also `sinh`, `cosh` (separation of variables) and `0 / x → 0` in `simplify`.
+- [x] **17. Exact values of the forward trigonometric functions** in `simplify`, for [calculus](../calculus/plan.md)' Taylor coefficients and limits: `sin`, `cos`, `tan` at the multiples of π/6 and π/4 (`cos(2*pi/3) → -(1 / 2)`), and `sqrt` of rational perfect squares (`sqrt(9/4) → 3 / 2`).
 - [ ] **13. Set equality** *(proposed)*: `=` on sets is structural, so `{1} = [1, 1]` is false. `sets::equivalent` could now decide it properly.
 
 ## Performance

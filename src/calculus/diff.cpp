@@ -151,13 +151,23 @@ public:
             result = differentiate_integral(bind);
             return;
         }
-        if (bind.op().name() != "sum")
-            throw std::invalid_argument("differentiate: no derivative rule for binder '" + bind.op().name() + "'");
+        const std::string& kind = bind.op().name();
+        if (kind != "sum" && kind != "prod")
+            throw std::invalid_argument("differentiate: no derivative rule for binder '" + kind + "'");
         for (std::size_t i = 0; i + 1 < bind.operands().size(); ++i)
             if (core::contains_variable(*bind.operands()[i], var_))
-                throw std::invalid_argument("differentiate: the bounds of a sum depend on '" + var_ + "'");
-        if (bind.variable().name() == var_) {   // var is rebound inside: the sum does not depend on the outer one
+                throw std::invalid_argument("differentiate: the bounds of a " + kind + " depend on '" + var_ + "'");
+        if (bind.variable().name() == var_) {   // var is rebound inside: the binder does not depend on the outer one
             result = b::num(0);
+            return;
+        }
+        if (kind == "prod") {
+            // The logarithmic derivative: (Π f_i)' = (Π f_i) · Σ f_i' / f_i. The sum runs over the same index and
+            // bounds; it divides by each factor, so the result can't be evaluated where a factor is 0.
+            const auto& lo = *bind.operands()[0];
+            const auto& hi = *bind.operands()[1];
+            ExprPtr ratio = b::div(differentiate_child(bind.body()), bind.body().clone());
+            result = b::mul(bind.clone(), b::sum(bind.variable().name(), lo.clone(), hi.clone(), std::move(ratio)));
             return;
         }
         // The sum is linear: differentiate under it. The bound variable keeps its name, and the

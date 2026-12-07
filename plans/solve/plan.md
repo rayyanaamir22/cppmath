@@ -28,7 +28,7 @@ How it is built: [docs/architecture/solve.md](../../docs/architecture/solve.md).
 - [x] **3. Rational equations:** clear denominators (`algebra::to_rational_function`), and drop roots where a denominator of the equation as written is 0.
 - [x] **3b. LaTeX** (issue #17): equations in LaTeX, answers as LaTeX (`toLatex`), auto-detection.
 - [ ] **4. Symbolic parameters:** `a*x + b = 0` → `x = -b/a` when `a ≠ 0`, with the conditions reported. Uses algebra's `Symbolic` coefficients. In part through [identities](../identities/plan.md): one equation in one unknown with parameters is solved case by case when its isolation moves and identities apply (`a*x + b = 0`, `x^{2} = a`). Open: parameters in systems, and polynomials with symbolic coefficients (`x^2 + a x + b = 0`).
-- [ ] **5. Nonlinear systems:** Newton's method with a Jacobian. Needs [calculus](../calculus/plan.md) item 1 (gradients); LU is done ([linalg](../linalg/plan.md) item 5).
+- [ ] **5. Nonlinear systems:** Newton's method with a Jacobian. Both prerequisites are done: `calculus::jacobian` ([calculus](../calculus/plan.md) item 1) and LU ([linalg](../linalg/plan.md) item 5); `example_calculus` already runs Newton's method on a 2 x 2 system.
 - [ ] **6. More domains and formulas:** complex solutions (`algebra::complex_roots`); cubic and quartic formulas in radicals; solving over F_p (enumeration, or `algebra::factor`).
 - [ ] **7. Equations with transcendental structure** (`exp(2x) = 3`, `sin(x) = 1/2`): inverse functions, with periodic families of solutions. In part through [identities](../identities/plan.md): one occurrence of the unknown inside `exp`, `log`, powers, `sin`, `cos`, `tan`, `abs` is isolated exactly. Open: several occurrences (`2^{x} = 3^{x+1}`, `\sin x = \cos x`).
 

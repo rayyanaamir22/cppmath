@@ -4,6 +4,7 @@
 #include "cppmath/core/Builders.hpp"
 #include "cppmath/core/Constant.hpp"
 #include "cppmath/core/Rational.hpp"
+#include "cppmath/core/RealInterpretation.hpp"
 #include "cppmath/core/Signature.hpp"
 #include "cppmath/core/parse/Parser.hpp"
 #include <algorithm>
@@ -195,6 +196,77 @@ const std::vector<std::pair<ExprPtr, ExprPtr>>& inverse_trig_table(const std::st
     return it == tables.end() ? none : it->second;
 }
 
+// Whether `e` mentions the constant pi.
+bool mentions_pi(const Expression& e) {
+    auto* a = dynamic_cast<const Apply*>(&e);
+    if (!a) return false;
+    if (a->op().name() == "pi") return true;
+    for (const auto& child : a->args())
+        if (mentions_pi(*child)) return true;
+    return false;
+}
+
+// Exact values of sin, cos and tan at the multiples of pi/6 and pi/4, the forward counterpart of the inverse table
+// above. The argument must be a closed expression in pi (pi / 3, 5 * pi / 4, -pi); it is located on the circle
+// numerically, in steps of 15 degrees, and only exact steps are taken. Returns nullptr otherwise (and for tan where
+// it is undefined).
+ExprPtr exact_trig(const std::string& name, const Expression& arg) {
+    if (name != "sin" && name != "cos" && name != "tan") return nullptr;
+    if (!mentions_pi(arg) || dynamic_cast<const Bind*>(&arg)) return nullptr;
+    double v;
+    try {
+        v = evaluate_real(arg);   // throws on a variable, so only closed arguments get here
+    } catch (const std::exception&) {
+        return nullptr;
+    }
+    const double steps = v / std::acos(-1.0) * 12;   // the angle in units of 15 degrees
+    const double m = std::round(steps);
+    if (std::fabs(steps - m) > 1e-9 || std::fabs(m) > 1e9) return nullptr;
+    const long long k = ((static_cast<long long>(m) % 24) + 24) % 24;
+    if (k % 2 != 0 && k % 3 != 0) return nullptr;   // 15, 75, ... degrees: not tabled
+    // sin at 0, 15, ..., 165 degrees (odd multiples of 15 other than 45 and 135 are never looked up); the rest of
+    // the circle follows from sin(t + 180) = -sin(t), cos(t) = sin(t + 90), and tan = sin / cos.
+    static const std::vector<ExprPtr> sin_table = [] {
+        const char* text[12] = {"0", "", "1/2", "sqrt(2)/2", "sqrt(3)/2", "", "1", "", "sqrt(3)/2", "sqrt(2)/2", "1/2", ""};
+        std::vector<ExprPtr> out;
+        parse::Parser parser;
+        for (const char* t : text) out.push_back(*t ? simplify(*parser.parse(t)) : nullptr);
+        return out;
+    }();
+    static const std::vector<ExprPtr> tan_table = [] {
+        const char* text[12] = {"0", "", "sqrt(3)/3", "1", "sqrt(3)", "", "", "", "-sqrt(3)", "-1", "-sqrt(3)/3", ""};
+        std::vector<ExprPtr> out;
+        parse::Parser parser;
+        for (const char* t : text) out.push_back(*t ? simplify(*parser.parse(t)) : nullptr);
+        return out;
+    }();
+    auto sine = [&](long long at) -> ExprPtr {
+        at %= 24;
+        if (at % 12 == 0) return number(0);
+        ExprPtr value = sin_table[at % 12]->clone();
+        return at < 12 ? std::move(value) : simplify(*build::neg(std::move(value)));
+    };
+    if (name == "sin") return sine(k);
+    if (name == "cos") return sine(k + 6);
+    if (k % 12 == 6) return nullptr;   // tan(pi/2) is undefined
+    return tan_table[k % 12]->clone();
+}
+
+// sqrt of a rational that is a perfect square: sqrt(4) = 2, sqrt(9/4) = 3/2.
+ExprPtr exact_sqrt(const Expression& arg) {
+    Rational q;
+    if (!fraction_value(arg, q) || q < Rational(0)) return nullptr;
+    auto root = [](long long n, long long& r) {
+        r = static_cast<long long>(std::llround(std::sqrt(static_cast<double>(n))));
+        for (long long c = std::max(0LL, r - 1); c <= r + 1; ++c)
+            if (c * c == n) return r = c, true;
+        return false;
+    };
+    long long rn, rd;
+    if (!root(q.num(), rn) || !root(q.den(), rd)) return nullptr;
+    return fraction(Rational(rn, rd));
+}
+
 ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k) {
     if (ExprPtr folded = fold_fractions(op.name(), k)) return folded;
     if (ExprPtr simpler = simplify_logic_and_sets(op.name(), k)) return simpler;
@@ -268,6 +340,11 @@ ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k) {
     } else if (n == "asin" || n == "acos" || n == "atan") {
         for (const auto& row : inverse_trig_table(n))
             if (row.first->equals(*k[0])) return row.second->clone();
+    } else if (ExprPtr exact = k.size() == 1 ? exact_trig(n, *k[0]) : nullptr) {
+        return exact;                                                           // sin(pi / 6) = 1 / 2
+    } else if (n == "sqrt" && (la || as_op(*k[0], "div"))) {
+        if (ExprPtr exact = exact_sqrt(*k[0])) return exact;                    // sqrt(9 / 4) = 3 / 2
+        if (la && a == 1) return number(1);
     } else if (la) {
         // exact values of elementary functions
         if ((n == "sin" || n == "tan" || n == "sqrt" || n == "sinh") && a == 0) return number(0);

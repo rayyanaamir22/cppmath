@@ -1,16 +1,17 @@
 # numerics plan
 
-_Last updated 2026-12-05 · status: **early** · scope beyond root finding and ODEs is *proposed*_
+_Last updated 2026-12-07 · status: **active** · items 1–3 done; the rest *proposed*_
 
-Numerical methods: root finding, quadrature, ODE solvers and floating-point care. It is the numerical fallback behind the symbolic engine: when [calculus](../calculus/plan.md) can't integrate symbolically, or the solving track can't solve in closed form, numerics does it to a tolerance. Methods should accept core expressions as well as plain C++ callables.
+Numerical methods: root finding, quadrature, ODE solvers and floating-point care. How it is built: [docs/architecture/numerics.md](../../docs/architecture/numerics.md). It is the numerical fallback behind the symbolic engine: when [calculus](../calculus/plan.md) can't integrate symbolically, or the solving track can't solve in closed form, numerics does it to a tolerance. Methods should accept core expressions as well as plain C++ callables.
 
 ## Status
 
 - `root.hpp`: `bisect`, `brent`, `newton`, `sign_changes`; `expression.hpp`: `as_function`, `newton` and `find_roots` on core expressions (derivatives from calculus). Used by [solve](../solve/plan.md).
 - `root.hpp`: `newton_sqrt(x, tolerance, max_iterations)` and `newton_cbrt(...)`. Negative input to `newton_sqrt` throws `std::invalid_argument`; a TODO notes complex roots for later.
+- `quadrature.hpp`: trapezoid, Simpson, Gauss–Legendre (any order), adaptive Simpson, adaptive Gauss–Kronrod with error estimates, `integrate` with infinite bounds, `integrate2d`. Used by [calculus](../calculus/plan.md)' `definite_integral`.
 - `stencil.hpp`: `second_difference` (scalar, AVX and NEON paths; `bench_stencil`) and `first_difference`, for the method of lines. Used by [diffeq](../diffeq/plan.md)'s PDE solvers.
 - `ode.hpp`: `euler`, `rk4` and adaptive `dormand_prince` on `Y' = F(t, Y)` over `linalg::Vector`, returning a `Trajectory` with dense output. Used by [diffeq](../diffeq/plan.md).
-- `test_root`, `test_ode`; `bench_root_newton` (Newton vs `std::sqrt`), `bench_ode` (work against precision, RK4 vs Dormand–Prince).
+- `test_root`, `test_ode`, `test_quadrature`, `test_stencil`; `bench_root_newton` (Newton vs `std::sqrt`), `bench_ode` (work against precision, RK4 vs Dormand–Prince), `bench_quadrature` (evaluations against error), `bench_stencil`.
 
 ## Roadmap *(proposed)*
 
@@ -20,7 +21,7 @@ Numerical methods: root finding, quadrature, ODE solvers and floating-point care
   - secant; Brent's method (bracketing and fast, the default).
   - All of them report non-convergence by throwing, with the iteration count.
   - *Tests:* polynomials with known roots, multiple roots (Newton's slowdown), functions without a bracket.
-- [ ] **2. Quadrature:** trapezoid and Simpson (composite), Gauss–Legendre (fixed orders), adaptive Simpson / Gauss–Kronrod with an error estimate. This is the numerical fallback for [calculus](../calculus/plan.md)' integral.
+- [x] **2. Quadrature** (`quadrature.hpp`, `bench_quadrature`): trapezoid and Simpson (composite), Gauss–Legendre (any order), adaptive Simpson and Gauss–Kronrod with error estimates, infinite bounds, double integrals. It is the check and the fallback of [calculus](../calculus/plan.md)' `definite_integral`. *Later:* Gauss–Hermite and Gauss–Laguerre for weighted infinite integrals, and oscillatory integrands (Filon, Levin).
 - [x] **3. ODE solvers:** explicit Euler, RK4, and adaptive RK45 (Dormand–Prince) for systems `y' = f(t, y)` over `linalg::Vector`. Implicit methods for stiff systems: [diffeq](../diffeq/plan.md) item 8.
 - [ ] **4. Numerical differentiation:** central differences with Richardson extrapolation. Used to cross-check calculus, as `test_diff` already does by hand.
 - [ ] **5. Floating-point helpers** (shared through [utils](../utils/plan.md)): ULP distance and `approx_equal`, Kahan/Neumaier compensated summation, and a guide to tolerances.
@@ -39,6 +40,4 @@ Numerical methods: root finding, quadrature, ODE solvers and floating-point care
 
 ## Decisions needed
 
-- **Interface:** template on a callable (`F f`) for speed, `std::function` for simplicity, or both? Expression-taking overloads wrap a compiled evaluator.
-- **Errors:** throw on non-convergence (consistent with the rest of the library), or return a result struct with a status and the best estimate?
 - **Special functions** (erf, Γ, Bessel): here or in stats?

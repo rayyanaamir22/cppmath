@@ -12,7 +12,7 @@ endif
 BENCHMARKS := $(patsubst benchmarks/%.cpp,benchmarks/%,$(wildcard benchmarks/*/*.cpp))
 
 # Define groups - manually list tests for now (can be automated later)
-TESTS = test_matrix test_decomposition test_simd test_matmul test_lazy test_eigen test_matrix_functions test_multivariable test_taylor test_limit test_graph test_root test_vector test_combo test_prime test_finite_field test_structures test_sets test_field_interpretation test_diff test_modular test_big_integer test_polynomial test_roots test_factor test_factor_rational test_field_polynomial test_quaternion test_group test_lie test_rotation test_solve test_guide test_match test_identities test_integrate test_ode test_diffeq test_stencil test_pde \
+TESTS = test_matrix test_decomposition test_simd test_matmul test_lazy test_eigen test_matrix_functions test_multivariable test_taylor test_limit test_quadrature test_definite test_graph test_root test_vector test_combo test_prime test_finite_field test_structures test_sets test_field_interpretation test_diff test_modular test_big_integer test_polynomial test_roots test_factor test_factor_rational test_field_polynomial test_quaternion test_group test_lie test_rotation test_solve test_guide test_match test_identities test_integrate test_ode test_diffeq test_stencil test_pde \
 	test_signature test_expression test_traversal test_evaluate test_binders test_simplify test_setexpr test_parser test_syntax test_latex test_semantics test_linear test_category test_normal_form
 # Source groups. core is linked as a whole: its pieces depend on each other (the
 # printer behind Expression::toString, the Signature behind the builders, ...).
@@ -81,7 +81,7 @@ example_matrix: examples/linalg/matrix.cpp
 example_eigen: examples/linalg/eigen.cpp src/linalg/eigen.cpp src/linalg/matrix_functions.cpp src/linalg/matmul.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_calculus: examples/calculus/calculus.cpp src/calculus/multivariable.cpp src/calculus/taylor.cpp src/calculus/limit.cpp src/calculus/diff.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
+example_calculus: examples/calculus/calculus.cpp src/calculus/multivariable.cpp src/calculus/taylor.cpp src/calculus/limit.cpp src/calculus/diff.cpp src/calculus/definite.cpp src/calculus/integrate.cpp src/numerics/quadrature.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 example_decomposition: examples/linalg/decomposition.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp
@@ -122,6 +122,12 @@ test_taylor: tests/calculus/test_taylor.cpp src/calculus/taylor.cpp src/calculus
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_limit: tests/calculus/test_limit.cpp src/calculus/limit.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_quadrature: tests/numerics/test_quadrature.cpp src/numerics/quadrature.cpp
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_definite: tests/calculus/test_definite.cpp src/calculus/definite.cpp src/calculus/integrate.cpp src/calculus/limit.cpp src/calculus/diff.cpp src/numerics/quadrature.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_simd: tests/utils/test_simd.cpp
@@ -217,7 +223,7 @@ test_factor: tests/algebra/test_factor.cpp
 test_factor_rational: tests/algebra/test_factor_rational.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_guide: tests/guide/test_guide.cpp $(DIFFEQ_SRC) src/calculus/multivariable.cpp src/calculus/taylor.cpp src/calculus/limit.cpp src/linalg/interpretation.cpp src/linalg/decomposition.cpp src/linalg/matrix_functions.cpp src/linalg/eigen.cpp src/linalg/matmul.cpp
+test_guide: tests/guide/test_guide.cpp $(DIFFEQ_SRC) src/calculus/multivariable.cpp src/calculus/taylor.cpp src/calculus/limit.cpp src/calculus/definite.cpp src/numerics/quadrature.cpp src/linalg/interpretation.cpp src/linalg/decomposition.cpp src/linalg/matrix_functions.cpp src/linalg/eigen.cpp src/linalg/matmul.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_solve: tests/solve/test_solve.cpp $(SOLVE_SRC)
@@ -290,6 +296,9 @@ benchmarks/algebra/bench_polynomial: benchmarks/algebra/bench_polynomial.cpp src
 	$(CXX) $(BENCH_CXXFLAGS) -o $@ $^
 
 benchmarks/numerics/bench_stencil: benchmarks/numerics/bench_stencil.cpp src/numerics/stencil.cpp
+	$(CXX) $(BENCH_CXXFLAGS) -o $@ $^
+
+benchmarks/numerics/bench_quadrature: benchmarks/numerics/bench_quadrature.cpp src/numerics/quadrature.cpp
 	$(CXX) $(BENCH_CXXFLAGS) -o $@ $^
 
 benchmarks/numerics/bench_ode: benchmarks/numerics/bench_ode.cpp src/numerics/ode.cpp src/linalg/vector.cpp

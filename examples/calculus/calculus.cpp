@@ -1,5 +1,6 @@
 // Calculus beyond one derivative: Newton's method on a system with a symbolic Jacobian, Taylor polynomials and how
 // well they approximate, and limits, with the method that found each one.
+#include "cppmath/calculus/integrate.hpp"
 #include "cppmath/calculus/limit.hpp"
 #include "cppmath/calculus/multivariable.hpp"
 #include "cppmath/calculus/taylor.hpp"
@@ -61,6 +62,19 @@ int main() {
             std::printf("  lim x->%s%s  %-26s = %-12s (%s)\n", c.point, side, c.f, core::pretty(*r.value).c_str(), r.method.c_str());
         } catch (const std::domain_error& e) {
             std::printf("  lim x->%s%s  %-26s   %s\n", c.point, side, c.f, e.what());
+        }
+    }
+
+    std::printf("\n== Definite integrals: exact where possible, always checked by quadrature ==\n");
+    struct Integral { const char* f; const char* a; const char* b; };
+    const Integral integrals[] = {{"x * exp(-x)", "0", "inf"},  {"1/(1 + x^2)", "-inf", "inf"}, {"log(x)", "0", "1"},
+                                  {"exp(-x^2)", "-inf", "inf"}, {"1/x^2", "-1", "1"}};
+    for (const Integral& i : integrals) {
+        try {
+            const auto r = calculus::definite_integral(*parser.parse(i.f), "x", *parser.parse(i.a), *parser.parse(i.b));
+            std::printf("  int_%s^%s %-14s = %-20s (%s)\n", i.a, i.b, i.f, core::pretty(*r.value).c_str(), r.method.c_str());
+        } catch (const std::domain_error& e) {
+            std::printf("  int_%s^%s %-14s   %s\n", i.a, i.b, i.f, e.what());
         }
     }
     return 0;

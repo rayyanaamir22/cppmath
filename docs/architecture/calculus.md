@@ -9,7 +9,7 @@ Everything here works on [core](core.md) expression trees and returns new trees;
 | Header | What it holds |
 |---|---|
 | `calculus/diff.hpp` | `differentiate` (a rule table keyed by operator name), with dependencies for unknown functions |
-| `calculus/integrate.hpp` | `antiderivative`: table, partial fractions, substitution, parts (its main consumer is [diffeq](diffeq.md)) |
+| `calculus/integrate.hpp` | `antiderivative`: table, partial fractions, substitution, parts (its main consumer is [diffeq](diffeq.md)); `definite_integral` and `double_integral`, exact and checked by quadrature |
 | `calculus/multivariable.hpp` | `gradient`, `jacobian`, `hessian`, `divergence`, `laplacian`, `curl`, and `evaluate` into linalg types |
 | `calculus/taylor.hpp` | `taylor_coefficients`, `taylor`, `taylor_polynomial` |
 | `calculus/limit.hpp` | `limit` (symbolic, checked numerically) and `numeric_limit` |
@@ -105,3 +105,18 @@ f is sampled at a ± h_k (at ±1/h_k for ±∞) with h_k = 0.1 / 2ᵏ, k < 20. F
 - **Neither:** `std::domain_error`.
 
 Evaluation goes through the real interpretation, and falls back to the general value interpretation for operators it lacks, such as the comparisons inside `if`.
+
+## Definite integrals
+
+`definite_integral(f, x, a, b)` (in `src/calculus/definite.cpp`, apart from `integrate.cpp` so that `antiderivative` alone doesn't link limits and quadrature):
+
+1. **Exactly:** F = `antiderivative(f, x)`, then lim F at b from below minus lim F at a from above, by `limit`. Using limits rather than substitution is what makes improper integrals work: ∫₀^∞ x e^(−x) needs F at ∞, and ∫₀¹ dx/√x and ∫₀¹ log x need F at 0⁺. An infinite limit means the integral diverges, and that is reported.
+2. **Numerically, always:** adaptive Gauss–Kronrod ([numerics](numerics.md)) runs as well, and the exact value is kept only if the two agree.
+   - **Why always:** the fundamental theorem needs F continuous on [a, b], and a singularity inside the interval breaks that without any sign in F's limits at the ends. ∫₋₁¹ dx/x² would come out as −2.
+   - **When quadrature fails to converge,** that is the signal, so the integral is reported as divergent or singular rather than trusting F. The error message names the value the antiderivative alone would give.
+3. **Otherwise** the numerical value is the answer (`exact = false`), as for e^(−x²), sin(x)/x, or cos²x (trigonometric powers aren't in the antiderivative table yet).
+
+`double_integral` over a rectangle is iterated:
+- **The inner integral in y** uses the antiderivative and substitutes the bounds (x is a parameter, so these aren't limits).
+- **The outer integral in x** uses `definite_integral`, which checks itself.
+- **Numerically,** `numerics::integrate2d` checks the whole and is the fallback, and the only route for infinite bounds.

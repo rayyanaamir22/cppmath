@@ -27,7 +27,7 @@ _Last reviewed: 2026-12-05._
 | `algebra` | concrete polynomials: arithmetic, roots, expression conversion | active | [plan](plans/algebra/plan.md) | [architecture](docs/architecture/algebra.md) |
 | `number_theory` | primes, gcd, modular arithmetic, big integers | active | [plan](plans/number_theory/plan.md) | n/a |
 | `combinatorics` | counting and enumeration | early | [plan](plans/combinatorics/plan.md) | n/a |
-| `numerics` | root finding, ODE integrators; quadrature next | early | [plan](plans/numerics/plan.md) | n/a |
+| `numerics` | root finding, quadrature, ODE integrators, finite differences | active | [plan](plans/numerics/plan.md) | [architecture](docs/architecture/numerics.md) |
 | `graph` | graphs, traversal, paths, spectra | early | [plan](plans/graph/plan.md) | n/a |
 | `geometry` | points, polygons, hulls, transforms in ℝⁿ; rotations and Euler angles so far | early | [plan](plans/geometry/plan.md) | n/a |
 | `stats` | descriptive statistics, distributions, regression | stub | [plan](plans/stats/plan.md) | n/a |
@@ -45,7 +45,7 @@ Work that spans modules, in priority order. Each step names the plan that owns i
 ### 1. Symbolic engine (first priority)
 1. **Overload resolution** (done): several operators per symbol, chosen by sort.
 2. **A matrix interpretation** (done): matrices and vectors as expression values (`linalg/interpretation.hpp`).
-3. **Calculus** (done): antiderivatives, gradients, Jacobians and Hessians, Taylor polynomials and limits ([calculus](plans/calculus/plan.md) items 1–7). Next: series arithmetic, and a numerical fallback for integrals ([numerics](plans/numerics/plan.md) item 2).
+3. **Calculus** (done): antiderivatives, gradients, Jacobians and Hessians, Taylor polynomials and limits ([calculus](plans/calculus/plan.md) items 1–7). Definite and double integrals, exact and checked by quadrature ([numerics](plans/numerics/plan.md) item 2). Next: series arithmetic ([calculus](plans/calculus/plan.md) item 8).
 4. **Polynomials** (done): `Polynomial<T>`, conversion to and from expressions, like-term collection (`algebra::collect`), real and complex roots with multiplicities, factoring over finite fields and ℚ ([algebra](plans/algebra/plan.md) items 1–13).
 5. **Solving** (first stage done, in the `solve` module; see the [guide](docs/guide/symbolic.md)): `solve(equation, x)` that dispatches by shape:
    - linear systems → [linalg](plans/linalg/plan.md) decompositions;

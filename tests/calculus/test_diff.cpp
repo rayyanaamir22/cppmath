@@ -72,8 +72,22 @@ TEST_CASE("sums: differentiation goes under the binder") {
 
 TEST_CASE("errors") {
     CHECK_THROWS_AS(D("sum(i, 1, x, i)"), std::invalid_argument);     // the bound depends on x
-    CHECK_THROWS_AS(D("prod(i, 1, 3, i * x)"), std::invalid_argument);   // no rule for prod
-    CHECK_THROWS_WITH(D("prod(i, 1, 3, i * x)"), doctest::Contains("prod"));
+    CHECK_THROWS_AS(D("prod(i, 1, x, i)"), std::invalid_argument);    // so does a product's
+    CHECK_THROWS_WITH(D("prod(i, 1, x, i)"), doctest::Contains("prod"));
+    CHECK_THROWS_WITH(D("forall(t, {1, 2}, t > x)"), doctest::Contains("binder"));   // no rule for a logical binder
+}
+
+TEST_CASE("products: the logarithmic derivative") {
+    // d/dx prod(i, 1, 3, x + i) = prod * sum(1 / (x + i)), and the value agrees with the expanded product's derivative.
+    const ExprPtr d = differentiate(*P("prod(i, 1, 3, x + i)"), "x");
+    CHECK(d->toString() == "(prod(i, 1, 3, (x + i)) * sum(i, 1, 3, (1 / (x + i))))");
+    const ExprPtr expanded = differentiate(*P("(x + 1) * (x + 2) * (x + 3)"), "x");
+    for (double x : {0.5, 2.0, -0.5}) CHECK(at(*d, x) == doctest::Approx(at(*expanded, x)));
+    // Factors depending on the index and on x: prod(i, 1, 4, x^i) = x^10, whose derivative is 10 x^9.
+    CHECK(at(*differentiate(*P("prod(i, 1, 4, x ^ i)"), "x"), 1.3) == doctest::Approx(10 * std::pow(1.3, 9)));
+    CHECK(D("prod(x, 1, 3, x)") == "0");   // x is rebound inside
+    // The documented failure: at a zero factor the formula divides by 0 (here x + 2 = 0 at x = -2).
+    CHECK_THROWS(at(*d, -2.0));
 }
 
 TEST_CASE("agrees with a numerical derivative on a range of functions") {

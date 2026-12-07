@@ -1,10 +1,10 @@
 # calculus plan
 
-_Last updated 2026-12-05 · status: **active**_
+_Last updated 2026-12-07 · status: **active** · roadmap items 1–7 done_
 
-Calculus on symbolic expressions: differentiation and antiderivatives now; limits, series and multivariable calculus next. It is the main consumer of [core](../core/plan.md)'s AST, and the "manipulate" step of the root plan's parse → manipulate → solve pipeline.
+Calculus on symbolic expressions: derivatives (one and several variables), antiderivatives, Taylor polynomials and limits. It is the main consumer of [core](../core/plan.md)'s AST, and the "manipulate" step of the root plan's parse → manipulate → solve pipeline.
 
-How differentiation works (rule table keyed by operator name, chain rule, `simplify` afterwards) is documented in `include/cppmath/calculus/diff.hpp` and in the "Consumers outside core" section of [docs/architecture/core.md](../../docs/architecture/core.md). Antiderivatives (`calculus/integrate.hpp`) are documented in their header; their main consumer is [diffeq](../diffeq/plan.md) ([architecture](../../docs/architecture/diffeq.md)).
+How it is built: [docs/architecture/calculus.md](../../docs/architecture/calculus.md). Antiderivatives' main consumer is [diffeq](../diffeq/plan.md) ([architecture](../../docs/architecture/diffeq.md)).
 
 ## Status
 
@@ -15,18 +15,21 @@ How differentiation works (rule table keyed by operator name, chain rule, `simpl
   - The result is simplified.
 - **Unknown functions:** `differentiate(expr, var, dependencies)` treats y as a function of x (d/dx y = `diff(y, x)`), for differential equations.
 - **`antiderivative(f, x)`:** linearity, a table for linear arguments, partial fractions over ℚ, substitution (derivative-divides) and integration by parts; throws when no rule applies. `test_integrate` checks every answer by differentiating it.
-- **Errors:** relations, logic, sets and `prod` have no rule and throw `std::invalid_argument`.
-- **Tests:** `test_diff` (11 cases), including agreement with numerical derivatives on 23 functions and second derivatives. `example_core` shows it.
+- **`prod`:** the logarithmic derivative.
+- **Several variables** (`multivariable.hpp`): `gradient`, `jacobian`, `hessian`, `divergence`, `laplacian`, `curl`, as expressions, and `evaluate` into `linalg::Vector` / `linalg::Matrix<double>`.
+- **Taylor polynomials** (`taylor.hpp`): exact coefficients about any point, as an expression or an exact `algebra::Polynomial`.
+- **Limits** (`limit.hpp`): limit laws and L'Hôpital's rule for every indeterminate form, at finite points and ±∞, one- or two-sided, checked by Richardson extrapolation, which is also the fallback.
+- **Errors:** relations, logic and sets have no derivative rule and throw `std::invalid_argument`; a limit that doesn't exist throws `std::domain_error`.
+- **Tests:** `test_diff`, `test_integrate`, `test_multivariable`, `test_taylor`, `test_limit`. Examples: `example_core`, `example_calculus` (Newton's method with a symbolic Jacobian, Taylor errors, limits).
 
 ## Roadmap
 
-- [ ] **1. Several variables.**
-  - `gradient(expr, vars)`, `jacobian(exprs, vars)`, `hessian(expr, vars)` returning expressions (or a matrix of expressions once [linalg](../linalg/plan.md) has an interpretation).
-  - `core::Function` with several parameters, together with [core](../core/plan.md).
-  - *Tests:* compare against finite differences, as `test_diff` does.
-- [ ] **2. `prod`:** the logarithmic derivative `prod · sum(f'/f)`, with a documented failure when a factor is zero.
-- [ ] **3. Taylor polynomials:** `taylor(expr, var, a, n)` builds `sum(k, 0, n, f^(k)(a) / k! * (x - a)^k)` as an expression, or as a [Polynomial](../algebra/plan.md) once algebra exists.
-- [ ] **4. Limits:** numerical first (one-sided limits by sequences, with tolerance), then symbolic rules for indeterminate forms (L'Hôpital through `differentiate`).
+- [x] **1. Several variables** (`multivariable.hpp`): gradient, Jacobian, Hessian, divergence, Laplacian and curl as expressions, evaluated into linalg types; tested against finite differences and the identities curl ∇f = 0, ∇·curl F = 0. (`core::Function` with several parameters moved to [core](../core/plan.md) item 11, where function sorts are planned.)
+- [x] **2. `prod`:** the logarithmic derivative `prod · sum(f'/f)`, with the documented failure where a factor is zero.
+- [x] **3. Taylor polynomials** (`taylor.hpp`): `taylor`, `taylor_coefficients`, `taylor_polynomial`, with exact coefficients (simplify now knows sin and cos at multiples of π/6 and π/4).
+- [x] **4. Limits** (`limit.hpp`): numerical by Richardson extrapolation, and symbolic by the limit laws and L'Hôpital's rule (0/0, ∞/∞, 0·∞, ∞−∞, 1^∞, 0⁰, ∞⁰), each symbolic answer checked against the numerical one.
+- [ ] **8. Series arithmetic** *(proposed)*: truncated power series as coefficient lists (add, multiply, divide, compose with exp, log, sin), so long Taylor series cost O(n²) instead of exponential repeated differentiation; also asymptotic expansions for limits where L'Hôpital cycles (sqrt(x² + x) − x).
+- [ ] **9. Multiple integrals** *(proposed)*: iterated `antiderivative` over rectangles, and numerically by nested quadrature.
 - [x] **5. Integration** (`calculus/integrate.hpp`; still open: repeated irreducible quadratic denominators, trigonometric powers, a numerical fallback for `antiderivative` itself).
   - The binder `integral(x, a, b, f)` exists in core, with numerical evaluation and a derivative. Still to do: `antiderivative(f, x)`.
   - A symbolic rule table: linearity, polynomials, the elementary functions, simple substitutions.
@@ -42,10 +45,9 @@ How differentiation works (rule table keyed by operator name, chain rule, `simpl
 
 ## Connections
 
-- **Needs:** [core](../core/plan.md) (AST, binders, simplify), [numerics](../numerics/plan.md) (quadrature, ODE solvers), [algebra](../algebra/plan.md) (polynomials), [linalg](../linalg/plan.md) (Jacobians/Hessians as matrices).
-- **Offers:** derivatives to [numerics](../numerics/plan.md) (Newton's method on expressions) and to the solving track in the root [PLAN.md](../../PLAN.md).
+- **Needs:** [core](../core/plan.md) (AST, binders, simplify), [numerics](../numerics/plan.md) (quadrature, ODE solvers), [algebra](../algebra/plan.md) (polynomials), [linalg](../linalg/plan.md) (Jacobians and Hessians evaluated as matrices).
+- **Offers:** derivatives to [numerics](../numerics/plan.md) (Newton's method on expressions); Jacobians to [solve](../solve/plan.md) (nonlinear systems) and [diffeq](../diffeq/plan.md) (stiff solvers); Taylor polynomials to diffeq (series solutions).
 
 ## Decisions needed
 
 - **Scope of symbolic integration:** a rule table plus simple substitution, or something closer to a Risch-style algorithm for elementary functions? (A table is recommended for this project.)
-- **Where `gradient`/`jacobian` return values live:** a vector of expressions, or a matrix expression (now possible: `linalg/interpretation.hpp`)?

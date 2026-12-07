@@ -63,7 +63,9 @@ private:
  * @brief The derivative d(expr)/d(var), simplified with `core::simplify`.
  *
  * Any variable other than `var` is treated as a constant. Works through `sum` binders when the
- * bounds do not depend on `var`: d/dx sum(i, lo, hi, f) = sum(i, lo, hi, df/dx).
+ * bounds do not depend on `var`: d/dx sum(i, lo, hi, f) = sum(i, lo, hi, df/dx). A `prod` gets the logarithmic
+ * derivative d/dx prod(i, lo, hi, f) = prod(i, lo, hi, f) * sum(i, lo, hi, (df/dx) / f), which divides by each
+ * factor, so it can't be evaluated where a factor is 0 (even though the product's derivative exists there).
  *
  * `integral(t, a, b, f)` follows Leibniz's rule, with bounds that may depend on `var`. `if(c, a, b)` is differentiated
  * branch by branch, which is right except possibly where the condition changes.
@@ -72,8 +74,8 @@ private:
  * (undefined at 0) and of `sqrt` is `1/(2*sqrt(a))`.
  *
  * @param rules rule table; defaults to `DerivativeRules::standard()`.
- * @throws std::invalid_argument if an operator has no rule, a binder other than `sum` and `integral` is met,
- *         or the bounds of a `sum` depend on `var` (the sum is then not a differentiable function of it here).
+ * @throws std::invalid_argument if an operator has no rule, a binder other than `sum`, `prod` and `integral` is
+ *         met, or the bounds of a `sum` or `prod` depend on `var` (it is then not a differentiable function of it).
  */
 core::ExprPtr differentiate(const core::Expression& expr, const std::string& var,
                             const DerivativeRules& rules = DerivativeRules::standard());

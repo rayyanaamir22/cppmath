@@ -106,6 +106,36 @@ TEST_CASE("exact logarithms and inverse trigonometric values") {
     CHECK(S("asin(1/3)") == "asin((1 / 3))");                 // not a standard angle: stays
 }
 
+TEST_CASE("exact values of sin, cos and tan at multiples of pi/6 and pi/4") {
+    CHECK(S("sin(pi)") == "0");
+    CHECK(S("cos(pi)") == "(-1)");
+    CHECK(S("sin(pi/6)") == "(1 / 2)");
+    CHECK(S("cos(pi/4)") == "(sqrt(2) / 2)");
+    CHECK(S("sin(pi/3)") == "(sqrt(3) / 2)");
+    CHECK(S("cos(2*pi/3)") == "(-(1 / 2))");
+    CHECK(S("sin(-pi/6)") == "(-(1 / 2))");
+    CHECK(S("sin(7*pi/4)") == "(-(sqrt(2) / 2))");
+    CHECK(S("cos(3*pi/2)") == "0");
+    CHECK(S("sin(4*pi)") == "0");
+    CHECK(S("tan(pi/4)") == "1");
+    CHECK(S("tan(5*pi/6)") == "(-(sqrt(3) / 3))");
+    CHECK(S("tan(pi/2)") == "tan((pi / 2))");   // undefined: left alone
+    CHECK(S("cos(pi/12)") == "cos((pi / 12))"); // 15 degrees: not tabled
+    CHECK(S("sin(3)") == "sin(3)");             // no pi: not a tabled angle
+    CHECK(S("sin(x + pi)") == "sin((x + pi))");
+    // The forward and inverse tables agree.
+    CHECK(S("asin(sin(pi/3))") == "(pi / 3)");
+}
+
+TEST_CASE("square roots of rational perfect squares") {
+    CHECK(S("sqrt(4)") == "2");
+    CHECK(S("sqrt(9/4)") == "(3 / 2)");
+    CHECK(S("sqrt(0)") == "0");
+    CHECK(S("sqrt(2)") == "sqrt(2)");
+    CHECK(S("sqrt(8)") == "sqrt(8)");
+    CHECK(S("sqrt(-4)") == "sqrt((-4))");
+}
+
 TEST_CASE("comparisons of numbers are decided") {
     CHECK(S("3 != 0") == "true");
     CHECK(S("1/3 < 1/2") == "true");

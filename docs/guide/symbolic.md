@@ -147,6 +147,41 @@ For differential equations, a third argument says which variables are unknown fu
 calculus::differentiate(*parser.parse("x * y"), "x", {{"y", {"x"}}})->toString();   // "(y + (x * diff(y, x)))"
 ```
 
+### Several variables
+
+`calculus/multivariable.hpp` has `gradient`, `jacobian`, `hessian`, `divergence`, `laplacian` and `curl`. They return expressions (an `ExpressionVector`, or an `ExpressionMatrix` row by row), and `calculus::evaluate` turns them into a `linalg::Vector` or `linalg::Matrix<double>` at a point.
+
+```cpp
+calculus::ExpressionVector F;
+F.push_back(parser.parse("x^2 + y^2 - 4"));
+F.push_back(parser.parse("x * y - 1"));
+calculus::ExpressionMatrix J = calculus::jacobian(F, {"x", "y"});   // [[2 * x, 2 * y], [y, x]]
+pretty(*calculus::laplacian(*parser.parse("x^2 - y^2"), {"x", "y"}));   // "0": harmonic
+```
+
+### Taylor polynomials
+
+`calculus::taylor(f, var, point, n)` (`calculus/taylor.hpp`) gives the Taylor polynomial of degree n, with exact coefficients. `taylor_coefficients` gives the coefficients alone, and `taylor_polynomial` gives them as an exact `algebra::Polynomial`.
+
+```cpp
+pretty(*calculus::taylor(*parser.parse("exp(x)"), "x", *parser.parse("0"), 3));   // "1 + x + x ^ 2 / 2 + x ^ 3 / 6"
+pretty(*calculus::taylor(*parser.parse("log(x)"), "x", *parser.parse("1"), 2));   // "x - 1 - (x - 1) ^ 2 / 2"
+```
+
+### Limits
+
+`calculus::limit(f, var, point, side)` (`calculus/limit.hpp`) finds limits at finite points or `inf` / `-inf`, from both sides or one (`Side::Left`, `Side::Right`).
+- **How:** the limit laws, and L'Hôpital's rule for the indeterminate forms (0/0, ∞/∞, 0·∞, ∞ − ∞, 1^∞, 0⁰, ∞⁰).
+- **Checking:** each answer is compared with a numerical extrapolation. When no rule applies, the numerical value is the answer, marked `exact = false`.
+- **No limit:** it throws `std::domain_error` when the limit doesn't exist, as for 1/x at 0 or sin(1/x).
+
+```cpp
+auto r = calculus::limit(*parser.parse("sin(x)/x"), "x", *parser.parse("0"));
+pretty(*r.value);   // "1"
+r.method;           // "L'Hôpital's rule (1 time)"
+pretty(*calculus::limit(*parser.parse("(1 + 1/x)^x"), "x", *parser.parse("inf")).value);   // "exp(1)"
+```
+
 ## 8. Polynomials
 
 `algebra/expression.hpp` turns expressions in one variable into `Polynomial`s, and back.

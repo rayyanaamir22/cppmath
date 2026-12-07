@@ -162,7 +162,7 @@ An `Interpretation<Carrier>` embeds numerals and gives operators meaning by name
 
 | Consumer | What it does |
 |---|---|
-| `calculus::differentiate` | rule table keyed by operator name, then `simplify`; handles `sum`, `integral` (Leibniz) and `if`; no rule throws |
+| `calculus` | `differentiate` (a rule table keyed by operator name, then `simplify`), several variables, Taylor polynomials, limits; see [calculus.md](calculus.md) |
 | `linalg::signature()` / `evaluate_linear` | vector and matrix sorts, literals and overloads: `[[1, 2], [3, 4]] * vec(x, 1)` |
 | `abstract_algebra::example::finite_field_interpretation` | `+ - * /` in Z/pZ. `^` is left undefined: its exponent would be reduced mod p, so `x^7` in F₇ would be `x^0` |
 | `category::Morphism` | terms as arrows, interpretations as functors |

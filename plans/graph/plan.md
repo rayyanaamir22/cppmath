@@ -23,7 +23,7 @@ Graph theory: graphs as vertices and edges, their traversal, connectivity, paths
   - Minimum spanning tree: Kruskal (with a union-find) and Prim.
   - Bipartiteness, greedy colouring.
   - Euler paths and circuits.
-- [ ] **5. Spectral view** *(proposed)*: adjacency and Laplacian matrices as `linalg::Matrix`; the spanning-tree count via Kirchhoff's matrix-tree theorem (a determinant, so it needs linalg's LU); eigenvalues once linalg has them.
+- [ ] **5. Spectral view** *(proposed)*: adjacency and Laplacian matrices as `linalg::Matrix`; the spanning-tree count via Kirchhoff's matrix-tree theorem (a determinant: `linalg::determinant`); spectra from `linalg::symmetric_eigen` (both exist now).
 
 ## Performance
 

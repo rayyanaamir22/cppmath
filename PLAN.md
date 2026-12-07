@@ -23,7 +23,7 @@ _Last reviewed: 2026-12-05._
 | `calculus` | differentiation, antiderivatives; limits, series next | active | [plan](plans/calculus/plan.md) | (see core's doc) |
 | `sets` | subsets of ℝ: intervals, finite sets, unions, intersections | active | [plan](plans/sets/plan.md) | [architecture](docs/architecture/sets.md) |
 | `abstract_algebra` | groups, rings, fields, vector spaces, Lie algebras, quaternions | active | [plan](plans/abstract_algebra/plan.md) | [architecture](docs/architecture/abstract_algebra.md) |
-| `linalg` | vectors, matrices, decompositions; the SIMD reference module | active | [plan](plans/linalg/plan.md) | n/a |
+| `linalg` | vectors, matrices, decompositions, eigenvalues, matrix functions, fast multiply; the SIMD reference module | active | [plan](plans/linalg/plan.md) | [architecture](docs/architecture/linalg.md) |
 | `algebra` | concrete polynomials: arithmetic, roots, expression conversion | active | [plan](plans/algebra/plan.md) | [architecture](docs/architecture/algebra.md) |
 | `number_theory` | primes, gcd, modular arithmetic, big integers | active | [plan](plans/number_theory/plan.md) | n/a |
 | `combinatorics` | counting and enumeration | early | [plan](plans/combinatorics/plan.md) | n/a |
@@ -56,11 +56,11 @@ Work that spans modules, in priority order. Each step names the plan that owns i
 6. **Differential equations** (first stage done, in the `diffeq` module): ODEs by classical exact methods (integrating factor, separation, exact equations, constant coefficients with undetermined coefficients), conditions fitted, every answer verified, and Dormand–Prince otherwise. PDEs in two variables (first stage done): characteristics, separation of variables, Crank–Nicolson, the method of lines and SOR. Next: ODE systems, 2-D evolution (ADI), conservation laws, BVPs and stiff solvers ([diffeq](plans/diffeq/plan.md)).
 
 ### 2. SIMD and performance
-1. **The shared helper** `utils/simd.hpp` with AVX and NEON ([utils](plans/utils/plan.md) item 1), so SIMD finally runs on the arm64 dev machine.
-2. **linalg kernels:** NEON add/sub, FMA dot product, blocked and SIMD matrix multiply ([linalg](plans/linalg/plan.md) items 1–4).
+1. **The shared helper** (done): `utils/simd.hpp` with AVX and NEON ([utils](plans/utils/plan.md) item 1), so SIMD runs on the arm64 dev machine.
+2. **linalg kernels** (done): NEON add/sub, FMA dot product (5–7x), and a SIMD micro-kernel matrix multiply, threaded (1.7 → 140 GFLOP/s at n = 1024) ([linalg](plans/linalg/plan.md) items 1–4).
 3. **SIMD reductions** in [stats](plans/stats/plan.md) (item 2).
 4. **Batch evaluation** of expressions over many points ([numerics](plans/numerics/plan.md), [core](plans/core/plan.md)).
-5. **A benchmark harness** and recorded results ([utils](plans/utils/plan.md) item 3, [benchmarks/benchmarks.md](benchmarks/benchmarks.md)).
+5. **A benchmark harness** (done) and recorded results ([utils](plans/utils/plan.md) item 3, [benchmarks/benchmarks.md](benchmarks/benchmarks.md)); the older benchmarks outside linalg could move onto it.
 6. **`constexpr` tables** ([combinatorics](plans/combinatorics/plan.md), [number_theory](plans/number_theory/plan.md)) and Cayley tables ([abstract_algebra](plans/abstract_algebra/plan.md)), each benchmarked.
 
 ### 3. Abstract algebra

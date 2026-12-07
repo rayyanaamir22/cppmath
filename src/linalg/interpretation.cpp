@@ -1,4 +1,6 @@
 #include "cppmath/linalg/interpretation.hpp"
+#include "cppmath/linalg/decomposition.hpp"
+#include "cppmath/linalg/matrix_functions.hpp"
 #include "cppmath/utils/format.hpp"
 #include <stdexcept>
 
@@ -137,15 +139,7 @@ core::Interpretation<Value> build() {
     v.define("scale_matrix_right", [mat](const Args& a) { return scaled(mat(a[0]), a[1].as_real()); });
     v.define("div_matrix", [mat](const Args& a) { return scaled(mat(a[0]), 1 / nonzero(a[1].as_real())); });
     v.define("mul_matrix", [mat](const Args& a) { return matrix_value(mat(a[0]) * mat(a[1])); });
-    v.define("mul_matrix_vector", [vec, mat](const Args& a) {
-        const M& m = mat(a[0]);
-        const Vector& x = vec(a[1]);
-        if (m.cols() != x.size()) throw std::invalid_argument("matrix and vector sizes don't match");
-        std::vector<double> out(m.rows(), 0.0);
-        for (std::size_t i = 0; i < m.rows(); ++i)
-            for (std::size_t j = 0; j < m.cols(); ++j) out[i] += m(i, j) * x[j];
-        return vector_value(Vector(out));
-    });
+    v.define("mul_matrix_vector", [vec, mat](const Args& a) { return vector_value(mat(a[0]) * vec(a[1])); });
 
     for (const char* suffix : {"_vector", "_matrix"}) {
         v.define(std::string("eq") + suffix, [](const Args& a) { return Value::boolean(a[0].equals(a[1])); });
@@ -154,10 +148,13 @@ core::Interpretation<Value> build() {
     v.define("dot", [vec](const Args& a) { return Value::real(vec(a[0]).dot_product(vec(a[1]))); });
     v.define("cross", [vec](const Args& a) { return vector_value(vec(a[0]).cross_product(vec(a[1]))); });
     v.define("norm", [vec](const Args& a) { return Value::real(vec(a[0]).magnitude()); });
-    v.define("transpose", [mat](const Args& a) {
-        const M& m = mat(a[0]);
-        return build_matrix(m.cols(), m.rows(), [&](std::size_t i, std::size_t j) { return m(j, i); });
-    });
+    v.define("transpose", [mat](const Args& a) { return matrix_value(mat(a[0]).transpose()); });
+    v.define("det", [mat](const Args& a) { return Value::real(determinant(mat(a[0]))); });
+    v.define("inverse", [mat](const Args& a) { return matrix_value(inverse(mat(a[0]))); });
+    v.define("solve", [vec, mat](const Args& a) { return vector_value(solve(mat(a[0]), vec(a[1]))); });
+    v.define("exp_matrix", [mat](const Args& a) { return matrix_value(expm(mat(a[0]))); });
+    v.define("log_matrix", [mat](const Args& a) { return matrix_value(logm(mat(a[0]))); });
+    v.define("sqrt_matrix", [mat](const Args& a) { return matrix_value(sqrtm(mat(a[0]))); });
     return v;
 }
 } // namespace
@@ -197,6 +194,15 @@ const core::Signature& signature() {
         function("cross", {V, V}, V);
         function("norm", {V}, R);
         function("transpose", {Mx}, Mx);
+        function("det", {Mx}, R);
+        function("inverse", {Mx}, Mx);
+        function("solve", {Mx, V}, V);
+        // exp, log and sqrt of a matrix are the matrix functions (matrix_functions.hpp), not entrywise: overloads of
+        // the standard functions, chosen when the argument is a Matrix.
+        for (const char* f : {"exp", "log", "sqrt"}) {
+            const Operator& base = s.get(f);
+            s.add(Operator(std::string(f) + "_matrix", base.symbol(), Arity::fixed(1), {Mx}, Mx, base.notation()));
+        }
         return s;
     }();
     return sig;

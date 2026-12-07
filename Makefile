@@ -12,7 +12,7 @@ endif
 BENCHMARKS := $(patsubst benchmarks/%.cpp,benchmarks/%,$(wildcard benchmarks/*/*.cpp))
 
 # Define groups - manually list tests for now (can be automated later)
-TESTS = test_matrix test_graph test_root test_vector test_combo test_prime test_finite_field test_structures test_sets test_field_interpretation test_diff test_modular test_big_integer test_polynomial test_roots test_factor test_factor_rational test_field_polynomial test_quaternion test_group test_lie test_rotation test_solve test_guide test_match test_identities test_integrate test_ode test_diffeq test_stencil test_pde \
+TESTS = test_matrix test_decomposition test_simd test_matmul test_lazy test_eigen test_matrix_functions test_graph test_root test_vector test_combo test_prime test_finite_field test_structures test_sets test_field_interpretation test_diff test_modular test_big_integer test_polynomial test_roots test_factor test_factor_rational test_field_polynomial test_quaternion test_group test_lie test_rotation test_solve test_guide test_match test_identities test_integrate test_ode test_diffeq test_stencil test_pde \
 	test_signature test_expression test_traversal test_evaluate test_binders test_simplify test_setexpr test_parser test_syntax test_latex test_semantics test_linear test_category test_normal_form
 # Source groups. core is linked as a whole: its pieces depend on each other (the
 # printer behind Expression::toString, the Signature behind the builders, ...).
@@ -29,7 +29,7 @@ NUMBER_THEORY_SRC = src/number_theory/prime.cpp src/number_theory/modular.cpp
 BIG_NUMBER_SRC = src/number_theory/big_integer.cpp src/number_theory/big_rational.cpp
 
 # Examples: examples/<module>/[<part>/]<name>.cpp builds ./example_<name>, so the binaries sort together.
-EXAMPLES = example_field example_group example_lie example_ring example_adjoint example_rotation example_vector_space example_quaternion example_gimbal_lock example_core example_graph example_matrix example_ml_pipeline example_vector example_set example_solve example_ode example_pde
+EXAMPLES = example_field example_group example_lie example_ring example_adjoint example_rotation example_vector_space example_quaternion example_gimbal_lock example_core example_graph example_matrix example_decomposition example_eigen example_ml_pipeline example_vector example_set example_solve example_ode example_pde
 
 all: $(TESTS) $(EXAMPLES)
 
@@ -78,6 +78,12 @@ example_graph: examples/graph/graph.cpp src/graph/graph.cpp
 example_matrix: examples/linalg/matrix.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
+example_eigen: examples/linalg/eigen.cpp src/linalg/eigen.cpp src/linalg/matrix_functions.cpp src/linalg/matmul.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+example_decomposition: examples/linalg/decomposition.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
 example_ml_pipeline: examples/linalg/ml_pipeline.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
@@ -91,8 +97,26 @@ test: $(TESTS)
 	@for t in $(TESTS); do ./$$t; done
 
 # Individual test rules
-test_matrix: tests/linalg/test_matrix.cpp
-	$(CXX) $(CXXFLAGS) -o $@ $<
+test_matrix: tests/linalg/test_matrix.cpp src/linalg/vector.cpp
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_matmul: tests/linalg/test_matmul.cpp src/linalg/matmul.cpp src/linalg/vector.cpp
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_lazy: tests/linalg/test_lazy.cpp src/linalg/vector.cpp
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_eigen: tests/linalg/test_eigen.cpp src/linalg/eigen.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_matrix_functions: tests/linalg/test_matrix_functions.cpp src/linalg/matrix_functions.cpp src/linalg/eigen.cpp src/linalg/matmul.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_simd: tests/utils/test_simd.cpp
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_decomposition: tests/linalg/test_decomposition.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp
+	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_graph: tests/graph/test_graph.cpp src/graph/graph.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
@@ -181,7 +205,7 @@ test_factor: tests/algebra/test_factor.cpp
 test_factor_rational: tests/algebra/test_factor_rational.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_guide: tests/guide/test_guide.cpp $(DIFFEQ_SRC) src/linalg/interpretation.cpp
+test_guide: tests/guide/test_guide.cpp $(DIFFEQ_SRC) src/linalg/interpretation.cpp src/linalg/decomposition.cpp src/linalg/matrix_functions.cpp src/linalg/eigen.cpp src/linalg/matmul.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_solve: tests/solve/test_solve.cpp $(SOLVE_SRC)
@@ -214,7 +238,7 @@ test_syntax: tests/core/test_syntax.cpp $(CORE_SRC) $(SETS_SRC)
 test_semantics: tests/core/test_semantics.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_linear: tests/linalg/test_linear.cpp src/linalg/interpretation.cpp src/linalg/vector.cpp $(CORE_SRC) $(SETS_SRC)
+test_linear: tests/linalg/test_linear.cpp src/linalg/interpretation.cpp src/linalg/decomposition.cpp src/linalg/matrix_functions.cpp src/linalg/eigen.cpp src/linalg/matmul.cpp src/linalg/vector.cpp $(CORE_SRC) $(SETS_SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_category: tests/category/test_category.cpp src/category/syntactic.cpp $(CORE_SRC) $(SETS_SRC)
@@ -236,6 +260,15 @@ clean:
 # Pattern rule for benchmarks (benchmarks/<subdir>/<file>.cpp -> benchmarks/<subdir>/<file>)
 # Per-benchmark deps: add a rule below if a benchmark needs sources.
 benchmarks/linalg/bench_vector_simd: benchmarks/linalg/bench_vector_simd.cpp src/linalg/vector.cpp
+	$(CXX) $(BENCH_CXXFLAGS) -o $@ $^
+
+benchmarks/linalg/bench_decomposition: benchmarks/linalg/bench_decomposition.cpp src/linalg/decomposition.cpp src/linalg/eigen.cpp src/linalg/matrix_functions.cpp src/linalg/matmul.cpp src/linalg/vector.cpp
+	$(CXX) $(BENCH_CXXFLAGS) -o $@ $^
+
+benchmarks/linalg/bench_lazy: benchmarks/linalg/bench_lazy.cpp src/linalg/vector.cpp
+	$(CXX) $(BENCH_CXXFLAGS) -o $@ $^
+
+benchmarks/linalg/bench_matmul: benchmarks/linalg/bench_matmul.cpp src/linalg/matmul.cpp src/linalg/vector.cpp
 	$(CXX) $(BENCH_CXXFLAGS) -o $@ $^
 
 benchmarks/numerics/bench_root_newton: benchmarks/numerics/bench_root_newton.cpp src/numerics/root.cpp

@@ -94,6 +94,16 @@ evaluate_value(*parser.parse("{t in {1, 2, 3, 4} | t > 2}")).toString(); // "{3,
   auto m = parse::Parser(linalg::signature()).parse("[[1, 2], [3, 4]] * vec(1, 1)");
   linalg::as_vector(linalg::evaluate_linear(*m));   // (3, 7)
   ```
+  `det(A)`, `inverse(A)` and `solve(A, b)` use the LU decomposition; in C++ they are `linalg::determinant` and so on, in `linalg/decomposition.hpp`, with QR least squares and Cholesky beside them ([architecture](../architecture/linalg.md)).
+  ```cpp
+  linalg::evaluate_linear(*parse::Parser(linalg::signature()).parse("det([[1, 2], [3, 4]])")).as_real();   // -2
+  linalg::solve(linalg::Matrix<double>{{2, 1}, {1, 3}}, linalg::Vector{3, 5});                                // (0.8, 1.4)
+  ```
+  On a matrix, `exp`, `log` and `sqrt` are the matrix functions (`linalg/matrix_functions.hpp`), not entrywise; eigenvalues are in `linalg/eigen.hpp`.
+  ```cpp
+  linalg::evaluate_linear(*parse::Parser(linalg::signature()).parse("exp([[0, 1], [0, 0]])")).toString();   // "[[1, 1], [0, 1]]"
+  linalg::eigenvalues(linalg::Matrix<double>{{0, -1}, {1, 0}});                                              // i, -i
+  ```
 - **Errors:** a bad domain (`1/0`, `log(-1)`) throws `std::invalid_argument`. An unbound variable, or an operator the interpretation doesn't define, throws `std::out_of_range`.
 
 ## 5. Simplifying

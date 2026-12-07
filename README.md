@@ -59,6 +59,7 @@ make example_pde
 - [plans/](plans/): what to do in each module, e.g. [plans/core/plan.md](plans/core/plan.md)
 - [docs/architecture/core.md](docs/architecture/core.md): how the symbolic core is built
 - [docs/architecture/algebra.md](docs/architecture/algebra.md): polynomials
+- [docs/architecture/linalg.md](docs/architecture/linalg.md): matrices and their decompositions
 - [CLAUDE.md](CLAUDE.md): repo conventions (layout, namespaces, SIMD and testing patterns)
 - [docs/architecture/abstract_algebra.md](docs/architecture/abstract_algebra.md): algebraic structure class hierarchy
 - [docs/architecture/sets.md](docs/architecture/sets.md): set class hierarchy

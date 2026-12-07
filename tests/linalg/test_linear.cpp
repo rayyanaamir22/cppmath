@@ -50,6 +50,17 @@ TEST_CASE("the meaning of * and + depends on the operands") {
     CHECK(shown("cross(vec(1, 0, 0), vec(0, 1, 0))") == "vec(0, 0, 1)");
     CHECK(V("1 + 2 * 3").as_real() == 7);
     CHECK(V("[[1, 2]] = [[1, 2]] and vec(1) != vec(2)").as_bool());
+    CHECK(V("det([[1, 2], [3, 4]])").as_real() == doctest::Approx(-2));
+    CHECK(shown("inverse([[2, 0], [0, 4]])") == "[[0.5, 0], [0, 0.25]]");
+    CHECK(shown("solve([[2, 0], [0, 4]], vec(1, 1))") == "vec(0.5, 0.25)");
+    CHECK(V("det(inverse([[1, 2], [3, 4]]) * [[1, 2], [3, 4]])").as_real() == doctest::Approx(1));
+    CHECK_THROWS_AS(V("inverse([[1, 2], [2, 4]])"), std::domain_error);
+    CHECK(shown("exp([[0, 1], [0, 0]])") == "[[1, 1], [0, 1]]");
+    CHECK(shown("sqrt([[4, 0], [0, 9]])") == "[[2, 0], [0, 3]]");
+    CHECK(V("norm(log(exp([[0.5, 0], [0, 0.25]])) * vec(1, 1) - vec(0.5, 0.25)) < 1e-12").as_bool());
+    CHECK(V("exp(0)").as_real() == 1);                                    // reals still mean the real function
+    CHECK_THROWS_AS(V("log([[-1, 0], [0, 1]])"), std::domain_error);
+    CHECK_THROWS_AS(V("det([[1, 2, 3]])"), std::invalid_argument);
 }
 
 TEST_CASE("ill-sorted text is rejected with a position; wrong sizes when evaluated") {

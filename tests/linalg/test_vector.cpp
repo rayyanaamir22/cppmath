@@ -2,6 +2,7 @@
 #include "doctest.h"
 #include "cppmath/linalg/vector.hpp"
 #include <vector>
+#include <cmath>
 #include <stdexcept>
 #include <iostream>
 
@@ -325,3 +326,38 @@ TEST_CASE("Vector SIMD addition and subtraction") {
         CHECK(diff_simd[i] == doctest::Approx(-1.0));
     }
 } 
+// Every SIMD path against the scalar one on lengths 0..17, so every tail length (0 .. 4·lanes − 1) is covered for
+// AVX (4 lanes) and NEON (2 lanes), with and without the 4-pack unrolled part of the dot product.
+TEST_CASE("SIMD paths match the scalar paths on every tail length") {
+    for (size_t n = 0; n <= 17; ++n) {
+        INFO("n = " << n);
+        std::vector<double> x(n), y(n);
+        for (size_t i = 0; i < n; ++i) x[i] = std::sin(1.0 + i) * 3, y[i] = std::cos(2.0 * i) - 0.25;
+        const Vector a(x), b(y);
+        // add and sub are one rounding per element in both paths: exactly equal.
+        CHECK(a.vector_add(b, true) == a.vector_add(b, false));
+        CHECK(a.vector_sub(b, true) == a.vector_sub(b, false));
+        Vector c = a, d = a;
+        c.add_assign(b, true);
+        d.add_assign(b, false);
+        CHECK(c == d);
+        CHECK(c == a + b);
+        c.sub_assign(b, true);
+        d.sub_assign(b, false);
+        CHECK(c == d);
+        // Reductions add in a different order (and fuse multiply-adds): equal to within rounding.
+        const double scalar = a.dot_product(b, false), simd = a.dot_product(b, true);
+        double scale = 0;
+        for (size_t i = 0; i < n; ++i) scale += std::abs(x[i] * y[i]);
+        CHECK(std::abs(scalar - simd) <= 4 * (n + 1) * 2.2e-16 * scale);
+        CHECK(a.magnitude(true) == doctest::Approx(a.magnitude(false)).epsilon(1e-14));
+    }
+    CHECK_THROWS_AS(Vector(3).add_assign(Vector(4), true), std::invalid_argument);
+    CHECK_THROWS_AS(Vector(3).dot_product(Vector(4), true), std::invalid_argument);
+}
+
+TEST_CASE("SIMD dot product on a long vector") {
+    std::vector<double> ones(100003, 1.0), halves(100003, 0.5);
+    CHECK(Vector(ones).dot_product(Vector(halves), true) == 100003 * 0.5);   // exact: every partial sum is representable
+    CHECK(Vector(ones).magnitude(true) == doctest::Approx(std::sqrt(100003.0)));
+}

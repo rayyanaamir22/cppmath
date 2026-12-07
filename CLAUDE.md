@@ -89,12 +89,12 @@ See [docs/architecture/sets.md](docs/architecture/sets.md).
 
 ### SIMD
 
-The reference implementation is `linalg::Vector` in [src/linalg/vector.cpp](src/linalg/vector.cpp):
-- A public method takes a `bool vectorize` flag. The SIMD path runs only if the flag is set **and** the platform macro is defined. A scalar tail loop handles the leftover elements.
-- Guard with `#if defined(__x86_64__) || defined(_M_X64)` / `#include <immintrin.h>`. Always keep a scalar `#else` fallback.
-- Use unaligned loads and stores (`_mm256_loadu_pd`) unless the storage is known to be aligned.
-- Each SIMD path should have a test that checks it matches the scalar path, and a benchmark in `benchmarks/<module>/` that times both.
-- Because development happens on arm64, new SIMD work should add an ARM NEON path (`#if defined(__ARM_NEON)` / `<arm_neon.h>`, `float64x2_t`) alongside AVX. Otherwise the vector path never runs locally.
+New SIMD code goes through the shared helper [include/cppmath/utils/simd.hpp](include/cppmath/utils/simd.hpp); `linalg::Vector` in [src/linalg/vector.cpp](src/linalg/vector.cpp) is the reference user (see [docs/architecture/linalg.md](docs/architecture/linalg.md)):
+- A public method takes a `bool vectorize` flag. The SIMD path runs only if the flag is set **and** SIMD is compiled in (`simd::enabled`). `simd::for_each_pack(n, vectorize, body, tail)` runs the pack body, then the scalar tail on the leftover elements (and on everything when `vectorize` is false).
+- The helper picks the ISA: AVX when `__AVX__` is defined (the benchmarks pass `-mavx` on x86-64), NEON when `__ARM_NEON` is, otherwise a one-lane scalar stand-in. Guard on `__AVX__` rather than `__x86_64__` in any hand-written intrinsics: an x86-64 build without `-mavx` can't compile them.
+- Loads and stores are unaligned unless the storage is known to be aligned.
+- Each SIMD path should have a test that checks it matches the scalar path (within a stated tolerance for reductions, whose summation order differs), and a benchmark in `benchmarks/<module>/` that times both, using `utils/benchmark.hpp` (`measure`, `do_not_optimize`).
+- Development happens on arm64, so NEON is the path that actually runs locally. At `-O3` clang auto-vectorises simple element-wise loops itself; explicit SIMD pays off for reductions and register-tiled kernels, so check the benchmark before claiming a speed-up.
 
 ## Testing
 

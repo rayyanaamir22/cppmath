@@ -18,6 +18,8 @@
 #include "cppmath/core/parse/ParseError.hpp"
 #include "cppmath/core/parse/LatexParser.hpp"
 #include "cppmath/core/parse/Parser.hpp"
+#include "cppmath/linalg/decomposition.hpp"
+#include "cppmath/linalg/eigen.hpp"
 #include "cppmath/linalg/interpretation.hpp"
 #include "cppmath/solve/solve.hpp"
 
@@ -58,6 +60,16 @@ TEST_CASE("the guide's snippets") {
     const linalg::Vector v = linalg::as_vector(linalg::evaluate_linear(*m));
     CHECK(v[0] == 3);
     CHECK(v[1] == 7);
+    CHECK(linalg::evaluate_linear(*parse::Parser(linalg::signature()).parse("det([[1, 2], [3, 4]])")).as_real() ==
+          doctest::Approx(-2));
+    const linalg::Vector sol = linalg::solve(linalg::Matrix<double>{{2, 1}, {1, 3}}, linalg::Vector{3, 5});
+    CHECK(sol[0] == doctest::Approx(0.8));
+    CHECK(sol[1] == doctest::Approx(1.4));
+    CHECK(linalg::evaluate_linear(*parse::Parser(linalg::signature()).parse("exp([[0, 1], [0, 0]])")).toString() ==
+          "[[1, 1], [0, 1]]");
+    const auto eig = linalg::eigenvalues(linalg::Matrix<double>{{0, -1}, {1, 0}});
+    CHECK(std::abs(eig[0] - std::complex<double>(0, 1)) < 1e-12);
+    CHECK(std::abs(eig[1] - std::complex<double>(0, -1)) < 1e-12);
     CHECK_THROWS_AS(evaluate_real(*parser.parse("1/0")), std::invalid_argument);
     CHECK_THROWS_AS(evaluate_real(*parser.parse("y")), std::out_of_range);
 

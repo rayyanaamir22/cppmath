@@ -1,5 +1,6 @@
 #pragma once
 #include "cppmath/calculus/diff.hpp"
+#include "cppmath/core/Steps.hpp"
 #include <string>
 
 /**
@@ -43,12 +44,15 @@ struct LimitResult {
 /**
  * @brief lim f(x) as `var` → `point` from `side`. The point may be any closed expression, `inf` or `-inf` (at ±∞
  *        the side is implied, and `side` is ignored).
+ * @param steps if not null: each rewrite of an indeterminate form and each application of L'Hôpital's rule (with the
+ *        quotient it leads to), the final evaluation, or the numerical estimate. A two-sided limit shows the steps from
+ *        the right, then that both sides agree.
  * @throws std::invalid_argument if f has a free variable other than `var`, or the point is not a closed expression;
  *         std::domain_error if the limit does not exist (the one-sided limits differ, or f oscillates) or could not
  *         be determined.
  */
 LimitResult limit(const core::Expression& f, const std::string& var, const core::Expression& point,
-                  Side side = Side::Both);
+                  Side side = Side::Both, core::StepLog* steps = nullptr);
 
 /**
  * @brief The limit by numerical extrapolation alone, as a double (±infinity for divergence to ±∞).

@@ -61,6 +61,7 @@ make example_pde
 - [docs/architecture/algebra.md](docs/architecture/algebra.md): polynomials
 - [docs/architecture/calculus.md](docs/architecture/calculus.md): derivatives, Taylor polynomials, limits, integrals
 - [docs/architecture/numerics.md](docs/architecture/numerics.md): root finding, quadrature, ODE integrators
+- [docs/architecture/api.md](docs/architecture/api.md): step-by-step answers and the JSON entry point for UIs
 - [docs/architecture/linalg.md](docs/architecture/linalg.md): matrices and their decompositions
 - [CLAUDE.md](CLAUDE.md): repo conventions (layout, namespaces, SIMD and testing patterns)
 - [docs/architecture/abstract_algebra.md](docs/architecture/abstract_algebra.md): algebraic structure class hierarchy

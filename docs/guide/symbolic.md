@@ -352,7 +352,29 @@ diffeq::solve_pde("u_t + u*u_x = 0; u(x, 0) = -x; x in [-1, 1]").shock_time;   /
 - **The answer:** a `PdeSolution` whose `form` is Exact, Implicit, Series or Grid. `evaluate({{"x", 0.3}, {"t", 0.1}})` gives u at a point whatever the form.
 - **Command line:** `./example_pde "u_t = u_xx; u(x, 0) = sin(pi*x); u(0, t) = 0; u(1, t) = 0"`, with `--method lines|cn|exact`, `--points N` and `--to T`.
 
-## 13. Extending
+## 13. Steps, and one entry point for user interfaces
+
+**Steps.** Pass a `core::StepLog` and the engine records its working as a tree of `core::Step { title, latex, detail, substeps }`:
+- to `solve` through `SolveOptions::steps`;
+- to `differentiate`, `antiderivative`, `limit` and `definite_integral` as their last argument.
+
+Titles and details carry inline maths between `$` signs. `core::to_text` prints the tree as an outline, and on the command line `./example_solve --steps "x^2 - 5x + 6 = 0"` does the same.
+
+```cpp
+core::StepLog log;
+solve::SolveOptions options;
+options.steps = &log;
+solve::solve("x^2 - 5x + 6 = 0", options);
+log.steps()[0].title;   // "Factor"
+```
+
+**One entry point.** `api::run(operation, input, options)` (`api/api.hpp`) answers any of `solve`, `simplify`, `derivative`, `integral`, `limit`, `taylor` or `ode`, with the steps. `run_json` does the same with strings, for the web front end. It never throws: errors come back in the response.
+
+```cpp
+api::run("limit", "\\frac{\\sin x}{x}", api::parse_options("{\"point\": \"0\"}")).answer_latex;   // "1"
+```
+
+## 14. Extending
 
 The vocabulary is data, so most extensions need no change to core:
 - **A new operator:** build a `Signature` that `extend`s `Signature::standard()` and `add` the `Operator`. Copy an interpretation and `define` its meaning. To differentiate it, add a rule to a copy of `calculus::DerivativeRules::standard()`.

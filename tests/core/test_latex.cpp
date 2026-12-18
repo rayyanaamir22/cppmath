@@ -116,6 +116,8 @@ TEST_CASE("auto-detection") {
 TEST_CASE("the LaTeX printer") {
     CHECK(latex(*P("1/x = 5")) == "\\frac{1}{x} = 5");
     CHECK(latex(*P("2*x^2 - 3*x + 1")) == "2x^{2} - 3x + 1");
+    CHECK(latex(*P("3 * (1/2)")) == "3 \\cdot \\frac{1}{2}");   // not 3\frac{1}{2}, which reads as the mixed number 3½
+    CHECK(latex(*P("2 * (x/3)")) == "2\\frac{x}{3}");
     CHECK(latex(*P("(x + 1)^2")) == "\\left(x + 1\\right)^{2}");
     CHECK(latex(*P("x*y")) == "x \\cdot y");
     CHECK(latex(*P("2*3")) == "2 \\cdot 3");

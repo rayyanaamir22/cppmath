@@ -1,0 +1,67 @@
+#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
+#include "doctest.h"
+#include "cppmath/api/api.hpp"
+
+using namespace cppmath;
+
+TEST_CASE("every operation answers, with steps") {
+    struct Case { const char* op; const char* input; const char* options; const char* answer; };
+    const Case cases[] = {
+        {"solve", "x^2 - 5x + 6 = 0", "{}", "x = 2 \\quad\\text{or}\\quad x = 3"},
+        {"solve", "\\frac{x+1}{x-2} = 3", "", "x = \\frac{7}{2}"},
+        {"simplify", "x + x + 0*y", "", "2x"},
+        {"derivative", "x^2", "{\"var\": \"x\"}", "2x"},
+        {"integral", "x^2", "{}", "\\frac{x^{3}}{3} + C"},
+        {"integral", "x^2", "{\"lower\": \"0\", \"upper\": 1}", "\\frac{1}{3}"},
+        {"limit", "\\frac{\\sin x}{x}", "{\"point\": \"0\"}", "1"},
+        {"limit", "1/x", "{\"point\": 0, \"side\": \"right\"}", "\\infty"},
+        {"taylor", "exp(x)", "{\"order\": 2}", "1 + x + \\frac{x^{2}}{2}"},
+        {"ode", "y' = y; y(0) = 1", "{}", "y = e^{x}"},
+    };
+    for (const Case& c : cases) {
+        INFO(c.op << ": " << c.input);
+        const api::Response r = api::run(c.op, c.input, api::parse_options(c.options));
+        CHECK(r.ok);
+        CHECK(r.error.empty());
+        CHECK(r.answer_latex == c.answer);
+        CHECK_FALSE(r.input_latex.empty());
+        if (std::string(c.op) != "ode") CHECK_FALSE(r.steps.empty());
+    }
+}
+
+TEST_CASE("failures come back as errors, never exceptions") {
+    api::Response r = api::run("solve", "x^2 = ", {});
+    CHECK_FALSE(r.ok);
+    CHECK_FALSE(r.error.empty());
+    CHECK_FALSE(api::run("frobnicate", "x", {}).ok);
+    CHECK_FALSE(api::run("limit", "1/x", api::parse_options("{\"point\": \"0\"}")).ok);   // the sides differ
+    CHECK(api::run("limit", "1/x", api::parse_options("{\"point\": \"0\"}")).error.find("one-sided") != std::string::npos);
+    CHECK_FALSE(api::run("solve", "   ", {}).ok);
+    CHECK(api::run_json("solve", "x = 1", "{not json").find("\"ok\":false") != std::string::npos);
+}
+
+TEST_CASE("JSON: strings are escaped") {
+    CHECK(api::json_string("a\"b\\c\n") == "\"a\\\"b\\\\c\\n\"");
+    CHECK(api::json_string(std::string("\x01", 1)) == "\"\\u0001\"");
+    CHECK_THROWS_AS(api::parse_options("{\"x\": {\"y\": 1}}"), std::invalid_argument);   // nested objects aren't accepted
+}
+
+TEST_CASE("JSON options: flat values, unknown keys skipped, errors") {
+    const api::Options o = api::parse_options("{\"var\": \"t\", \"order\": 7, \"assumptions\": [\"a > 0\", \"b \\u003e 1\"], \"extra\": [1, 2], \"flag\": true}");
+    CHECK(o.var == "t");
+    CHECK(o.order == 7);
+    REQUIRE(o.assumptions.size() == 2);
+    CHECK(o.assumptions[1] == "b > 1");
+    CHECK(api::parse_options("").order == 5);
+    CHECK_THROWS_AS(api::parse_options("{\"order\": -1}"), std::invalid_argument);
+    CHECK_THROWS_AS(api::parse_options("[1]"), std::invalid_argument);
+    CHECK_THROWS_AS(api::parse_options("{\"var\": \"x\"} extra"), std::invalid_argument);
+}
+
+TEST_CASE("the JSON response has every field, and nested steps") {
+    const std::string json = api::run_json("solve", "x^2 - 5x + 6 = 0", "{}");
+    for (const char* field : {"\"ok\":true", "\"input_latex\":", "\"answer_latex\":", "\"method\":", "\"notes\":[",
+                              "\"steps\":[{\"title\":", "\"substeps\":[{", "\"error\":\"\""})
+        CHECK(json.find(field) != std::string::npos);
+    CHECK(api::operations().size() == 7);
+}

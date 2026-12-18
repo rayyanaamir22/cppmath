@@ -95,6 +95,7 @@ struct IdentitySource {
     std::string pattern;              ///< the equation, in LaTeX
     std::vector<Axis> axes;           ///< one per parameter the cases depend on
     std::vector<IdentityCase> cases;  ///< exhaustive and disjoint over the axes' cells
+    std::string explanation;          ///< one sentence for step-by-step answers, e.g. "Subtract c from both sides"
 };
 
 /**

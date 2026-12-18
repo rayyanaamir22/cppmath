@@ -256,9 +256,13 @@ std::string latex(const Expression& expr) {
                     const std::string left = wrap_operand(kids[0], op, false) ? paren(kids[0].text) : kids[0].text;
                     const std::string right = wrap_operand(kids[1], op, true) ? paren(kids[1].text) : kids[1].text;
                     if (sym == "*") {
-                        // 2x, 2\sqrt{x}: a numeral juxtaposed with what starts with a letter or a command
+                        // 2x, 2\sqrt{x}: a numeral juxtaposed with what starts with a letter or a command; but not with a
+                        // numeric fraction, since 3\frac{1}{2} reads as the mixed number 3½ (2\frac{x}{3} is fine)
+                        const bool numeric_fraction = right.compare(0, 6, "\\frac{") == 0 && right.size() > 6 &&
+                                                      std::isdigit(static_cast<unsigned char>(right[6]));
                         const bool juxtapose = kids[0].number && !wrap_operand(kids[0], op, false) &&
-                                               (std::isalpha(static_cast<unsigned char>(right[0])) || right[0] == '\\');
+                                               (std::isalpha(static_cast<unsigned char>(right[0])) || right[0] == '\\') &&
+                                               !numeric_fraction;
                         return Tex{left + (juxtapose ? "" : " \\cdot ") + right, &op, false, false, false};
                     }
                     const auto it = infix_tex().find(sym);

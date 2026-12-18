@@ -12,6 +12,7 @@
 #include "cppmath/core/Variable.hpp"
 #include "cppmath/utils/format.hpp"
 #include <algorithm>
+#include <optional>
 #include <cmath>
 #include <functional>
 #include <limits>
@@ -233,7 +234,12 @@ public:
     Limiter(const std::string& var, const core::Expression& point, double a, int side)
         : var_(var), point_(point), a_(a), side_(side) {}
 
-    int lhopital = 0;   // how many times L'Hôpital's rule was applied
+    int lhopital = 0;                   // how many times L'Hôpital's rule was applied
+    core::StepLog* log = nullptr;       // where the rewrites and L'Hôpital steps go, if anywhere
+    std::string where;                  // the limit's subscript in LaTeX, e.g. "x \\to 0^{+}"
+
+    // "\lim_{x \to 0} e", for a step.
+    std::string lim(const core::Expression& e) const { return "\\lim_{" + where + "} " + core::step_latex(e); }
 
     Lim of(const core::Expression& e) {
         if (++depth_ > 60) return unknown();   // a rewrite that keeps returning to itself
@@ -284,18 +290,24 @@ private:
         return s;
     }
 
-    Lim lhopital_rule(const core::Expression& num, const core::Expression& den) {
+    Lim lhopital_rule(const core::Expression& num, const core::Expression& den, const char* form) {
         if (++lhopital > 12) return unknown();
         ExprPtr dn = core::combine_like_terms(*differentiate(num, var_));
         ExprPtr dd = core::combine_like_terms(*differentiate(den, var_));
-        return of(*cancel(*dn, *dd));
+        const ExprPtr next = cancel(*dn, *dd);
+        if (log)
+            log->add("Apply L'Hôpital's rule", lim(*next),
+                     std::string("the limit has the form $") + form + "$, so differentiate the numerator and the denominator");
+        return of(*next);
     }
 
     // ∞ − ∞: a − c = (1/c − 1/a) / (1/(a·c)), a 0/0 form.
     Lim difference_of_infinities(const core::Expression& a, const core::Expression& c) {
         ExprPtr numerator = b::sub(reciprocal(c), reciprocal(a));
         ExprPtr denominator = b::mul(reciprocal(a), reciprocal(c));
-        return of(*cancel(*core::simplify(*numerator), *core::simplify(*denominator)));
+        const ExprPtr next = cancel(*core::simplify(*numerator), *core::simplify(*denominator));
+        if (log) log->add("Rewrite as one fraction", lim(*next), "the limit has the form $\\infty - \\infty$");
+        return of(*next);
     }
 
     Lim sum(const core::Expression& a, const core::Expression& c, int sign_c) {   // a + sign_c · c
@@ -309,10 +321,17 @@ private:
             // a − d = a (1 − d/a): if d/a tends to r ≠ 1 the difference is infinite, with the sign of a(1 − r). Only
             // when r = 1 (the terms grow alike) is the finer rewrite to a 0/0 form needed.
             const int saved = lhopital;
-            Lim r = of(*b::div(d->clone(), a.clone()));
+            const std::optional<core::StepLog::Checkpoint> mark = log ? std::optional<core::StepLog::Checkpoint>(log->checkpoint()) : std::nullopt;
+            Lim r;
+            {
+                core::StepLog::Group group(log, "Compare the growth of the terms", lim(*b::div(d->clone(), a.clone())),
+                                           "the limit has the form $\\infty - \\infty$; the ratio of the terms decides which one wins");
+                r = of(*b::div(d->clone(), a.clone()));
+            }
             if (r.kind == Kind::Finite && std::abs(r.value - 1) > 1e-12) return infinite(sa * (r.value < 1 ? 1 : -1));
             if (is_inf(r)) return infinite(inf_sign(r) > 0 ? -sa : sa);   // d dominates: d/a → +∞ since both share a sign
             lhopital = saved;
+            if (log) log->rollback(*mark);   // the terms grow alike: that comparison settles nothing
             return difference_of_infinities(a, *d);
         }
         return infinite(sa ? sa : sc);
@@ -324,11 +343,17 @@ private:
     Lim zero_times_infinity(const core::Expression& u, const core::Expression& v) {
         const bool zero_on_top = !uses(u, "exp") && (uses(u, "log") || uses(u, "atan") || uses(u, "asin"));
         // Built as a plain quotient: cancelling here would turn it straight back into the product.
-        auto attempt = [&](bool top) { return top ? of(*b::div(u.clone(), reciprocal(v))) : of(*b::div(v.clone(), reciprocal(u))); };
+        auto attempt = [&](bool top) {
+            const ExprPtr q = top ? b::div(u.clone(), reciprocal(v)) : b::div(v.clone(), reciprocal(u));
+            if (log) log->add("Rewrite the product as a quotient", lim(*q), "the limit has the form $0 \\cdot \\infty$");
+            return of(*q);
+        };
         const int saved = lhopital;
+        const std::optional<core::StepLog::Checkpoint> mark = log ? std::optional<core::StepLog::Checkpoint>(log->checkpoint()) : std::nullopt;
         Lim r = attempt(zero_on_top);
         if (r.kind == Kind::Unknown) {
             lhopital = saved;
+            if (log) log->rollback(*mark);   // the first quotient led nowhere: its steps go
             r = attempt(!zero_on_top);
         }
         return r;
@@ -349,7 +374,7 @@ private:
     Lim quotient(const core::Expression& u, const core::Expression& v) {
         Lim U = of(u), V = of(v);
         if (U.kind == Kind::Unknown || V.kind == Kind::Unknown) return unknown();
-        if ((zero(U) && zero(V)) || (is_inf(U) && is_inf(V))) return lhopital_rule(u, v);
+        if ((zero(U) && zero(V)) || (is_inf(U) && is_inf(V))) return lhopital_rule(u, v, zero(U) ? "\\frac{0}{0}" : "\\frac{\\infty}{\\infty}");
         if (U.kind == Kind::Finite && V.kind == Kind::Finite && !zero(V))
             return finite(b::div(std::move(U.expr), std::move(V.expr)));
         if (U.kind == Kind::Finite && is_inf(V)) return finite(b::num(0));
@@ -390,7 +415,9 @@ private:
                 return (U.value > 1) == (inf_sign(V) > 0) ? infinite(1) : finite(b::num(0));
         }
         // 1^∞, 0⁰, ∞⁰ and the rest: u^v = exp(v · log u), for u > 0 near the point.
-        return of(*b::exp(b::mul(v.clone(), b::log(u.clone()))));
+        const ExprPtr rewritten = b::exp(b::mul(v.clone(), b::log(u.clone())));
+        if (log) log->add("Rewrite as an exponential", lim(*rewritten), "$u^{v} = e^{v \\ln u}$, and the exponent's limit decides");
+        return of(*rewritten);
     }
 
     // f(u) for a one-argument function: continuous functions pass the limit through; the rest by cases.
@@ -468,13 +495,32 @@ std::string describe(double v) { return std::isinf(v) ? (v > 0 ? "inf" : "-inf")
 
 // One side of the limit of g at a (finite, or ±∞ with s its sign). `alternative`, if given, is the same limit
 // rewritten at 0⁺ (x → 1/x for ±∞), tried symbolically when g itself gives nothing.
+// The subscript of a limit in LaTeX: x \to 0, x \to 0^{+}, x \to \infty.
+std::string subscript(const std::string& var, const core::Expression& point, double a, int s, bool one_sided) {
+    if (std::isinf(a)) return var + " \\to " + (a > 0 ? "\\infty" : "-\\infty");
+    std::string p = core::step_latex(point);
+    // 0^{+}, but \left(\frac{\pi}{2}\right)^{-}: a compound point needs brackets under the side's sign
+    const bool simple = p.find_first_of(" \\{") == std::string::npos;
+    if (one_sided) p = (simple ? p : "\\left(" + p + "\\right)") + "^{" + (s > 0 ? "+" : "-") + "}";
+    return var + " \\to " + p;
+}
+
 Sided one_side(const core::Expression& g, const std::string& var, const core::Expression& point, double a, int s,
-               const core::Expression* alternative = nullptr) {
+               const core::Expression* alternative = nullptr, core::StepLog* log = nullptr, bool one_sided = true) {
     Limiter limiter(var, point, a, s);
+    limiter.log = log;
+    limiter.where = subscript(var, point, a, s, one_sided);
+    const std::optional<core::StepLog::Checkpoint> start = log ? std::optional<core::StepLog::Checkpoint>(log->checkpoint()) : std::nullopt;
     Lim symbolic = limiter.of(g);
     if (symbolic.kind == Kind::Unknown && alternative) {
+        if (log) {
+            log->rollback(*start);
+            log->add("Substitute $" + var + " = \\frac{1}{" + var + "}$", "", "a limit at infinity becomes a limit at $0$ from the right");
+        }
         const ExprPtr origin = b::num(0);   // must outlive the Limiter, which keeps a reference to its point
         Limiter again(var, *origin, 0, 1);
+        again.log = log;
+        again.where = var + " \\to 0^{+}";
         symbolic = again.of(*alternative);
         limiter.lhopital = again.lhopital;
     }
@@ -483,19 +529,40 @@ Sided one_side(const core::Expression& g, const std::string& var, const core::Ex
     const std::string how = limiter.lhopital ? "L'Hôpital's rule (" + std::to_string(limiter.lhopital) +
                                                    (limiter.lhopital == 1 ? " time)" : " times)")
                                              : "limit laws";
+    // The last step: the value, by direct substitution when nothing else was needed.
+    const std::string lim_g = "\\lim_{" + limiter.where + "} " + core::step_latex(g);
+    auto conclude = [&](const core::Expression& value) {
+        if (!log) return;
+        const bool direct = log->checkpoint().size == start->size && limiter.lhopital == 0;
+        log->add(direct ? "Substitute" : "Evaluate", lim_g + " = " + core::step_latex(value),
+                 direct ? "the limit laws: the function is continuous there, or its parts' limits combine" : "");
+    };
     if (symbolic.kind == Kind::Finite) {
         const bool agrees = !sure || (std::isfinite(numeric.value) &&
                                       std::abs(numeric.value - symbolic.value) <= 1e-6 * std::max(1.0, std::abs(symbolic.value)));
-        if (agrees) return {std::move(symbolic.expr), symbolic.value, true, how};
+        if (agrees) {
+            conclude(*symbolic.expr);
+            return {std::move(symbolic.expr), symbolic.value, true, how};
+        }
     } else if (is_inf(symbolic)) {
         const double v = inf_sign(symbolic) > 0 ? inf : -inf;
-        if (!sure || numeric.value == v) return {infinity_expr(v), v, true, how};
+        if (!sure || numeric.value == v) {
+            conclude(*infinity_expr(v));
+            return {infinity_expr(v), v, true, how};
+        }
     }
     // The symbolic route failed, or disagreed with a reliable estimate: the estimate is the answer.
+    if (log) log->rollback(*start);
     if (!sure) throw std::domain_error("limit: no limit found (the values don't settle as the variable approaches the point)");
-    if (std::isinf(numeric.value)) return {infinity_expr(numeric.value), numeric.value, true, "numerical (the values grow without bound)"};
+    if (std::isinf(numeric.value)) {
+        if (log) log->add("Estimate numerically", lim_g + " = " + core::step_latex(*infinity_expr(numeric.value)), "the values grow without bound");
+        return {infinity_expr(numeric.value), numeric.value, true, "numerical (the values grow without bound)"};
+    }
     // Within the estimate's error of 0 is reported as 0 (extrapolation leaves 1e-13 where the limit is 0).
     const double v = std::abs(numeric.value) <= std::max(1e-10, numeric.error) ? 0.0 : numeric.value;
+    if (log)
+        log->add("Estimate numerically", lim_g + " \\approx " + utils::format_number(v),
+                 "no rule applies; the values approaching the point are extrapolated (Richardson)");
     return {b::num(v), v, false, "numerical extrapolation"};
 }
 
@@ -523,26 +590,29 @@ ExprPtr at_infinity(const core::Expression& f, const std::string& var, double si
 }
 } // namespace
 
-LimitResult limit(const core::Expression& f, const std::string& var, const core::Expression& point, Side side) {
+LimitResult limit(const core::Expression& f, const std::string& var, const core::Expression& point, Side side,
+                  core::StepLog* log) {
     require_closed(f, var, &point);
     const double a = point_value(point);
     if (std::isnan(a)) throw std::invalid_argument("limit: the point is not a number");
     if (std::isinf(a)) {
         const ExprPtr g = at_infinity(f, var, a);
-        Sided r = one_side(f, var, point, a, a > 0 ? 1 : -1, g.get());
+        Sided r = one_side(f, var, point, a, a > 0 ? 1 : -1, g.get(), log);
         return {std::move(r.value), r.numeric, r.exact, r.method};
     }
     if (side != Side::Both) {
-        Sided r = one_side(f, var, point, a, side == Side::Right ? 1 : -1);
+        Sided r = one_side(f, var, point, a, side == Side::Right ? 1 : -1, nullptr, log);
         return {std::move(r.value), r.numeric, r.exact, r.method};
     }
-    Sided left = one_side(f, var, point, a, -1), right = one_side(f, var, point, a, 1);
+    // Two-sided: the steps are shown once, without a side; the other side is computed silently and compared.
+    Sided right = one_side(f, var, point, a, 1, nullptr, log, false), left = one_side(f, var, point, a, -1);
     const bool same = std::isinf(left.numeric) || std::isinf(right.numeric)
                           ? left.numeric == right.numeric
                           : std::abs(left.numeric - right.numeric) <= 1e-6 * std::max(1.0, std::abs(right.numeric));
     if (!same)
         throw std::domain_error("limit: the one-sided limits differ (from the left " + describe(left.numeric) +
                                 ", from the right " + describe(right.numeric) + ")");
+    if (log) log->add("Check both sides", "", "the limits from the left and from the right agree");
     Sided& pick = right.exact || !left.exact ? right : left;
     return {std::move(pick.value), pick.numeric, pick.exact, pick.method};
 }

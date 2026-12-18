@@ -18,6 +18,8 @@
 #include "cppmath/core/Variable.hpp"
 #include "cppmath/core/parse/Parser.hpp"
 #include <algorithm>
+#include <memory>
+#include <optional>
 #include <cmath>
 #include <stdexcept>
 
@@ -38,6 +40,42 @@ struct NoRule : std::invalid_argument {
 };
 
 ExprPtr integrate(const Expression& f, const std::string& x, int depth);
+
+// ---- steps ----------------------------------------------------------------------------------------------------------
+// The integrator's strategies call each other recursively, through five functions; rather than thread a parameter
+// through all of them, antiderivative() points this at the caller's log for the duration of the call (and resets it,
+// also on an exception). Null when no steps are wanted.
+thread_local core::StepLog* steps_log = nullptr;
+thread_local bool in_sum = false;   // terms of a sum already under a "term by term" step
+
+// "\int f \, dx", with a sum in brackets.
+std::string tex_integral(const Expression& f, const std::string& x) {
+    const auto* top = dynamic_cast<const core::Apply*>(&f);
+    const bool sum = top && (top->op().name() == "add" || top->op().name() == "sub");
+    const std::string body = core::step_latex(f);
+    return "\\int " + (sum ? "\\left(" + body + "\\right)" : body) + " \\, d" + x;
+}
+// The tidier of simplify's form and the one with like terms gathered (3 x^3 / 3 is x^3).
+std::string tex_tidy(const Expression& F) {
+    ExprPtr plain = core::simplify(F);
+    ExprPtr gathered = core::combine_like_terms(F);
+    return core::step_latex(core::node_count(*gathered) < core::node_count(*plain) ? *gathered : *plain);
+}
+std::string tex_result(const Expression& f, const std::string& x, const Expression& F) {
+    return tex_integral(f, x) + " = " + tex_tidy(F);
+}
+
+// A failed attempt (one substitution among several) leaves no steps.
+struct Attempt {
+    std::optional<core::StepLog::Checkpoint> mark;
+    bool kept = false;
+    Attempt() {
+        if (steps_log) mark = steps_log->checkpoint();
+    }
+    ~Attempt() {
+        if (!kept && steps_log && mark) steps_log->rollback(*mark);
+    }
+};
 
 const core::Apply* as(const Expression& e, const char* name) {
     auto* a = dynamic_cast<const core::Apply*>(&e);
@@ -363,10 +401,18 @@ ExprPtr substitution(const Expression& f, const std::string& x, int depth) {
         const ExprPtr in_t = replace(*q, u, core::Variable(t));
         if (has(*in_t, x)) continue;
         try {
+            Attempt attempt;
+            core::StepLog::Group group(steps_log, "Substitute $" + t + " = " + core::step_latex(u) + "$", "",
+                                       "then $d" + t + " = " + core::step_latex(*du) + " \\, d" + x +
+                                           "$, and the integral becomes $" + tex_integral(*in_t, t) + "$");
             ExprPtr G = integrate(*in_t, t, depth + 1);
             core::Substitution back;
             back.bind(t, u);
-            return back.apply(*G);
+            ExprPtr F = back.apply(*G);
+            group.result(tex_result(f, x, *F));
+            if (steps_log) steps_log->add("Substitute back $" + t + " = " + core::step_latex(u) + "$", tex_tidy(*F));
+            attempt.kept = true;
+            return F;
         } catch (const NoRule&) {
         }
     }
@@ -418,14 +464,24 @@ ExprPtr by_parts(const Expression& f, const std::string& x, int depth) {
         if (trig_exp) {   // ∫ P g = P G - ∫ P' G
             ExprPtr G = table(t, x);
             ExprPtr dP = differentiate(*P, x);
+            core::StepLog::Group group(steps_log, "Integrate by parts", "",
+                                       "with $u = " + core::step_latex(*P) + "$ and $dv = " + core::step_latex(t) + " \\, d" + x +
+                                           "$: $\\int u \\, dv = uv - \\int v \\, du$");
             ExprPtr rest = is_literal(*dP, 0) ? b::num(0) : integrate(*core::simplify(*b::mul(std::move(dP), G->clone())), x, depth + 1);
-            return b::sub(b::mul(P->clone(), std::move(G)), std::move(rest));
+            ExprPtr F = b::sub(b::mul(P->clone(), std::move(G)), std::move(rest));
+            group.result(tex_result(f, x, *F));
+            return F;
         }
         // ∫ P log(u) = Q log(u) - ∫ Q u'/u, with Q = ∫ P
+        core::StepLog::Group group(steps_log, "Integrate by parts", "",
+                                   "with $u = " + core::step_latex(t) + "$ and $dv = " + core::step_latex(*P) + " \\, d" + x +
+                                       "$: $\\int u \\, dv = uv - \\int v \\, du$");
         ExprPtr Q = integrate(*P, x, depth + 1);
         const Expression& u = *static_cast<const core::Apply&>(t).args()[0];
         ExprPtr rest = integrate(*core::simplify(*b::div(b::mul(Q->clone(), differentiate(u, x)), u.clone())), x, depth + 1);
-        return b::sub(b::mul(std::move(Q), t.clone()), std::move(rest));
+        ExprPtr F = b::sub(b::mul(std::move(Q), t.clone()), std::move(rest));
+        group.result(tex_result(f, x, *F));
+        return F;
     }
     return nullptr;
 }
@@ -436,12 +492,42 @@ ExprPtr integrate(const Expression& f_in, const std::string& x, int depth) {
     if (depth > 12) throw NoRule("the integral of " + core::pretty(f_in) + " went too deep");
     const ExprPtr fp = core::simplify(f_in);
     const Expression& f = *fp;
-    if (!has(f, x)) return b::mul(f.clone(), b::var(x));
+    if (!has(f, x)) {
+        ExprPtr F = b::mul(f.clone(), b::var(x));
+        if (steps_log) steps_log->add("Integrate a constant", tex_result(f, x, *F));
+        return F;
+    }
 
-    // 1. linearity
-    if (const auto* a = as(f, "add")) return b::add(integrate(*a->args()[0], x, depth), integrate(*a->args()[1], x, depth));
-    if (const auto* a = as(f, "sub")) return b::sub(integrate(*a->args()[0], x, depth), integrate(*a->args()[1], x, depth));
-    if (const auto* a = as(f, "neg")) return b::neg(integrate(*a->args()[0], x, depth));
+    // 1. linearity: a sum term by term (one step for the whole sum, not one per +)
+    if (as(f, "add") || as(f, "sub")) {
+        const auto* a = static_cast<const core::Apply*>(&f);
+        const bool outer = !in_sum;
+        std::unique_ptr<core::StepLog::Group> group;
+        if (outer) group = std::make_unique<core::StepLog::Group>(steps_log, "Integrate term by term", "", "the integral of a sum is the sum of the integrals");
+        in_sum = true;
+        struct Reset {
+            bool outer;
+            ~Reset() {
+                if (outer) in_sum = false;
+            }
+        } reset{outer};
+        ExprPtr l = integrate(*a->args()[0], x, depth), r = integrate(*a->args()[1], x, depth);
+        ExprPtr F = as(f, "add") ? b::add(std::move(l), std::move(r)) : b::sub(std::move(l), std::move(r));
+        if (group) group->result(tex_result(f, x, *F));
+        return F;
+    }
+    const bool term = in_sum;   // terms of the sum don't make their own sums term by term (a product inside may)
+    in_sum = false;
+    struct Restore {
+        bool value;
+        ~Restore() { in_sum = value; }
+    } restore{term};
+    if (const auto* a = as(f, "neg")) {
+        core::StepLog::Group group(steps_log, "Take the sign out");
+        ExprPtr F = b::neg(integrate(*a->args()[0], x, depth));
+        group.result(tex_result(f, x, *F));
+        return F;
+    }
     if (as(f, "mul") || as(f, "div")) {
         Product p;
         bool gathered = true;
@@ -455,15 +541,29 @@ ExprPtr integrate(const Expression& f_in, const std::string& x, int depth) {
             for (auto& factor : p.factors) (has(*factor.first, x) ? varying : constant).push_back(std::move(factor));
             if (!(p.coefficient == core::Rational(1)) || !constant.empty()) {
                 ExprPtr c = rebuild(p.coefficient, constant);
-                return b::mul(std::move(c), integrate(*rebuild(core::Rational(1), varying), x, depth));
+                const ExprPtr rest = rebuild(core::Rational(1), varying);
+                core::StepLog::Group group(steps_log, "Take the constant out", "",
+                                           "$\\int c f = c \\int f$, with $c = " + core::step_latex(*c) + "$");
+                ExprPtr F = b::mul(std::move(c), integrate(*rest, x, depth));
+                group.result(tex_result(f, x, *F));
+                return F;
             }
         }
     }
     // 2-5
-    if (ExprPtr r = table(f, x)) return r;
+    if (ExprPtr r = table(f, x)) {
+        if (steps_log) steps_log->add("Use a standard integral", tex_result(f, x, *r));
+        return r;
+    }
     std::string unsupported;   // partial fractions may not handle a factor, while substitution still can
     try {
-        if (ExprPtr r = rational(f, x)) return r;
+        if (ExprPtr r = rational(f, x)) {
+            if (steps_log)
+                steps_log->add("Use partial fractions", tex_result(f, x, *r),
+                               "divide out the polynomial part, split the rest over the factors of the denominator, "
+                               "and integrate each fraction");
+            return r;
+        }
     } catch (const NoRule& e) {
         unsupported = e.what();
     }
@@ -475,12 +575,26 @@ ExprPtr integrate(const Expression& f_in, const std::string& x, int depth) {
 
 } // namespace
 
-core::ExprPtr antiderivative(const core::Expression& f, const std::string& var) {
+core::ExprPtr antiderivative(const core::Expression& f, const std::string& var, core::StepLog* steps) {
+    // The log is in effect for this call only (antiderivative can be called again from inside, e.g. by a solver).
+    struct Scope {
+        core::StepLog* saved_log;
+        bool saved_sum;
+        ~Scope() {
+            steps_log = saved_log;
+            in_sum = saved_sum;
+        }
+    } scope{steps_log, in_sum};
+    steps_log = steps;
+    in_sum = false;
     // The shorter of the simplified form and the one with like terms gathered (2 * (1/2 * sin(x^2)) is sin(x^2)).
     const ExprPtr F = integrate(f, var, 0);
     ExprPtr plain = core::simplify(*F);
     ExprPtr gathered = core::combine_like_terms(*F);
-    return core::node_count(*gathered) < core::node_count(*plain) ? std::move(gathered) : std::move(plain);
+    ExprPtr best = core::node_count(*gathered) < core::node_count(*plain) ? std::move(gathered) : std::move(plain);
+    if (steps) steps->add("Simplify", tex_integral(f, var) + " = " + core::step_latex(*best) + " + C",
+                          "and add the constant of integration");
+    return best;
 }
 
 } // namespace calculus

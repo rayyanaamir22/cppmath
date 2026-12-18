@@ -1,4 +1,5 @@
 #pragma once
+#include "cppmath/core/Steps.hpp"
 #include "cppmath/solve/problem.hpp"
 #include "cppmath/solve/solution.hpp"
 #include <string>
@@ -16,6 +17,8 @@ struct SolveOptions {
     Syntax syntax = Syntax::Auto;        ///< which syntax `solve(text)` and the assumptions are read in
     /// Conditions on the parameters, e.g. `"a > 0"`; a case of an identity that contradicts them is left out.
     std::vector<std::string> assumptions;
+    /// If not null, the steps of the solution are recorded here (see `core::StepLog`); recording is off by default.
+    core::StepLog* steps = nullptr;
 };
 
 /**

@@ -33,6 +33,7 @@ _Last reviewed: 2026-12-05._
 | `stats` | descriptive statistics, distributions, regression | stub | [plan](plans/stats/plan.md) | n/a |
 | `solve` | solving equations: exact linear systems and polynomial roots, numerical fallback | active | [plan](plans/solve/plan.md) | [architecture](docs/architecture/solve.md) |
 | `category` | category theory on core: the syntactic category and its functors | early | [plan](plans/category/plan.md) | [architecture](docs/architecture/category.md) |
+| `api` | answers with their working: the step log, steps from the solver and calculus, one JSON entry point for UIs | active | [plan](plans/api/plan.md) | [architecture](docs/architecture/api.md) |
 | `diffeq` | differential equations: ODEs and PDEs in two variables, exact where classical methods apply, numerical otherwise | active | [plan](plans/diffeq/plan.md) | [architecture](docs/architecture/diffeq.md) |
 | `utils` | shared helpers (number formatting; SIMD, comparison, benchmarking next) | support | [plan](plans/utils/plan.md) | n/a |
 
@@ -66,12 +67,17 @@ Work that spans modules, in priority order. Each step names the plan that owns i
 ### 3. Abstract algebra
 Clean-up → polynomial rings (needs [algebra](plans/algebra/plan.md)) → quotient structures and GF(pⁿ) → Sₙ → modules → Galois theory → representations (needs [linalg](plans/linalg/plan.md)) → Lie groups and Lie algebras, starting from the quaternions. See [abstract_algebra](plans/abstract_algebra/plan.md). Category theory is exploratory: see [category](plans/category/plan.md).
 
-### 4. Correctness backlog
+### 4. A GUI (issue #25)
+A Symbolab-style web calculator over the engine:
+- the step-by-step engine work is done in cppmath ([api](plans/api/plan.md));
+- the UI (MathLive input with keyboard tabs, KaTeX answers and collapsible steps, cppmath compiled to WebAssembly) goes in its own repository, `cppmath-ui`, planned in the same file.
+
+### 5. Correctness backlog
 Small fixes worth clearing before building on the modules, each listed in its module's plan:
 - **abstract_algebra:** relative includes and a header cycle; its private copies of primality and modular inverse.
 - **sets:** `FiniteSet::elements` is public and mutable.
 
-### 5. Infrastructure
+### 6. Infrastructure
 - **Build system.** The Makefile is hand-maintained: every new test or `.cpp` needs a manual rule. Options: wildcard rules (`core` already uses `$(wildcard ...)`), or CMake (installed on the dev machine). `make` here is Apple's GNU Make 3.81, so avoid newer GNU Make features.
 - **Documentation upkeep:** the CLAUDE.md documentation rules (Doxygen on every public API, `-Wdocumentation` clean) and the plan/doc split below.
 

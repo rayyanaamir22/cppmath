@@ -1,5 +1,6 @@
 #pragma once
 #include "cppmath/core/Expression.hpp"
+#include "cppmath/core/Steps.hpp"
 #include <string>
 
 namespace cppmath {
@@ -23,10 +24,12 @@ namespace calculus {
  * @code
  *   calculus::antiderivative(*parser.parse("x * exp(x)"), "x");   // x * exp(x) - exp(x)
  * @endcode
+ * @param steps if not null, the rule used at each level is recorded here (term by term, constant out, the table,
+ *        partial fractions, the substitution u = ..., by parts with u and dv), with attempts that failed left out.
  * @throws std::invalid_argument if no rule applies (e^(x^2) has no elementary antiderivative), or for a repeated
  *         irreducible quadratic factor in a denominator, which is not supported yet.
  */
-core::ExprPtr antiderivative(const core::Expression& f, const std::string& var);
+core::ExprPtr antiderivative(const core::Expression& f, const std::string& var, core::StepLog* steps = nullptr);
 
 /** @brief A definite integral and how it was found. */
 struct IntegralResult {
@@ -50,12 +53,13 @@ struct IntegralResult {
  * @code
  *   definite_integral(*parse("x * exp(-x)"), "x", *parse("0"), *parse("inf")).value;   // 1
  * @endcode
+ * @param steps if not null: the antiderivative's steps, the evaluation at the bounds and the numerical check.
  * @throws std::invalid_argument if f has a free variable other than `var`, or a bound is not a closed expression;
  *         std::domain_error if the integral diverges (an infinite limit of F, or a quadrature that doesn't converge,
  *         as for ∫₋₁¹ dx/x²).
  */
 IntegralResult definite_integral(const core::Expression& f, const std::string& var, const core::Expression& a,
-                                 const core::Expression& b);
+                                 const core::Expression& b, core::StepLog* steps = nullptr);
 
 /**
  * @brief The double integral ∫_{ax}^{bx} ∫_{ay}^{by} f dy dx over a rectangle.

@@ -6,6 +6,9 @@
 #include "cppmath/core/Simplify.hpp"
 #include "cppmath/core/Substitution.hpp"
 #include "cppmath/core/Variable.hpp"
+#include "cppmath/core/Printer.hpp"
+#include <map>
+#include <memory>
 #include <algorithm>
 #include <stdexcept>
 
@@ -87,10 +90,51 @@ DerivativeRules build_standard() {
     return r;
 }
 
+// ---- steps: what each rule is called, and its formula --------------------------------------------------------------
+
+struct RuleText {
+    std::string title, formula;
+};
+
+// The rule for an application, as a step: the chain rule is named when the argument isn't the variable itself.
+RuleText rule_text(const core::Apply& a, const std::string& var) {
+    const std::string& n = a.op().name();
+    auto depends = [&](std::size_t i) { return core::contains_variable(*a.args()[i], var); };
+    const bool plain_argument = a.args().size() == 1 && dynamic_cast<const core::Variable*>(a.args()[0].get()) &&
+                                static_cast<const core::Variable&>(*a.args()[0]).name() == var;
+    const std::string chain = plain_argument ? "" : ", with the chain rule";
+    if (n == "add" || n == "sub") return {"Sum rule", "$(u \\pm v)' = u' \\pm v'$: differentiate term by term"};
+    if (n == "neg") return {"Constant multiple rule", "$(-u)' = -u'$"};
+    if (n == "mul") {
+        if (!depends(0) || !depends(1)) return {"Constant multiple rule", "$(c\\,u)' = c\\,u'$"};
+        return {"Product rule", "$(uv)' = u'v + uv'$"};
+    }
+    if (n == "div") {
+        if (!depends(1)) return {"Constant multiple rule", "$\\left(\\frac{u}{c}\\right)' = \\frac{u'}{c}$"};
+        return {"Quotient rule", "$\\left(\\frac{u}{v}\\right)' = \\frac{u'v - uv'}{v^{2}}$"};
+    }
+    if (n == "pow") {
+        if (!depends(1)) return {"Power rule", "$(u^{n})' = n\\,u^{n-1}\\,u'$"};
+        if (!depends(0)) return {"Exponential rule", "$(a^{v})' = a^{v} \\ln a \\; v'$"};
+        return {"General power rule", "$(u^{v})' = u^{v} \\left(v' \\ln u + \\frac{v\\,u'}{u}\\right)$"};
+    }
+    static const std::map<std::string, std::string> functions = {
+        {"sin", "$(\\sin u)' = \\cos u \\cdot u'$"},  {"cos", "$(\\cos u)' = -\\sin u \\cdot u'$"},
+        {"tan", "$(\\tan u)' = \\frac{u'}{\\cos^{2} u}$"}, {"exp", "$(e^{u})' = e^{u} \\cdot u'$"},
+        {"log", "$(\\ln u)' = \\frac{u'}{u}$"},         {"sqrt", "$(\\sqrt{u})' = \\frac{u'}{2\\sqrt{u}}$"},
+        {"asin", "$(\\arcsin u)' = \\frac{u'}{\\sqrt{1 - u^{2}}}$"}, {"acos", "$(\\arccos u)' = -\\frac{u'}{\\sqrt{1 - u^{2}}}$"},
+        {"atan", "$(\\arctan u)' = \\frac{u'}{1 + u^{2}}$"}, {"sinh", "$(\\sinh u)' = \\cosh u \\cdot u'$"},
+        {"cosh", "$(\\cosh u)' = \\sinh u \\cdot u'$"},  {"abs", "$|u|' = \\frac{u}{|u|} \\cdot u'$"}};
+    auto it = functions.find(n);
+    if (it != functions.end()) return {"Derivative of $\\" + (n == "log" ? std::string("ln") : n == "exp" ? std::string("exp") : n == "abs" ? std::string("lvert") : n) + "$" + chain, it->second};
+    return {"Differentiate " + n, ""};
+}
+
 class Differentiator : public core::ExpressionVisitor {
 public:
-    Differentiator(const std::string& var, const DerivativeRules& rules, const Dependencies* deps = nullptr)
-        : var_(var), rules_(rules), deps_(deps) {}
+    Differentiator(const std::string& var, const DerivativeRules& rules, const Dependencies* deps = nullptr,
+                   core::StepLog* log = nullptr, bool in_sum = false)
+        : var_(var), rules_(rules), deps_(deps), log_(log), in_sum_(in_sum) {}
 
     ExprPtr result;
 
@@ -140,10 +184,21 @@ public:
             return;
         }
         const DerivativeRule& rule = rules_.get(a.op().name());   // fail before doing any work
+        // One step per node that depends on var, with its parts' steps nested under it. A sum of several terms is
+        // one "Sum rule" step, not one per binary +, so terms of a sum don't open a group of their own.
+        const bool sum = a.op().name() == "add" || a.op().name() == "sub";
+        std::unique_ptr<core::StepLog::Group> group;
+        if (log_ && core::contains_variable(a, var_) && !(sum && in_sum_)) {
+            const RuleText text = rule_text(a, var_);
+            group = std::make_unique<core::StepLog::Group>(log_, text.title, "", text.formula);
+        }
         std::vector<ExprPtr> d;
         d.reserve(a.args().size());
-        for (const auto& child : a.args()) d.push_back(differentiate_child(*child));
+        for (const auto& child : a.args()) d.push_back(differentiate_child(*child, sum));
         result = rule(RuleContext{a, d, var_});
+        if (group)
+            group->result("\\frac{d}{d" + var_ + "}\\left(" + core::step_latex(a) + "\\right) = " +
+                          core::step_latex(*core::simplify(*result)));
     }
 
     void visit(const core::Bind& bind) override {
@@ -198,8 +253,8 @@ private:
         return b::add(std::move(ends), std::make_unique<core::Bind>(bind.op(), t, std::move(operands)));
     }
 
-    ExprPtr differentiate_child(const core::Expression& e) {
-        Differentiator sub(var_, rules_, deps_);
+    ExprPtr differentiate_child(const core::Expression& e, bool in_sum = false) {
+        Differentiator sub(var_, rules_, deps_, log_, in_sum);
         e.accept(sub);
         return std::move(sub.result);
     }
@@ -207,6 +262,8 @@ private:
     const std::string& var_;
     const DerivativeRules& rules_;
     const Dependencies* deps_;   // nullptr: no unknown functions declared
+    core::StepLog* log_;          // nullptr: no steps recorded
+    bool in_sum_;                 // a term of a sum whose step is already open
 };
 
 } // namespace
@@ -216,8 +273,9 @@ const DerivativeRules& DerivativeRules::standard() {
     return rules;
 }
 
-ExprPtr differentiate(const core::Expression& expr, const std::string& var, const DerivativeRules& rules) {
-    Differentiator d(var, rules);
+ExprPtr differentiate(const core::Expression& expr, const std::string& var, const DerivativeRules& rules,
+                      core::StepLog* steps) {
+    Differentiator d(var, rules, nullptr, steps);
     expr.accept(d);
     return core::simplify(*d.result);
 }

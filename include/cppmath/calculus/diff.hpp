@@ -1,6 +1,7 @@
 #pragma once
 #include "cppmath/core/Apply.hpp"
 #include "cppmath/core/Expression.hpp"
+#include "cppmath/core/Steps.hpp"
 #include <functional>
 #include <map>
 #include <set>
@@ -74,11 +75,13 @@ private:
  * (undefined at 0) and of `sqrt` is `1/(2*sqrt(a))`.
  *
  * @param rules rule table; defaults to `DerivativeRules::standard()`.
+ * @param steps if not null, the rule used at each node that depends on `var` is recorded here, nested as the
+ *        expression is (the sum rule, then the product rule for a term, then the chain rule inside it, ...).
  * @throws std::invalid_argument if an operator has no rule, a binder other than `sum`, `prod` and `integral` is
  *         met, or the bounds of a `sum` or `prod` depend on `var` (it is then not a differentiable function of it).
  */
 core::ExprPtr differentiate(const core::Expression& expr, const std::string& var,
-                            const DerivativeRules& rules = DerivativeRules::standard());
+                            const DerivativeRules& rules = DerivativeRules::standard(), core::StepLog* steps = nullptr);
 
 /// Which unknown functions depend on which variables: {"y", {"x"}} says y is a function of x.
 using Dependencies = std::map<std::string, std::set<std::string>>;

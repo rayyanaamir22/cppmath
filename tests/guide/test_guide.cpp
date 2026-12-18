@@ -3,6 +3,8 @@
 #include "doctest.h"
 #include "cppmath/algebra/expression.hpp"
 #include "cppmath/algebra/factor_rational.hpp"
+#include "cppmath/api/api.hpp"
+#include "cppmath/core/Steps.hpp"
 #include "cppmath/calculus/diff.hpp"
 #include "cppmath/calculus/limit.hpp"
 #include "cppmath/calculus/multivariable.hpp"
@@ -168,6 +170,14 @@ TEST_CASE("the guide's snippets") {
     CHECK(diffeq::solve_pde("u_t + 3*u_x = 0; u(x, 0) = exp(-x^2)").toString() == "u = exp(-(x - 3 * t) ^ 2)");
     CHECK(*diffeq::solve_pde("u_t + u*u_x = 0; u(x, 0) = -x; x in [-1, 1]").shock_time == doctest::Approx(1));
     CHECK(diffeq::parse_pde("y*u_xx + u_yy = 0").pde.classify().type == diffeq::PdeType::Mixed);
+
+    // 13. Steps, and one entry point
+    core::StepLog log;
+    solve::SolveOptions with_steps;
+    with_steps.steps = &log;
+    solve::solve("x^2 - 5x + 6 = 0", with_steps);
+    CHECK(log.steps()[0].title == "Factor");
+    CHECK(api::run("limit", "\\frac{\\sin x}{x}", api::parse_options("{\"point\": \"0\"}")).answer_latex == "1");
 }
 
 

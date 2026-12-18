@@ -44,6 +44,12 @@ core::ExprPtr tidy(const core::Expression& e) {
     return plain;
 }
 
+// A value subtracted reads plainly unless it is negative or compound: 1 - 0, but 1 - (-2), 1 - (a + b).
+std::string bracketed(const std::string& latex) {
+    const bool plain = latex.find_first_of("+- ") == std::string::npos;
+    return plain ? latex : "\\left(" + latex + "\\right)";
+}
+
 struct Exact {
     core::ExprPtr value;
     double numeric;
@@ -52,11 +58,15 @@ struct Exact {
 // F(b⁻) − F(a⁺) for an antiderivative F of f, if there is one. Throws std::domain_error if a limit is infinite (the
 // integral diverges at that end); returns nothing if no antiderivative or limit could be found.
 std::optional<Exact> by_antiderivative(const core::Expression& f, const std::string& var, const core::Expression& a,
-                                       const core::Expression& b) {
+                                       const core::Expression& b, core::StepLog* log = nullptr) {
     core::ExprPtr F;
+    const std::optional<core::StepLog::Checkpoint> mark = log ? std::optional<core::StepLog::Checkpoint>(log->checkpoint()) : std::nullopt;
     try {
-        F = antiderivative(f, var);
+        core::StepLog::Group group(log, "Find an antiderivative");
+        F = antiderivative(f, var, log);
+        group.result("F\\left(" + var + "\\right) = " + core::step_latex(*F));
     } catch (const std::exception&) {
+        if (log) log->rollback(*mark);   // no antiderivative: its partial steps would only confuse
         return std::nullopt;
     }
     LimitResult upper, lower;
@@ -72,12 +82,20 @@ std::optional<Exact> by_antiderivative(const core::Expression& f, const std::str
         throw std::domain_error("definite_integral: the integral diverges (the antiderivative " + F->toString() +
                                 " is infinite at an end)");
     if (!upper.exact || !lower.exact) return std::nullopt;
+    if (log) {
+        // F(b) − F(a), written with the bounds; at an infinite or singular bound these are limits.
+        const bool improper = std::isinf(upper.numeric) || std::isinf(core::evaluate_real(a)) || std::isinf(core::evaluate_real(b));
+        log->add("Evaluate at the bounds",
+                 "F\\left(" + core::step_latex(b) + "\\right) - F\\left(" + core::step_latex(a) + "\\right) = " +
+                     core::step_latex(*upper.value) + " - " + bracketed(core::step_latex(*lower.value)),
+                 improper ? "an infinite bound means a limit of F there" : "the fundamental theorem of calculus");
+    }
     core::ExprPtr value = tidy(*build::sub(std::move(upper.value), std::move(lower.value)));
     return Exact{std::move(value), upper.numeric - lower.numeric};
 }
 
 IntegralResult combine(std::optional<Exact> exact, const std::optional<numerics::QuadratureResult>& numeric,
-                       const char* who) {
+                       const char* who, core::StepLog* log = nullptr) {
     if (!numeric) {
         // Quadrature failed. An exact value can't be trusted then: a singularity inside the interval (where the
         // fundamental theorem doesn't apply) looks just like this.
@@ -87,25 +105,36 @@ IntegralResult combine(std::optional<Exact> exact, const std::optional<numerics:
     }
     if (exact) {
         const double scale = std::max(1.0, std::abs(exact->numeric));
-        if (std::abs(exact->numeric - numeric->value) <= std::max(1e-7, 100 * numeric->error) * scale)
+        if (std::abs(exact->numeric - numeric->value) <= std::max(1e-7, 100 * numeric->error) * scale) {
+            if (log) {
+                log->add("Simplify", core::step_latex(*exact->value));
+                log->add("Check numerically", "\\approx " + utils::format_number(numeric->value),
+                         "adaptive Gauss-Kronrod quadrature agrees");
+            }
             return {std::move(exact->value), exact->numeric, numeric->error, true, "antiderivative, checked by quadrature"};
+        }
     }
+    if (log)
+        log->add("Integrate numerically", "\\approx " + utils::format_number(numeric->value),
+                 exact ? "the antiderivative's value disagreed with quadrature, so the numerical value is given"
+                       : "no elementary antiderivative was found; adaptive Gauss-Kronrod quadrature");
     return {build::num(numeric->value), numeric->value, numeric->error, false, "numerical (Gauss-Kronrod)"};
 }
 } // namespace
 
 IntegralResult definite_integral(const core::Expression& f, const std::string& var, const core::Expression& a,
-                                 const core::Expression& b) {
+                                 const core::Expression& b, core::StepLog* log) {
     require_variables(f, {var}, "definite_integral");
     const double lo = bound_value(a, "definite_integral"), hi = bound_value(b, "definite_integral");
     if (lo == hi) return {build::num(0), 0, 0, true, "empty interval"};
     if (lo > hi) {   // ∫ₐᵇ = −∫ᵇₐ
-        IntegralResult r = definite_integral(f, var, b, a);
+        if (log) log->add("Swap the bounds", "", "the integral from a to b is minus the integral from b to a");
+        IntegralResult r = definite_integral(f, var, b, a, log);
         r.value = tidy(*build::neg(std::move(r.value)));
         r.numeric = -r.numeric;
         return r;
     }
-    std::optional<Exact> exact = by_antiderivative(f, var, a, b);
+    std::optional<Exact> exact = by_antiderivative(f, var, a, b, log);
     std::optional<numerics::QuadratureResult> numeric;
     try {
         numeric = numerics::integrate(
@@ -117,7 +146,7 @@ IntegralResult definite_integral(const core::Expression& f, const std::string& v
             lo, hi);
     } catch (const std::exception&) {
     }
-    return combine(std::move(exact), numeric, "definite_integral");
+    return combine(std::move(exact), numeric, "definite_integral", log);
 }
 
 IntegralResult double_integral(const core::Expression& f, const std::string& x, const core::Expression& ax,

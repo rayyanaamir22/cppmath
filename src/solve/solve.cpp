@@ -19,6 +19,7 @@
 #include "cppmath/core/Printer.hpp"
 #include "cppmath/core/RealInterpretation.hpp"
 #include "cppmath/core/Simplify.hpp"
+#include "cppmath/core/Steps.hpp"
 #include "cppmath/numerics/expression.hpp"
 #include "cppmath/utils/format.hpp"
 #include <algorithm>
@@ -37,6 +38,34 @@ using core::ExprPtr;
 using number_theory::BigInteger;
 using number_theory::BigRational;
 namespace b = core::build;
+using core::StepLog;
+
+// ---- steps: LaTeX for the step log ---------------------------------------------------------------------------
+
+std::string tex(const core::Expression& e) { return core::step_latex(e); }
+std::string tex_eq(const core::Expression& l, const core::Expression& r) { return tex(*b::eq(l.clone(), r.clone())); }
+
+// A polynomial = 0 reads best with a positive leading coefficient (both sides may be negated).
+ExprPtr shown_polynomial(const algebra::RationalPolynomial& p, const std::string& var) {
+    const bool negative = !p.is_zero() && p.leading().sign() < 0;
+    return algebra::to_expression(negative ? p * algebra::RationalPolynomial({BigRational(-1)}) : p, var);
+}
+std::string tex_eq0(const core::Expression& f) { return tex_eq(f, *b::num(0)); }
+
+std::string capitalized(std::string s) {
+    if (!s.empty() && s[0] >= 'a' && s[0] <= 'z') s[0] = static_cast<char>(s[0] - 'a' + 'A');
+    return s;
+}
+
+// "x = 1 \quad\text{or}\quad x = 2", or "x \approx 0.739" for numerical values.
+std::string tex_values(const std::string& var, const std::vector<std::pair<ExprPtr, double>>& values) {
+    std::string out;
+    for (const auto& v : values) {
+        if (!out.empty()) out += " \\quad\\text{or}\\quad ";
+        out += v.first ? tex_eq(*b::var(var), *v.first) : var + " \\approx " + utils::format_number(v.second);
+    }
+    return out.empty() ? "\\text{no real solution}" : out;
+}
 
 // ---- exact numbers as expressions ------------------------------------------------------------------
 
@@ -103,14 +132,39 @@ SolutionSet one_variable(const std::string& var, std::vector<Value> values, std:
 
 // ---- 1. linear systems: Gaussian elimination over ℚ ------------------------------------------------------
 
+// Row i as an equation: a_1 x_1 + ... + a_n x_n = rhs, for the steps.
+ExprPtr row_equation(const std::vector<BigRational>& row, const std::vector<std::string>& vars) {
+    ExprPtr lhs;
+    for (std::size_t j = 0; j < vars.size(); ++j) {
+        const BigRational& c = row[j];
+        if (c.sign() == 0) continue;
+        const BigRational size = c.sign() < 0 ? -c : c;
+        ExprPtr term = size == BigRational(1) ? b::var(vars[j]) : b::mul(rational(size), b::var(vars[j]));
+        if (!lhs) lhs = c.sign() < 0 ? b::neg(std::move(term)) : std::move(term);
+        else lhs = c.sign() < 0 ? b::sub(std::move(lhs), std::move(term)) : b::add(std::move(lhs), std::move(term));
+    }
+    return b::eq(lhs ? std::move(lhs) : b::num(0), rational(row[vars.size()]));
+}
+
+std::string tex_system(const std::vector<std::vector<BigRational>>& rows, const std::vector<std::string>& vars) {
+    std::string out = "\\begin{cases} ";
+    for (std::size_t i = 0; i < rows.size(); ++i) out += (i ? " \\\\ " : "") + tex(*row_equation(rows[i], vars));
+    return out + " \\end{cases}";
+}
+
 SolutionSet linear_system(const std::vector<ExprPtr>& fs, const std::vector<std::string>& vars,
-                          const std::vector<algebra::LinearForm>& forms) {
+                          const std::vector<algebra::LinearForm>& forms, StepLog* log = nullptr) {
     const std::size_t m = fs.size(), n = vars.size();
     // Rows a_1 x_1 + ... + a_n x_n = -c.
     std::vector<std::vector<BigRational>> rows(m, std::vector<BigRational>(n + 1));
     for (std::size_t i = 0; i < m; ++i) {
         for (std::size_t j = 0; j < n; ++j) rows[i][j] = forms[i].coefficients[j];
         rows[i][n] = -forms[i].constant;
+    }
+    const bool single = m == 1 && n == 1;
+    if (log) {
+        if (single) log->add("Collect the terms", tex(*row_equation(rows[0], vars)));
+        else log->add("Write the system", tex_system(rows, vars), "each equation with the unknowns on the left");
     }
     // Reduced row echelon form. Exact arithmetic, so any nonzero pivot is as good as another.
     std::vector<std::size_t> pivot_columns;
@@ -129,6 +183,12 @@ SolutionSet linear_system(const std::vector<ExprPtr>& fs, const std::vector<std:
         }
         pivot_columns.push_back(col);
         ++r;
+        if (log) {
+            if (single) log->add("Divide both sides by $" + tex(*rational(lead)) + "$", tex(*row_equation(rows[0], vars)));
+            else log->add("Eliminate $" + vars[col] + "$ from the other equations", tex_system(rows, vars),
+                          "scale equation " + std::to_string(r) + " so the coefficient of $" + vars[col] +
+                              "$ is 1, then subtract multiples of it from the others");
+        }
     }
     SolutionSet out;
     out.variables = vars;
@@ -171,18 +231,47 @@ SolutionSet linear_system(const std::vector<ExprPtr>& fs, const std::vector<std:
 
 // ---- 2. a polynomial over ℚ: exact roots ------------------------------------------------------------
 
-SolutionSet rational_polynomial(const algebra::RationalPolynomial& p, const std::string& var) {
+// The factors Π g_i^(m_i) as an expression, for the steps (f = 0 is the same as this = 0).
+ExprPtr factored_expression(const algebra::RationalFactorization& f, const std::string& var) {
+    ExprPtr out;
+    for (const auto& factor : f.factors) {
+        ExprPtr g = algebra::to_expression(factor.first, var);
+        if (factor.second > 1) g = b::pow(std::move(g), b::num(factor.second));
+        out = out ? b::mul(std::move(out), std::move(g)) : std::move(g);
+    }
+    // The constant unit is left out: in an equation "= 0" a nonzero constant factor changes nothing.
+    return out ? std::move(out) : rational(f.unit);
+}
+
+SolutionSet rational_polynomial(const algebra::RationalPolynomial& p, const std::string& var, StepLog* log = nullptr) {
     std::vector<Value> values;
     std::vector<std::string> notes;
     bool numeric = false;
-    for (const auto& factor : algebra::factor_rational(p).factors) {
+    const algebra::RationalFactorization factorization = algebra::factor_rational(p);
+    const bool several = factorization.factors.size() > 1 ||
+                         (factorization.factors.size() == 1 && factorization.factors[0].second > 1);
+    if (log && several) log->add("Factor", tex_eq0(*factored_expression(factorization, var)), "over the rationals");
+    for (const auto& factor : factorization.factors) {
         const auto& c = factor.first.coefficients();   // integer coefficients, positive leading
         const unsigned m = factor.second;
+        const std::size_t first_value = values.size();
+        // One group of steps per factor when there are several ("Solve x - 2 = 0").
+        const ExprPtr g = algebra::to_expression(factor.first, var);
+        StepLog::Group group(several ? log : nullptr, "Set a factor to zero", tex_eq0(*g),
+                             several ? "a product is zero when one of its factors is" : "");
         if (factor.first.degree() == 1) {   // a x + b
             values.push_back(exact_value(rational(-c[0] / c[1]), m));
+            if (log) log->add("Isolate $" + var + "$", tex_eq(*b::var(var), *values.back().exact));
         } else if (factor.first.degree() == 2) {   // a x² + b x + c: (-b ± sqrt(Δ)) / (2a)
             const BigInteger a = c[2].numerator(), bb = c[1].numerator(), cc = c[0].numerator();
             const BigInteger disc = bb * bb - BigInteger(4) * a * cc;
+            if (log) {
+                log->add("Use the quadratic formula",
+                         var + " = \\frac{-b \\pm \\sqrt{b^{2} - 4ac}}{2a}",
+                         "with $a = " + a.toString() + "$, $b = " + bb.toString() + "$, $c = " + cc.toString() + "$");
+                log->add("Compute the discriminant", "b^{2} - 4ac = " + disc.toString(),
+                         disc.sign() < 0 ? "it is negative, so there are no real roots" : "");
+            }
             if (disc.sign() < 0) {
                 notes.push_back("the factor " + polynomial_text(factor.first, var) + " has only complex roots");
                 continue;
@@ -199,12 +288,23 @@ SolutionSet rational_polynomial(const algebra::RationalPolynomial& p, const std:
                 ExprPtr root = denominator == BigInteger(1) ? std::move(numerator) : b::div(std::move(numerator), natural(denominator));
                 values.push_back(exact_value(std::move(root), m));
             }
+            if (log) {
+                std::vector<std::pair<ExprPtr, double>> shown;
+                for (std::size_t i = first_value; i < values.size(); ++i) shown.emplace_back(values[i].exact->clone(), 0);
+                log->add("Simplify", tex_values(var, shown));
+            }
         } else {   // no root formula used: numerical roots of this factor, which has no repeated roots
             numeric = true;
             std::vector<double> d;
             for (const auto& k : c) d.push_back(k.to_double());
             const auto roots = algebra::real_roots(algebra::Polynomial<double>(d));
             for (double r : roots) values.push_back(numeric_value(r, m));
+            if (log) {
+                std::vector<std::pair<ExprPtr, double>> shown;
+                for (double r : roots) shown.emplace_back(nullptr, r);
+                log->add("Find the roots numerically", tex_values(var, shown),
+                         "no root formula is used for an irreducible factor of degree " + std::to_string(factor.first.degree()));
+            }
             notes.push_back("the irreducible factor " + polynomial_text(factor.first, var) +
                             " of degree " + std::to_string(factor.first.degree()) + " was solved numerically");
         }
@@ -217,9 +317,14 @@ SolutionSet rational_polynomial(const algebra::RationalPolynomial& p, const std:
 
 // ---- 3. a polynomial with real coefficients -----------------------------------------------------------
 
-SolutionSet real_polynomial(const algebra::Polynomial<double>& p, const std::string& var) {
+SolutionSet real_polynomial(const algebra::Polynomial<double>& p, const std::string& var, StepLog* log = nullptr) {
     std::vector<Value> values;
-    for (const auto& r : algebra::real_roots_with_multiplicity(p)) values.push_back(numeric_value(r.value, r.multiplicity));
+    std::vector<std::pair<ExprPtr, double>> shown;
+    for (const auto& r : algebra::real_roots_with_multiplicity(p)) {
+        values.push_back(numeric_value(r.value, r.multiplicity));
+        shown.emplace_back(nullptr, r.value);
+    }
+    if (log) log->add("Find the roots numerically", tex_values(var, shown), "the coefficients aren't rational");
     SolutionSet out = one_variable(var, std::move(values), "numerical: roots of a polynomial with real coefficients");
     out.notes.push_back("coefficients aren't rational, so the roots are computed numerically");
     return out;
@@ -227,10 +332,18 @@ SolutionSet real_polynomial(const algebra::Polynomial<double>& p, const std::str
 
 // ---- 4. anything else in one variable --------------------------------------------------------------------
 
-SolutionSet numerical(const core::Expression& f, const std::string& var, const SolveOptions& options) {
+SolutionSet numerical(const core::Expression& f, const std::string& var, const SolveOptions& options, StepLog* log = nullptr) {
     std::vector<Value> values;
-    for (double r : numerics::find_roots(f, var, options.search_min, options.search_max, options.samples))
+    std::vector<std::pair<ExprPtr, double>> shown;
+    for (double r : numerics::find_roots(f, var, options.search_min, options.search_max, options.samples)) {
         values.push_back(numeric_value(r, 1));
+        shown.emplace_back(nullptr, r);
+    }
+    if (log)
+        log->add("Solve numerically", tex_values(var, shown),
+                 "no exact method applies: look for sign changes of $" + tex(f) + "$ in $[" +
+                     utils::format_number(options.search_min) + ", " + utils::format_number(options.search_max) +
+                     "]$, and refine each by Brent's method");
     SolutionSet out = one_variable(var, std::move(values),
                                    "numerical: sign changes in [" + utils::format_number(options.search_min) + ", " +
                                        utils::format_number(options.search_max) + "], refined by Brent's method");
@@ -281,7 +394,12 @@ bool at_pole(const Value& v, const std::string& var, const std::vector<ExprPtr>&
     return false;
 }
 
-SolutionSet rational_equation(const algebra::RationalFunction& r, const std::string& var) {
+SolutionSet rational_equation(const algebra::RationalFunction& r, const std::string& var, StepLog* log = nullptr) {
+    if (log && r.denominator.degree() > 0) {
+        log->add("Note the restriction", tex(*b::ne(algebra::to_expression(r.denominator, var), b::num(0))),
+                 "a denominator can't be zero");
+        log->add("Multiply both sides by the denominator", tex_eq0(*shown_polynomial(r.numerator, var)));
+    }
     if (r.numerator.is_zero()) {   // f is 0 wherever it is defined
         SolutionSet out;
         out.variables = {var};
@@ -289,7 +407,7 @@ SolutionSet rational_equation(const algebra::RationalFunction& r, const std::str
         out.method = "exact: rational equation, denominators cleared";
         return out;
     }
-    SolutionSet out = rational_polynomial(r.numerator, var);
+    SolutionSet out = rational_polynomial(r.numerator, var, log);
     out.method = "exact: rational equation, denominators cleared" +
                  std::string(out.is_exact() ? "" : "; numeric for factors of degree 3 or more");
     return out;
@@ -297,7 +415,7 @@ SolutionSet rational_equation(const algebra::RationalFunction& r, const std::str
 
 // A one-variable answer minus the points where the equation, as written, divides by zero. simplify may have
 // cancelled such a division (x/x is 1), so the divisors come from the original equations.
-void drop_poles(SolutionSet& out, const std::vector<Equation>& equations, const std::string& var) {
+void drop_poles(SolutionSet& out, const std::vector<Equation>& equations, const std::string& var, StepLog* log = nullptr) {
     std::vector<ExprPtr> ds;
     for (const auto& e : equations) {
         divisors(*e.lhs, var, ds);
@@ -311,6 +429,9 @@ void drop_poles(SolutionSet& out, const std::vector<Equation>& equations, const 
     std::vector<Point> kept;
     for (auto& p : out.points) {
         const Value& v = p.values.at(var);
+        if (at_pole(v, var, ds) && log)
+            log->add("Discard a value", v.is_exact() ? tex_eq(*b::var(var), *v.exact) : var + " \\approx " + utils::format_number(v.numeric),
+                     "a denominator of the equation is zero there");
         if (at_pole(v, var, ds))
             out.notes.push_back(var + (v.is_exact() ? " = " + core::pretty(*v.exact) : " ≈ " + utils::format_number(v.numeric)) +
                                 " is left out: a denominator is 0 there");
@@ -352,6 +473,7 @@ struct Context {
     std::set<std::string> integer_names;   // the integers introduced so far
     std::vector<std::string> rules;        // identities used, in order, for `method`
     int depth = 0;
+    StepLog* log = nullptr;                // where the steps go, if anywhere
 };
 
 SolutionSet one_equation(const core::Expression& lhs, const core::Expression& rhs, Context& ctx);
@@ -614,6 +736,13 @@ SolutionSet solve_for(const core::Expression& lhs, const core::Expression& rhs, 
 // What case `i` of an identity concludes, with its pattern variables bound.
 SolutionSet conclude(const Identity& id, std::size_t i, const core::Bindings& bound, Context& ctx) {
     const Outcome& outcome = id.source().cases[i].outcome;
+    const std::string title = capitalized(id.source().name), why = id.source().explanation;
+    if (ctx.log) {
+        if (outcome.kind == Outcome::Kind::None) ctx.log->add(title, "\\text{no solution}", why);
+        if (outcome.kind == Outcome::Kind::All) ctx.log->add(title, "\\text{every } " + ctx.var, why);
+        if (outcome.kind == Outcome::Kind::Where)
+            ctx.log->add(title, tex(*core::simplify(*core::instantiate(*id.outcome(i), bound))), why);
+    }
     switch (outcome.kind) {
         case Outcome::Kind::None: return with_kind(Kind::None, ctx.var);
         case Outcome::Kind::Unhandled: throw NotHandled(outcome.text);
@@ -642,10 +771,26 @@ SolutionSet conclude(const Identity& id, std::size_t i, const core::Bindings& bo
     }
     std::vector<const core::Expression*> alternatives;
     split_or(*text, alternatives);
+    if (ctx.log) {   // the equations the identity leads to, each tidied ("x - 3 = 5 - 3" reads as x - 3 = 2)
+        std::string shown;
+        for (const auto* alt : alternatives) {
+            auto* eq = dynamic_cast<const core::Apply*>(alt);
+            const std::string one = eq && eq->args().size() == 2
+                                        ? tex_eq(*tidy(*eq->args()[0]), *tidy(*eq->args()[1]))
+                                        : tex(*alt);
+            shown += (shown.empty() ? "" : " \\quad\\text{or}\\quad ") + one;
+        }
+        std::string detail = why;
+        if (!integer.empty()) detail += (detail.empty() ? "" : "; ") + ("$" + integer + "$ is any integer");
+        ctx.log->add(title, shown, detail);
+    }
     SolutionSet out = with_kind(Kind::None, ctx.var);
     for (const auto* alt : alternatives) {
         auto* eq = dynamic_cast<const core::Apply*>(alt);
         if (!eq || eq->args().size() != 2) throw std::logic_error("identity '" + id.source().name + "': not an equation");
+        // Several alternatives are solved one by one, each under its own heading.
+        StepLog::Group group(alternatives.size() > 1 ? ctx.log : nullptr, "Solve",
+                             tex_eq(*tidy(*eq->args()[0]), *tidy(*eq->args()[1])));
         out = unite(out, solve_for(*eq->args()[0], *eq->args()[1], ctx), ctx.var);
     }
     if (!integer.empty() && (out.kind == Kind::Finite || out.kind == Kind::Cases) &&
@@ -689,6 +834,7 @@ SolutionSet apply_identity(const Identity& id, const core::Bindings& bound, Cont
     SolutionSet out = with_kind(Kind::Cases, ctx.var);
     for (std::size_t i : cases) {
         ExprPtr condition = core::simplify(*core::instantiate(*id.condition(i), bound));
+        StepLog::Group group(ctx.log, "Case", tex(*condition), "the answer depends on the parameters");
         SolutionSet answer;
         const std::set<std::string> taken = ctx.taken;   // branches are separate, so each may call its integer k
         try {
@@ -768,6 +914,10 @@ SolutionSet solve_for(const core::Expression& lhs, const core::Expression& rhs, 
             SolutionSet out = with_kind(Kind::Finite, ctx.var);
             Point p;
             p.values[ctx.var] = value_of(r, ctx);
+            // The unknown stands alone: show the value tidied, if that changes it (ln 8 / ln 2 is 3).
+            const Value& value = p.values[ctx.var];
+            if (ctx.log && value.is_exact() && tex(*value.exact) != tex(r))
+                ctx.log->add("Simplify", tex_eq(*b::var(ctx.var), *value.exact));
             out.points.push_back(std::move(p));
             return out;
         }
@@ -787,7 +937,7 @@ std::string identities_method(const Context& ctx, const SolutionSet& out) {
 }
 
 // Points where the equation as written can't be evaluated (a logarithm of a negative number, ...) are not solutions.
-void drop_undefined(SolutionSet& out, const Equation& eq, const std::string& var) {
+void drop_undefined(SolutionSet& out, const Equation& eq, const std::string& var, StepLog* log = nullptr) {
     if (out.kind != Kind::Finite) return;
     for (const auto& name : eq.variables())
         if (name != var) return;   // with parameters, whether it is defined depends on them
@@ -806,6 +956,7 @@ void drop_undefined(SolutionSet& out, const Equation& eq, const std::string& var
                 undefined = true;
             }
             if (undefined) {
+                if (log) log->add("Discard a value", tex_eq(*b::var(var), *v.exact), "the equation is undefined there");
                 out.notes.push_back(var + " = " + core::pretty(*v.exact) + " is left out: the equation is undefined there");
                 continue;
             }
@@ -895,6 +1046,7 @@ SolutionSet solve(const std::vector<Equation>& equations, const SolveOptions& op
     ctx.options = &options;
     ctx.assumptions = parse_assumptions(options);
     ctx.taken = symbols;
+    ctx.log = options.steps;
 
     if (!parameters.empty()) {   // symbolic parameters: one equation in one unknown, solved by identities
         std::string names;
@@ -907,8 +1059,8 @@ SolutionSet solve(const std::vector<Equation>& equations, const SolveOptions& op
             if (!out) throw NotHandled("no identity applies to it");
             out->variables = vars;
             out->method = identities_method(ctx, *out) + "; " + names + (parameters.size() == 1 ? " is a parameter" : " are parameters");
-            drop_poles(*out, equations, ctx.var);
-            drop_undefined(*out, equations[0], ctx.var);
+            drop_poles(*out, equations, ctx.var, ctx.log);
+            drop_undefined(*out, equations[0], ctx.var, ctx.log);
             return *out;
         } catch (const NotHandled& e) {
             throw std::invalid_argument("can't solve for " + ctx.var + " with parameters (" + names + "): " + e.what());
@@ -923,8 +1075,8 @@ SolutionSet solve(const std::vector<Equation>& equations, const SolveOptions& op
         forms.clear();
     }
     if (forms.size() == fs.size()) {
-        SolutionSet out = linear_system(fs, vars, forms);
-        if (vars.size() == 1) drop_poles(out, equations, vars[0]);
+        SolutionSet out = linear_system(fs, vars, forms, ctx.log);
+        if (vars.size() == 1) drop_poles(out, equations, vars[0], ctx.log);
         return out;
     }
 
@@ -945,8 +1097,8 @@ SolutionSet solve(const std::vector<Equation>& equations, const SolveOptions& op
     }
     ctx.var = vars[0];
     SolutionSet out = one_equation(*equations[0].lhs, *equations[0].rhs, ctx);
-    drop_poles(out, equations, vars[0]);
-    drop_undefined(out, equations[0], ctx.var);
+    drop_poles(out, equations, vars[0], ctx.log);
+    drop_undefined(out, equations[0], ctx.var, ctx.log);
     return out;
 }
 
@@ -957,26 +1109,34 @@ SolutionSet one_equation(const core::Expression& lhs, const core::Expression& rh
     const std::string& var = ctx.var;
     const ExprPtr fp = core::simplify(*b::sub(lhs.clone(), rhs.clone()));
     const core::Expression& f = *fp;
+    StepLog* log = ctx.log;
+    const bool rhs_zero = is_zero_literal(*core::simplify(rhs));
 
     // 2. A polynomial with rational coefficients.
     try {
         const auto p = algebra::to_rational_polynomial(f, var);
         if (p.is_zero()) {
+            if (log) log->add("Simplify", "0 = 0", "the equation holds for every $" + var + "$");
             SolutionSet out = with_kind(Kind::All, var);
             out.method = "exact: the equation holds identically";
             return out;
         }
-        return rational_polynomial(p, var);
+        // The standard form, unless the equation is already written that way.
+        const ExprPtr standard = shown_polynomial(p, var);
+        if (log && !(rhs_zero && core::simplify(lhs)->equals(*standard)))
+            log->add(rhs_zero ? "Expand and collect like terms" : "Move everything to one side", tex_eq0(*standard));
+        return rational_polynomial(p, var, log);
     } catch (const std::invalid_argument&) {
     }
     // 3. A rational equation with rational coefficients.
     try {
-        return rational_equation(algebra::to_rational_function(f, var), var);
+        return rational_equation(algebra::to_rational_function(f, var), var, log);
     } catch (const std::invalid_argument&) {
     }
-    // 4. Identities: isolate the unknown (2^x = 8, sin(x) = 1/2, |2x - 1| = 3).
+    // 4. Identities: isolate the unknown (2^x = 8, sin(x) = 1/2, |2x - 1| = 3). An attempt that fails leaves no steps.
     {
         const std::size_t used = ctx.rules.size();
+        const std::optional<StepLog::Checkpoint> mark = log ? std::optional<StepLog::Checkpoint>(log->checkpoint()) : std::nullopt;
         try {
             if (auto out = by_identities(lhs, rhs, ctx)) {
                 if (ctx.depth == 0) out->method = identities_method(ctx, *out);
@@ -985,15 +1145,19 @@ SolutionSet one_equation(const core::Expression& lhs, const core::Expression& rh
         } catch (const NotHandled&) {
         }
         ctx.rules.resize(used);
+        if (log) log->rollback(*mark);
     }
     // 5. A polynomial with real coefficients.
     try {
         const auto p = algebra::from_expression(f, var);
-        if (!p.is_zero()) return real_polynomial(p, var);
+        if (!p.is_zero()) {
+            if (log && !rhs_zero) log->add("Move everything to one side", tex_eq0(f));
+            return real_polynomial(p, var, log);
+        }
     } catch (const std::invalid_argument&) {
     }
     // 6. Anything else.
-    return numerical(f, var, *ctx.options);
+    return numerical(f, var, *ctx.options, log);
 }
 } // namespace
 

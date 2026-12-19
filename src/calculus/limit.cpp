@@ -566,6 +566,17 @@ Sided one_side(const core::Expression& g, const std::string& var, const core::Ex
     return {b::num(v), v, false, "numerical extrapolation"};
 }
 
+// Whether f is defined anywhere close to a on the side s: sqrt(x) isn't, to the left of 0.
+bool defined_beside(const core::Expression& f, const std::string& var, double a, int s) {
+    for (double h = 1e-2; h > 1e-9; h /= 10) {
+        try {
+            if (!std::isnan(value_at(f, var, a + s * h * std::max(1.0, std::abs(a))))) return true;
+        } catch (const std::exception&) {
+        }
+    }
+    return false;
+}
+
 void require_closed(const core::Expression& f, const std::string& var, const core::Expression* point) {
     for (const auto& v : core::free_variables(f))
         if (v != var) throw std::invalid_argument("limit: the function has another free variable, " + v);
@@ -599,6 +610,15 @@ LimitResult limit(const core::Expression& f, const std::string& var, const core:
         const ExprPtr g = at_infinity(f, var, a);
         Sided r = one_side(f, var, point, a, a > 0 ? 1 : -1, g.get(), log);
         return {std::move(r.value), r.numeric, r.exact, r.method};
+    }
+    const bool on_left = defined_beside(f, var, a, -1), on_right = defined_beside(f, var, a, 1);
+    if (!on_left && !on_right) throw std::domain_error("limit: the function isn't defined near the point");
+    if ((side == Side::Left && !on_left) || (side == Side::Right && !on_right))
+        throw std::domain_error("limit: the function isn't defined on that side of the point");
+    if (side == Side::Both && on_left != on_right) {   // at an end of the domain, the limit is the one from inside it
+        side = on_right ? Side::Right : Side::Left;
+        if (log)
+            log->add(std::string("Approach from the ") + (on_right ? "right" : "left"), "", "the function isn't defined on the other side");
     }
     if (side != Side::Both) {
         Sided r = one_side(f, var, point, a, side == Side::Right ? 1 : -1, nullptr, log);

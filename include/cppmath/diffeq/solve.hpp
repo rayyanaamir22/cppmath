@@ -1,4 +1,5 @@
 #pragma once
+#include "cppmath/core/Steps.hpp"
 #include "cppmath/diffeq/problem.hpp"
 #include "cppmath/diffeq/solution.hpp"
 #include <limits>
@@ -14,6 +15,7 @@ struct OdeOptions {
     numerics::AdaptiveOptions tolerances;  ///< for a numerical answer
     bool allow_numeric = true;             ///< if false, an equation no exact method solves throws instead
     ProblemOptions reading;                ///< how `solve_ode(text)` reads the problem
+    core::StepLog* steps = nullptr;        ///< if not null, the method's steps are recorded here
 };
 
 /**

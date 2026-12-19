@@ -1,6 +1,7 @@
 #include "cppmath/linalg/banded.hpp"
 #include <cmath>
 #include <stdexcept>
+#include <string>
 
 namespace cppmath {
 namespace linalg {

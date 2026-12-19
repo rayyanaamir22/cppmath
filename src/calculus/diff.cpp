@@ -125,8 +125,15 @@ RuleText rule_text(const core::Apply& a, const std::string& var) {
         {"asin", "$(\\arcsin u)' = \\frac{u'}{\\sqrt{1 - u^{2}}}$"}, {"acos", "$(\\arccos u)' = -\\frac{u'}{\\sqrt{1 - u^{2}}}$"},
         {"atan", "$(\\arctan u)' = \\frac{u'}{1 + u^{2}}$"}, {"sinh", "$(\\sinh u)' = \\cosh u \\cdot u'$"},
         {"cosh", "$(\\cosh u)' = \\sinh u \\cdot u'$"},  {"abs", "$|u|' = \\frac{u}{|u|} \\cdot u'$"}};
+    // How each function is written, which isn't always a command of the same name (\\atan doesn't exist).
+    static const std::map<std::string, std::string> written = {
+        {"exp", "e^{u}"}, {"log", "\\ln"}, {"sqrt", "\\sqrt{u}"}, {"abs", "|u|"},
+        {"asin", "\\arcsin"}, {"acos", "\\arccos"}, {"atan", "\\arctan"}};
     auto it = functions.find(n);
-    if (it != functions.end()) return {"Derivative of $\\" + (n == "log" ? std::string("ln") : n == "exp" ? std::string("exp") : n == "abs" ? std::string("lvert") : n) + "$" + chain, it->second};
+    if (it != functions.end()) {
+        auto w = written.find(n);
+        return {"Derivative of $" + (w != written.end() ? w->second : "\\" + n) + "$" + chain, it->second};
+    }
     return {"Differentiate " + n, ""};
 }
 
@@ -275,6 +282,11 @@ const DerivativeRules& DerivativeRules::standard() {
 
 ExprPtr differentiate(const core::Expression& expr, const std::string& var, const DerivativeRules& rules,
                       core::StepLog* steps) {
+    if (steps) {   // rules are recorded at operators, so an expression that is a lone constant or variable says so here
+        const std::string lhs = "\\frac{d}{d" + var + "}\\left(" + core::step_latex(expr) + "\\right) = ";
+        if (!core::contains_variable(expr, var)) steps->add("Constant rule", lhs + "0", "it doesn't depend on $" + var + "$");
+        else if (dynamic_cast<const core::Variable*>(&expr)) steps->add("Derivative of the variable", lhs + "1");
+    }
     Differentiator d(var, rules, nullptr, steps);
     expr.accept(d);
     return core::simplify(*d.result);

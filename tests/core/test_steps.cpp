@@ -5,6 +5,7 @@
 #include "cppmath/calculus/limit.hpp"
 #include "cppmath/core/Steps.hpp"
 #include "cppmath/core/parse/Parser.hpp"
+#include "cppmath/diffeq/solve.hpp"
 #include "cppmath/solve/solve.hpp"
 #include <functional>
 
@@ -133,4 +134,49 @@ TEST_CASE("derivatives, antiderivatives and limits record their rules") {
     CHECK(t.front() == "Find an antiderivative");
     CHECK(has(t, "Evaluate at the bounds"));
     CHECK(t.back() == "Check numerically");
+}
+
+TEST_CASE("derivative titles are valid LaTeX, and constants have a step") {
+    const std::pair<const char*, const char*> titles_for[] = {
+        {"asin(x)", "$\\arcsin$"}, {"acos(x)", "$\\arccos$"}, {"atan(x)", "$\\arctan$"}, {"sqrt(x)", "$\\sqrt{u}$"},
+        {"abs(x)", "$|u|$"}, {"exp(x)", "$e^{u}$"}, {"log(x)", "$\\ln$"}, {"cosh(x)", "$\\cosh$"}};
+    for (const auto& c : titles_for) {
+        core::StepLog d;
+        calculus::differentiate(*P(c.first), "x", calculus::DerivativeRules::standard(), &d);
+        CHECK(d.steps().front().title == std::string("Derivative of ") + c.second);
+    }
+    core::StepLog d;
+    calculus::differentiate(*P("3"), "x", calculus::DerivativeRules::standard(), &d);
+    CHECK(d.steps().front().title == "Constant rule");
+}
+
+TEST_CASE("solve shows the candidates it drops") {
+    const auto steps = solve_steps("sqrt(x) = x - 2");
+    const auto t = titles(steps);
+    CHECK(has(t, "Square both sides"));
+    CHECK(has(t, "Discard a value"));
+}
+
+TEST_CASE("differential equations record their method") {
+    auto ode = [](const char* text) {
+        core::StepLog log;
+        diffeq::OdeOptions o;
+        o.steps = &log;
+        diffeq::solve_ode(text, o);
+        return titles(log.steps());
+    };
+    auto t = ode("y' + 2*y = x; y(0) = 1");
+    CHECK(t.front() == "Write it in the standard form");
+    CHECK(has(t, "Find the integrating factor"));
+    CHECK(has(t, "Find the constants from the conditions"));
+    CHECK(t.back() == "Check by substitution");
+    t = ode("y' = y^2");
+    CHECK(t.front() == "Separate the variables");
+    t = ode("2*x*y + (x^2 + 3*y^2)*y' = 0");
+    CHECK(t.front() == "Check that the equation is exact");
+    t = ode("y'' - 3*y' + 2*y = exp(x)");
+    CHECK(t.front() == "Write the characteristic equation");
+    CHECK(has(t, "Find a particular solution"));
+    t = ode("y'' = -sin(y); y(0) = 1; y'(0) = 0");
+    CHECK(t == std::vector<std::string>{"Integrate numerically"});   // nothing left from the methods that didn't apply
 }

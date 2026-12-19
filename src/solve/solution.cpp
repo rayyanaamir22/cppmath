@@ -34,7 +34,7 @@ bool SolutionSet::is_exact() const {
 std::string SolutionSet::toString() const {
     switch (kind) {
         case Kind::None: return "no solution";
-        case Kind::All: return "every value of " + join(variables) + " is a solution";
+        case Kind::All: return variables.empty() ? "always true" : "every value of " + join(variables) + " is a solution";
         case Kind::Parametric: {
             std::string out = join(free) + (free.size() == 1 ? " free" : " free");
             for (const auto& name : variables)
@@ -85,7 +85,7 @@ std::string latex_names(const std::vector<std::string>& names) {
 std::string SolutionSet::toLatex() const {
     switch (kind) {
         case Kind::None: return "\\text{no solution}";
-        case Kind::All: return "\\text{every } " + latex_names(variables);
+        case Kind::All: return variables.empty() ? "\\text{always true}" : "\\text{every } " + latex_names(variables);
         case Kind::Parametric: {
             std::string out = latex_names(free) + " \\text{ free}";
             for (const auto& name : variables)

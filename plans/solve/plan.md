@@ -1,6 +1,6 @@
 # solve plan
 
-_Last updated 2026-12-09 · status: **active**_
+_Last updated 2026-12-19 · status: **active**_
 
 Solving equations: the last step of the symbolic engine's parse → manipulate → solve pipeline ([PLAN.md](../../PLAN.md) track 1). `solve` reads equations, classifies them, and hands each to the module that can solve it, preferring exact answers. It is a consumer of [core](../core/plan.md), like every module but sets.
 
@@ -31,6 +31,12 @@ How it is built: [docs/architecture/solve.md](../../docs/architecture/solve.md).
 - [ ] **5. Nonlinear systems:** Newton's method with a Jacobian. Both prerequisites are done: `calculus::jacobian` ([calculus](../calculus/plan.md) item 1) and LU ([linalg](../linalg/plan.md) item 5); `example_calculus` already runs Newton's method on a 2 x 2 system.
 - [ ] **6. More domains and formulas:** complex solutions (`algebra::complex_roots`); cubic and quartic formulas in radicals; solving over F_p (enumeration, or `algebra::factor`).
 - [ ] **7. Equations with transcendental structure** (`exp(2x) = 3`, `sin(x) = 1/2`): inverse functions, with periodic families of solutions. In part through [identities](../identities/plan.md): one occurrence of the unknown inside `exp`, `log`, powers, `sin`, `cos`, `tan`, `abs` is isolated exactly. Open: several occurrences (`2^{x} = 3^{x+1}`, `\sin x = \cos x`).
+- [x] **7b. Radicals, absolute values and inverse functions** (found testing the UI): one square root with polynomials (`\sqrt{x} = x - 2`), squared and checked; `\sqrt{u} = \sqrt{v}`; `|u| = v` with the unknown on both sides; `x^{n} = c` in radicals; `\arcsin`, `\arccos`, `\arctan`, `\sinh`, `\cosh` inverted within their ranges.
+- [ ] **8. Substitution:** a polynomial in eˣ, aˣ, sin x, xⁿ, … solved for that, then for x. These are only numerical now: `e^{2x} - 3e^{x} + 2 = 0`, `4^{x} - 2^{x} - 2 = 0`, `2\sin^{2} x - \sin x - 1 = 0`, `x^{4} - x^{2} - 1 = 0`. The periodic ones list some of infinitely many roots.
+- [ ] **9. More radicals:** two or more square roots (`\sqrt{x+1} + \sqrt{x} = 3`), other fractional powers (`x^{2/3} = 4`), and irrational coefficients (`\sqrt{\pi x} = x`).
+- [ ] **10. Logarithm laws:** `\ln x + \ln(x-1) = \ln 2`, by combining the logarithms and checking the domain.
+- [ ] **11. Quotients equal to 0** beyond rational functions: `\frac{\sin x}{x} = 0` from the numerator, dropping the zeros of the denominator. Also `\tanh x = c`, which is read as a quotient.
+- [ ] **12. Recognise exact values among numerical roots:** `x^{x} = 4` finds x ≈ 2; substituting 2 exactly would prove it.
 
 ## Connections
 

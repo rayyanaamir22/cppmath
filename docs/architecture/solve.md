@@ -6,7 +6,7 @@ What to do next: [plans/solve/plan.md](../../plans/solve/plan.md). How to use it
 
 ```
 text --parse_equations--> Equation (lhs, rhs) ... --difference--> f = simplify(lhs - rhs)
-f ... --classify--> linear system | polynomial over Q | rational | identities | real polynomial | other --> SolutionSet
+f ... --classify--> linear system | polynomial over Q | rational | identities | one square root | real polynomial | other --> SolutionSet
 ```
 
 - **Unknowns and parameters:** the unknowns are `SolveOptions::variables`, or every symbol. The exception is a single nonlinear equation with several symbols, which is solved for the one of `x y z t` it contains.
@@ -20,13 +20,18 @@ f ... --classify--> linear system | polynomial over Q | rational | identities | 
 2. **One equation, one unknown, polynomial over ℚ** (`algebra::to_rational_polynomial`): `algebra::factor_rational`, then root by root:
    - **linear factors:** rational roots;
    - **quadratic factors:** (−b ± k√d) / (2a), with the square part k² taken out of the discriminant by trial division and the gcd cancelled. A negative discriminant becomes a note about complex roots.
-   - **degree ≥ 3:** `algebra::real_roots` on that factor, which has no repeated roots, so its numeric roots are reliable; they are marked numeric.
+   - **pure powers** a xⁿ + c: ±|c/a|^(1/n), exactly;
+   - **any other factor of degree ≥ 3:** `algebra::real_roots` on that factor, which has no repeated roots, so its numeric roots are reliable; they are marked numeric.
 
    Since the factorisation is complete, an empty answer is a proof: `None`.
 3. **Rational equation over ℚ** (`algebra::to_rational_function`): the reduced numerator is solved as in step 2.
 4. **Identities** (see below): `2^x = 8`, `sin(x) = 1/2`, `|2x - 1| = 3`. They come after the exact polynomial methods, which find every root, and before the numeric ones.
-5. **Polynomial with real coefficients** (`algebra::from_expression`): `real_roots_with_multiplicity`, numeric.
-6. **Anything else in one unknown:** `numerics::find_roots`.
+5. **One square root** (`radical_equation`): f = A(x) + B(x)√g(x) with A, B, g polynomials over ℚ, as in √x = x − 2.
+   - **The form** is recognised by putting numbers in for √g: f must be linear in it.
+   - **Squaring** B√g = −A gives A² − B²g = 0, solved as in step 2. Its roots are those of A + B√g and of A − B√g, so every solution is among them, and each candidate is substituted back to drop the false ones.
+   - **If A² = B²g identically,** as for √(x²) = x, the answer is the condition −A ≥ 0.
+6. **Polynomial with real coefficients** (`algebra::from_expression`): `real_roots_with_multiplicity`, numeric.
+7. **Anything else in one unknown:** `numerics::find_roots`.
    - It samples for sign changes in the search interval, skipping points where f is undefined, then refines each with Brent's method.
    - It drops sign changes at poles: there |f| stays large instead of reaching rounding level.
    - The kind is `Finite` even when nothing is found, since a search proves nothing.
@@ -34,7 +39,7 @@ f ... --classify--> linear system | polynomial over Q | rational | identities | 
 
 ## Identities
 
-`solve/identities.hpp` holds a rule book of 23 identities, written in LaTeX in `src/solve/rules.cpp`. Each is a pattern equation (`a^{u} = b`), axes for the parameters its cases depend on, and the cases themselves: a condition and an `Outcome` (`solve` equations further, `all`, `none`, `where` a condition, or `unhandled`).
+`solve/identities.hpp` holds a rule book of 31 identities, written in LaTeX in `src/solve/rules.cpp`. Each is a pattern equation (`a^{u} = b`), axes for the parameters its cases depend on, and the cases themselves: a condition and an `Outcome` (`solve` equations further, `all`, `none`, `where` a condition, or `unhandled`).
 
 - **Slots:** the matcher (`core/Match.hpp`) binds pattern variables to subtrees.
   - `u` and `v` must contain the unknown, and every other letter must be free of it, which also decides argument order for `+` and `*`.

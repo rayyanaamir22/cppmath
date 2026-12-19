@@ -267,6 +267,52 @@ ExprPtr exact_sqrt(const Expression& arg) {
     return fraction(Rational(rn, rd));
 }
 
+// base^(p/q) for non-negative rationals, when the q-th root is rational: 4^(3/2) = 8, (8/27)^(1/3) = 2/3, 0^(3/2) = 0.
+ExprPtr exact_power(const Expression& base, const Expression& exponent) {
+    Rational x, y;
+    if (!fraction_value(base, x) || !fraction_value(exponent, y)) return nullptr;
+    if (y.is_integer()) {   // (1/2)^2 = 1/4; whole numbers are folded by the caller
+        if (x.is_integer() || y.num() > 64 || y.num() < -64) return nullptr;
+        try {
+            return fraction(x.pow(y.num()));
+        } catch (const std::exception&) {
+            return nullptr;
+        }
+    }
+    if (x < Rational(0) || y.den() > 64) return nullptr;
+    if (x == Rational(0)) return Rational(0) < y ? number(0) : nullptr;
+    auto root = [&](long long n, long long& r) {   // the exact q-th root, checked in integers
+        r = std::llround(std::pow(static_cast<double>(n), 1.0 / static_cast<double>(y.den())));
+        try {
+            return Rational(r).pow(y.den()) == Rational(n);
+        } catch (const std::exception&) {   // out of range: not a root
+            return false;
+        }
+    };
+    long long rn, rd;
+    if (!root(x.num(), rn) || !root(x.den(), rd)) return nullptr;
+    try {
+        return fraction(Rational(rn, rd).pow(y.num()));
+    } catch (const std::exception&) {
+        return nullptr;
+    }
+}
+
+// exp(e) for e = c log(u), up to a sign: u^c or 1 / u^c; nullptr for anything else.
+ExprPtr exp_of_log(const Expression& e) {
+    if (auto* minus = as_op(e, "neg")) {
+        ExprPtr positive = exp_of_log(*minus->args()[0]);
+        return positive ? simplify(*build::div(number(1), std::move(positive))) : nullptr;
+    }
+    if (auto* l = as_op(e, "log")) return inner(l);
+    if (auto* m = as_op(e, "mul")) {
+        double c;
+        auto* l = as_op(*m->args()[1], "log");
+        if (l && literal_value(*m->args()[0], c)) return simplify(*build::pow(inner(l), m->args()[0]->clone()));
+    }
+    return nullptr;
+}
+
 ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k) {
     if (ExprPtr folded = fold_fractions(op.name(), k)) return folded;
     if (ExprPtr simpler = simplify_logic_and_sets(op.name(), k)) return simpler;
@@ -285,6 +331,9 @@ ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k) {
             // -x = 0 is x = 0 (and the same for !=), which is how conditions on a parameter read best.
             if ((n == "eq" || n == "ne") && lb && b == 0)
                 if (auto* na = as_op(*k[0], "neg")) return make2(n.c_str(), inner(na), std::move(k[1]));
+            if ((n == "lt" || n == "le" || n == "gt" || n == "ge") && lb && b == 0)   // -x >= 0 is x <= 0
+                if (auto* na = as_op(*k[0], "neg"))
+                    return make2(n == "lt" ? "gt" : n == "le" ? "ge" : n == "gt" ? "lt" : "le", inner(na), std::move(k[1]));
             return keep(op, std::move(k));
         }
         const bool r = n == "lt" ? c < 0 : n == "le" ? c <= 0 : n == "gt" ? c > 0 : n == "ge" ? c >= 0 : n == "eq" ? c == 0 : c != 0;
@@ -320,6 +369,9 @@ ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k) {
         if (lb && b == -1) return make1("neg", std::move(k[0]));
         if (la && a == 0 && !(lb && b == 0)) return number(0);                           // 0 / x = 0
         if (!la && k[0]->equals(*k[1])) return number(1);                                      // x / x = 1
+        if (auto* d = as_op(*k[1], "div"))                                                    // a / (1 / b) = a b
+            if (double one; literal_value(*d->args()[0], one) && one == 1)
+                return simplify(*build::mul(std::move(k[0]), d->args()[1]->clone()));
         if (ExprPtr r = exact_log_ratio(*k[0], *k[1])) return r;                               // log(8) / log(2) = 3
         auto* na = as_op(*k[0], "neg");
         auto* nb = as_op(*k[1], "neg");
@@ -332,11 +384,22 @@ ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k) {
         if (la && a == 1) return number(1);
         if (la && lb && b > 0 && b <= 64 && b == std::floor(b)) return fold_to(std::pow(a, b), op, std::move(k));
         if (la && a == 0 && lb && b > 0) return number(0);
+        if (ExprPtr exact = exact_power(*k[0], *k[1])) return exact;                          // 4^(3/2) = 8
+        if (lb && b == 2)
+            if (auto* r = as_op(*k[0], "sqrt")) return inner(r);                               // sqrt(u)^2 = u
     } else if (n == "neg") {
         if (la) return number(-a);                                              // -(3) stays neg(3); -(neg 3) becomes 3
         if (auto* nn = as_op(*k[0], "neg")) return inner(nn);                   // -(-x) = x
     } else if (n == "log" && as_op(*k[0], "e")) {
         return number(1);                                                       // log(e) = 1
+    } else if (n == "log" && as_op(*k[0], "exp")) {
+        return inner(as_op(*k[0], "exp"));                                      // log(exp(u)) = u
+    } else if (ExprPtr power = n == "exp" ? exp_of_log(*k[0]) : nullptr) {
+        return power;                                                           // exp(2 log(u)) = u^2, exp(-log(u)) = 1 / u
+    } else if (n == "exp" && la && a == 1) {
+        return build::euler();                                                  // exp(1) = e
+    } else if (n == "abs" && (as_op(*k[0], "e") || as_op(*k[0], "pi") || as_op(*k[0], "exp") || as_op(*k[0], "abs"))) {
+        return std::move(k[0]);                                                 // |u| = u where u is never negative
     } else if (n == "asin" || n == "acos" || n == "atan") {
         for (const auto& row : inverse_trig_table(n))
             if (row.first->equals(*k[0])) return row.second->clone();

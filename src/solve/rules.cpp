@@ -82,6 +82,17 @@ const std::vector<IdentitySource>& standard_identities() {
           {"(-1)^{n} = 1 \\land b < 0", O::none()}},
          "Take the n-th root of both sides (both signs when n is even)"},
 
+        {"equal square roots", "\\sqrt{u} = \\sqrt{v}", {},
+         {{"", O::solve("u = v", "u \\ge 0")}},
+         "Square both sides; what is under the roots must not be negative"},
+
+        // The n-th root is b^n. For b < 0 the answer depends on whether x^{1/3} means the real cube root, which the
+        // engine (like std::pow) doesn't take of a negative number.
+        {"root of the unknown", "u^{\\frac{1}{n}} = b", {Axis::real("b", {0})},
+         {{"b \\ge 0", O::solve("u = b^{n}")},
+          {"b < 0", O::unhandled("a fractional power is taken to be non-negative")}},
+         "Raise both sides to the n-th power"},
+
         {"square root equals a constant", "\\sqrt{u} = b", {Axis::real("b", {0})},
          {{"b \\ge 0", O::solve("u = b^{2}")},
           {"b < 0", O::none()}},
@@ -96,6 +107,11 @@ const std::vector<IdentitySource>& standard_identities() {
           {"b = 0", O::solve("u = 0")},
           {"b < 0", O::none()}},
          "The quantity inside is the constant or its negative"},
+
+        // |u| = v with the unknown on both sides: v can't be negative.
+        {"absolute value equals an expression", "\\left|u\\right| = v", {},
+         {{"", O::solve("u = v \\lor u = -v", "v \\ge 0")}},
+         "The quantity inside is the other side or its negative, and the other side must not be negative"},
 
         // A product is 0 when a factor is; a solution where the other factor is undefined is dropped later.
         {"zero product", "u v = 0", {},
@@ -122,6 +138,25 @@ const std::vector<IdentitySource>& standard_identities() {
         {"tangent equals a constant", "\\tan u = b", {},
          {{"", O::solve("u = \\arctan b + k\\pi")}},
          "Use the inverse tangent, and the period pi of tangent"},
+
+        // The inverse functions: b must lie in their range, or u = sin(b) would be a false solution.
+        {"arcsine equals a constant", "\\arcsin u = b", {},
+         {{"", O::solve("u = \\sin b", "b \\ge -\\frac{\\pi}{2} \\land b \\le \\frac{\\pi}{2}")}},
+         "Take the sine of both sides; an arcsine lies between $-\\frac{\\pi}{2}$ and $\\frac{\\pi}{2}$"},
+        {"arccosine equals a constant", "\\arccos u = b", {},
+         {{"", O::solve("u = \\cos b", "b \\ge 0 \\land b \\le \\pi")}},
+         "Take the cosine of both sides; an arccosine lies between $0$ and $\\pi$"},
+        {"arctangent equals a constant", "\\arctan u = b", {},
+         {{"", O::solve("u = \\tan b", "b > -\\frac{\\pi}{2} \\land b < \\frac{\\pi}{2}")}},
+         "Take the tangent of both sides; an arctangent lies between $-\\frac{\\pi}{2}$ and $\\frac{\\pi}{2}$"},
+        {"hyperbolic sine equals a constant", "\\sinh u = b", {},
+         {{"", O::solve("u = \\ln\\left(b + \\sqrt{b^{2} + 1}\\right)")}},
+         "Use the inverse hyperbolic sine"},
+        {"hyperbolic cosine equals a constant", "\\cosh u = b", {Axis::real("b", {1})},
+         {{"b > 1", O::solve("u = \\ln\\left(b + \\sqrt{b^{2} - 1}\\right) \\lor u = -\\ln\\left(b + \\sqrt{b^{2} - 1}\\right)")},
+          {"b = 1", O::solve("u = 0")},
+          {"b < 1", O::none()}},
+         "Use the inverse hyperbolic cosine: both signs"},
 
         // ---- isolation moves: undo one operation around the unknown ------------------------------------------------
         {"subtract a term", "u + c = b", {}, {{"", O::solve("u = b - c")}},

@@ -1,6 +1,6 @@
 # diffeq plan
 
-_Last updated 2026-12-05 · status: **active** (first stage done: items 1–6, issue #15)_
+_Last updated 2026-12-19 · status: **active** (first stage done: items 1–6, issue #15)_
 
 Differential equations: ordinary now, partial later. `diffeq` reads a differential equation, classifies it, and solves it exactly where a classical method applies, or numerically otherwise. It is a consumer of [core](../core/plan.md) (the `diff` node), [calculus](../calculus/plan.md) (derivatives and antiderivatives), [numerics](../numerics/plan.md) (integrators), [algebra](../algebra/plan.md) (characteristic polynomials) and [solve](../solve/plan.md) (isolating y, fitting constants).
 
@@ -32,6 +32,9 @@ How it is built: [docs/architecture/diffeq.md](../../docs/architecture/diffeq.md
 - [ ] **10. Lie-group integrators:** Lie–Euler and RKMK for R' = R ω̂(t) on SO(3) and SU(2) through `LieGroup::exp` ([abstract_algebra](../abstract_algebra/plan.md)), which stays on the group where RK45 drifts off it.
 - [ ] **11. Series solutions:** Taylor about ordinary points (`calculus::taylor`, [calculus](../calculus/plan.md) item 3, done), and Frobenius at regular singular points.
 - [ ] **12. Lie point symmetries** *(proposed)*: find a symmetry and reduce the order. This unifies the separable and homogeneous methods.
+- [x] **13. Steps** for every exact method (standard form, integrating factor, separation, exactness, characteristic equation, particular solution, constants) through `OdeOptions::steps`.
+- [ ] **14. Steps for PDEs,** and the fitting of the constants written out equation by equation.
+- [ ] **15. Tidier general solutions:** absorb constants (`y = \sqrt{2(\frac{x^{2}}{2} + C_{1})}` is `\sqrt{x^{2} + C_{1}}`).
 
 ## PDEs
 

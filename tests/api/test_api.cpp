@@ -25,7 +25,7 @@ TEST_CASE("every operation answers, with steps") {
         CHECK(r.error.empty());
         CHECK(r.answer_latex == c.answer);
         CHECK_FALSE(r.input_latex.empty());
-        if (std::string(c.op) != "ode") CHECK_FALSE(r.steps.empty());
+        CHECK_FALSE(r.steps.empty());
     }
 }
 
@@ -64,4 +64,20 @@ TEST_CASE("the JSON response has every field, and nested steps") {
                               "\"steps\":[{\"title\":", "\"substeps\":[{", "\"error\":\"\""})
         CHECK(json.find(field) != std::string::npos);
     CHECK(api::operations().size() == 7);
+}
+
+TEST_CASE("the syntax option decides how text without a command is read") {
+    // Without a backslash or a braced script, text is taken for the plain syntax, where ax is one name.
+    CHECK(api::run("simplify", "ax", {}).answer_latex == "\\operatorname{ax}");
+    CHECK(api::run("simplify", "ax", api::parse_options("{\"syntax\": \"latex\"}")).answer_latex == "a \\cdot x");
+    CHECK(api::run("ode", "y' = -2xy", api::parse_options("{\"syntax\": \"latex\"}")).answer_latex == "y = C_{1} \\cdot e^{-x^{2}}");
+    CHECK_FALSE(api::run("simplify", "x", api::parse_options("{\"syntax\": \"html\"}")).ok);
+}
+
+TEST_CASE("long numerical answers are shortened, and errors lose the function's name") {
+    const api::Response r = api::run("solve", "sin(x) = cos(x)", {});
+    REQUIRE_FALSE(r.notes.empty());
+    CHECK(r.notes[0].find("nearest 0") != std::string::npos);
+    CHECK(r.answer_latex.size() < 600);
+    CHECK(api::run("limit", "1/x", {}).error.rfind("the one-sided limits differ", 0) == 0);
 }

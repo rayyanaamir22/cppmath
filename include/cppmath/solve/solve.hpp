@@ -29,11 +29,15 @@ struct SolveOptions {
  *  1. **Linear** in the unknowns (any number of equations): Gaussian elimination over exact rationals. The answer is
  *     unique, none, every value, or a family with free variables.
  *  2. **One polynomial equation with rational coefficients**: factored over ℚ (`algebra::factor_rational`). Linear and
- *     quadratic factors give exact roots, `(-b ± k sqrt(d)) / (2a)`; a factor of degree 3 or more gives numerical roots.
+ *     quadratic factors give exact roots, `(-b ± k sqrt(d)) / (2a)`; a pure power (`x^3 = 2`)
+ *     gives exact n-th roots; any other factor of degree 3 or more gives numerical roots.
  *  3. **A rational equation with rational coefficients** (`1/x = 5`): denominators are cleared and the numerator solved
  *     as in 2; a root where a denominator of the original equation is 0 is left out, with a note.
- *  4. **A polynomial with other real coefficients** (`pi*x^2 = 1`): numerical roots (`algebra::real_roots`).
- *  5. **Any other equation in one unknown** (`cos(x) = x`): a numerical search for sign changes in
+ *  4. **Identities** (`sin(x) = 1/2`, `|x| = x`): the rule book isolates the unknown, case by case.
+ *  5. **One square root** (`sqrt(x) = x - 2`), with polynomials otherwise: isolated and squared, and the roots of the
+ *     resulting polynomial checked in the original, since squaring can add solutions.
+ *  6. **A polynomial with other real coefficients** (`pi*x^2 = 1`): numerical roots (`algebra::real_roots`).
+ *  7. **Any other equation in one unknown** (`cos(x) = x`): a numerical search for sign changes in
  *     [search_min, search_max], each refined by Brent's method. This can miss roots; `notes` says so.
  *
  * Solutions are real; complex roots of polynomials are mentioned in `notes`, not listed.

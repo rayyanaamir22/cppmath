@@ -30,6 +30,10 @@ struct Options {
     std::string upper;                     ///< integral: the upper bound
     unsigned order = 5;                    ///< taylor: the degree
     std::vector<std::string> assumptions;  ///< solve: conditions on parameters, e.g. `a > 0`
+    /// How to read every text: `latex`, `plain`, or `auto` (the default), which takes text for LaTeX only if it has a
+    /// command or a braced script. A front end that sends LaTeX should say so: `ax + b` is a·x + b in LaTeX, and the
+    /// variable `ax` plus b in the plain syntax.
+    std::string syntax;
 };
 
 /**
@@ -58,7 +62,7 @@ const std::vector<std::string>& operations();
 
 /**
  * @brief Runs one operation on `input` (plain text such as `x^2 - 5x + 6 = 0`, or LaTeX such as
- *        `\frac{x+1}{x-2} = 3`, told apart by `core::parse::looks_like_latex`).
+ *        `\frac{x+1}{x-2} = 3`, told apart by `Options::syntax`).
  *
  * | operation | input | answer |
  * |---|---|---|
@@ -68,7 +72,7 @@ const std::vector<std::string>& operations();
  * | `integral` | an expression | the antiderivative + C; or, with `lower` and `upper`, the definite integral |
  * | `limit` | an expression | `calculus::limit` at `point` from `side`, with L'Hôpital steps |
  * | `taylor` | an expression | `calculus::taylor` about `point` to degree `order` |
- * | `ode` | an ODE and its conditions, `;`-separated | `diffeq::solve_ode` |
+ * | `ode` | an ODE and its conditions, `;`-separated | `diffeq::solve_ode`, with the method's steps |
  *
  * Never throws for bad input: a parse error, an unknown operation, or a problem the engine can't solve comes back
  * as `ok = false` with the message in `error`.

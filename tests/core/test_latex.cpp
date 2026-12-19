@@ -89,6 +89,13 @@ TEST_CASE("LaTeX reads as the same trees as the plain syntax") {
     }
 }
 
+TEST_CASE("sec, csc, cot and tanh are read as quotients") {
+    for (const auto& c : std::vector<std::pair<const char*, const char*>>{
+             {"\\sec x", "1/cos(x)"}, {"\\csc(2x)", "1/sin(2*x)"}, {"\\cot x", "cos(x)/sin(x)"},
+             {"\\tanh x", "sinh(x)/cosh(x)"}, {"\\sec^{2} x", "(1/cos(x))^2"}})
+        CHECK(parse::LatexParser().parse(c.first)->equals(*P(c.second)));
+}
+
 TEST_CASE("LaTeX errors are positioned") {
     CHECK(column("x + \\foo") == 5);                         // unknown command
     CHECK(column("\\frac{1}{x") == 11);                      // unclosed brace

@@ -26,6 +26,7 @@ Titles and details are plain text with inline maths between `$` signs, the conve
 | `calculus::differentiate` | one step per node that depends on the variable, titled by its rule (sum, product, quotient, power, chain), with the formula as detail and `d/dx(part) = result`; a sum is one step, not one per `+` |
 | `calculus::antiderivative` | term by term, constant out, a standard integral, partial fractions, a substitution (and substituting back), by parts with u and dv, then the final form + C |
 | `calculus::limit` | each rewrite of an indeterminate form (0 · ∞ as a quotient, ∞ − ∞ as one fraction, a power as an exponential), each application of L'Hôpital's rule with the quotient it gives, then the evaluation; or the numerical estimate; for a two-sided limit, the check that both sides agree |
+| `diffeq::solve_ode` (`OdeOptions::steps`) | per method: the standard form and integrating factor; the separated variables; the potential of an exact equation; the characteristic equation with its roots' steps nested, and the particular solution; then the constants and the check |
 | `calculus::definite_integral` | the antiderivative's steps nested, F(b) − F(a) (limits at improper bounds), the value, and the numerical check |
 
 Two notes on the instrumentation:
@@ -47,12 +48,13 @@ Two notes on the instrumentation:
 ```
 
 - **Operations:** `solve`, `simplify`, `derivative`, `integral` (definite when given bounds), `limit`, `taylor` and `ode`.
-- **Input:** plain text or LaTeX, told apart by `looks_like_latex`.
-- **Options:** a flat JSON object (`var`, `point`, `side`, `lower`, `upper`, `order`, `assumptions`).
+- **Input:** plain text or LaTeX. The `syntax` option says which. Without it `looks_like_latex` decides, and takes text with no command or braced script for plain: there `ax + b` has one variable called `ax`, so a front end that sends LaTeX should set `"syntax": "latex"`.
+- **Options:** a flat JSON object (`var`, `point`, `side`, `lower`, `upper`, `order`, `assumptions`, `syntax`).
+- **Long numerical answers** (a search of sin x = cos x finds 64 roots) are cut to the 12 nearest 0, with a note.
 - **No exceptions:** `run` catches every error and reports it in `error`, so a UI never has to unwind C++ exceptions across the WebAssembly boundary.
 - **`run_json`:** strings in, JSON out. It is the one function the WebAssembly build exposes.
 - **JSON by hand** (`src/api/json.cpp`): a writer and a reader for flat objects, so the library has no dependency besides doctest.
 
 ## The UI
 
-The web front end lives in its own repository, `cppmath-ui`, with cppmath as a submodule compiled to WebAssembly by Emscripten. It renders `answer_latex` and the steps with KaTeX, and takes input from a MathLive math field with keyboard tabs. Its plan is in [plans/api/plan.md](../../plans/api/plan.md).
+The web front end lives in its own repository, `cppmath-ui`, with cppmath as a submodule compiled to WebAssembly by Emscripten. It renders `answer_latex` and the steps with KaTeX, and takes input from a MathLive math field with keyboard tabs. Its plan is in that repository.

@@ -2,7 +2,8 @@ a.out
 .DS_Store
 .vscode/
 
-# build outputs (Makefile writes binaries to repo root)
+# build outputs (Makefile writes binaries to repo root, objects to build/)
+/build*/
 test_*
 !tests/**/test_*.cpp
 /example_*

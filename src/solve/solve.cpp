@@ -60,7 +60,10 @@ std::string capitalized(std::string s) {
 // "x = 1 \quad\text{or}\quad x = 2", or "x \approx 0.739" for numerical values.
 std::string tex_values(const std::string& var, const std::vector<std::pair<ExprPtr, double>>& values) {
     std::string out;
-    for (const auto& v : values) {
+    constexpr std::size_t most = 12;   // a search of sin x = cos x finds 64 roots: show the first few
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        const auto& v = values[i];
+        if (i == most) return out + " \\quad\\text{or}\\quad \\dots";
         if (!out.empty()) out += " \\quad\\text{or}\\quad ";
         out += v.first ? tex_eq(*b::var(var), *v.first) : var + " \\approx " + utils::format_number(v.second);
     }
@@ -293,6 +296,23 @@ SolutionSet rational_polynomial(const algebra::RationalPolynomial& p, const std:
                 for (std::size_t i = first_value; i < values.size(); ++i) shown.emplace_back(values[i].exact->clone(), 0);
                 log->add("Simplify", tex_values(var, shown));
             }
+        } else if (std::all_of(c.begin() + 1, c.end() - 1, [](const BigRational& k) { return k.sign() == 0; })) {
+            // a x^n + c, a pure power: x^n = -c/a, so the real roots are ±|c/a|^(1/n)
+            const BigRational q = -c.front() / c.back();
+            const std::ptrdiff_t n = factor.first.degree();
+            if (log) log->add("Isolate the power", tex_eq(*b::pow(b::var(var), b::num(static_cast<double>(n))), *rational(q)));
+            if (q.sign() < 0 && n % 2 == 0) {
+                notes.push_back("the factor " + polynomial_text(factor.first, var) + " has only complex roots");
+                continue;
+            }
+            const ExprPtr root = b::pow(rational(q.sign() < 0 ? -q : q), b::div(b::num(1), b::num(static_cast<double>(n))));
+            if (n % 2 == 0 || q.sign() < 0) values.push_back(exact_value(b::neg(root->clone()), m));
+            if (n % 2 == 0 || q.sign() > 0) values.push_back(exact_value(root->clone(), m));
+            if (log) {
+                std::vector<std::pair<ExprPtr, double>> shown;
+                for (std::size_t i = first_value; i < values.size(); ++i) shown.emplace_back(values[i].exact->clone(), 0);
+                log->add("Take the root of both sides", tex_values(var, shown), n % 2 == 0 ? "both signs, since the power is even" : "");
+            }
         } else {   // no root formula used: numerical roots of this factor, which has no repeated roots
             numeric = true;
             std::vector<double> d;
@@ -441,6 +461,92 @@ void drop_poles(SolutionSet& out, const std::vector<Equation>& equations, const 
                         out.method.find("factored") != std::string::npos;
     out.points = std::move(kept);
     if (out.points.empty() && proven) out.kind = Kind::None;
+}
+
+// ---- equations with one square root ------------------------------------------------------------------------------
+
+// Every distinct sqrt(...) in e whose argument has the unknown.
+void square_roots(const core::Expression& e, const std::string& var, std::vector<const core::Expression*>& out) {
+    auto* a = dynamic_cast<const core::Apply*>(&e);
+    if (!a) return;
+    if (a->op().name() == "sqrt" && core::contains_variable(e, var) &&
+        std::none_of(out.begin(), out.end(), [&](const core::Expression* seen) { return seen->equals(e); }))
+        out.push_back(&e);
+    for (const auto& k : a->args()) square_roots(*k, var, out);
+}
+
+ExprPtr replaced(const core::Expression& e, const core::Expression& target, const core::Expression& with) {
+    if (e.equals(target)) return with.clone();
+    auto* a = dynamic_cast<const core::Apply*>(&e);
+    if (!a) return e.clone();
+    std::vector<ExprPtr> args;
+    for (const auto& k : a->args()) args.push_back(replaced(*k, target, with));
+    return std::make_unique<core::Apply>(a->op(), std::move(args));
+}
+
+// f = 0 of the form A(x) + B(x) sqrt(g(x)) = 0 with rational polynomials: sqrt(x) = x - 2. Squaring B sqrt(g) = -A gives
+// the polynomial equation A² - B² g = 0, whose roots are those of A ± B sqrt(g) = 0; the ones for the wrong sign are
+// found by substituting, and dropped. Nothing is lost, so the answer is complete. nullopt for any other form.
+std::optional<SolutionSet> radical_equation(const core::Expression& f, const std::string& var, StepLog* log) {
+    std::vector<const core::Expression*> roots;
+    square_roots(f, var, roots);
+    if (roots.size() != 1) return std::nullopt;
+    algebra::RationalPolynomial A, B, g;
+    try {
+        // f at sqrt(g) = t is A + B t exactly if its values at t = 0, 1 fit those at t = 2, 3, 5.
+        auto at = [&](double t) { return algebra::to_rational_polynomial(*core::simplify(*replaced(f, *roots[0], *b::num(t))), var); };
+        g = algebra::to_rational_polynomial(*static_cast<const core::Apply&>(*roots[0]).args()[0], var);
+        A = at(0);
+        B = at(1) - A;
+        for (long long t : {2, 3, 5})
+            if (!(at(static_cast<double>(t)) == A + B * algebra::RationalPolynomial({BigRational(t)}))) return std::nullopt;
+    } catch (const std::invalid_argument&) {
+        return std::nullopt;
+    }
+    if (B.is_zero()) return std::nullopt;
+    const algebra::RationalPolynomial minus({BigRational(-1)});
+    if (B.leading().sign() < 0) A = A * minus, B = B * minus;   // so the root stands with a positive coefficient
+    const algebra::RationalPolynomial squared = A * A - B * B * g;
+    const ExprPtr a = algebra::to_expression(A, var), coefficient = algebra::to_expression(B, var);
+    const ExprPtr other = algebra::to_expression(A * minus, var);
+    if (log) {
+        log->add("Isolate the square root", tex_eq(*core::simplify(*b::mul(coefficient->clone(), roots[0]->clone())), *other));
+        log->add("Square both sides", tex_eq(*algebra::to_expression(B * B * g, var), *algebra::to_expression(A * A, var)),
+                 "this can add solutions, so each one is checked at the end");
+    }
+    if (squared.is_zero()) {   // |A| = B sqrt(g) everywhere: the solutions are where the signs agree
+        if (B.degree() > 0) return std::nullopt;
+        SolutionSet out;
+        out.variables = {var};
+        out.kind = Kind::Condition;
+        out.condition = ExprRef(b::ge(other->clone(), b::num(0)));
+        out.method = "exact: one square root, squared";
+        if (log) log->add("Keep the sign", tex(*out.condition), "a square root is never negative");
+        return out;
+    }
+    if (log) log->add("Move everything to one side", tex_eq0(*shown_polynomial(squared, var)));
+    SolutionSet out = rational_polynomial(squared, var, log);
+    std::vector<Point> kept;
+    for (auto& p : out.points) {
+        Value& v = p.values.at(var);
+        core::Environment<double> env;
+        env.bind(var, v.numeric);
+        const double under = core::evaluate_real(*algebra::to_expression(g, var), env);
+        const double left = core::evaluate_real(*coefficient, env) * std::sqrt(std::max(0.0, under)), right = core::evaluate_real(*other, env);
+        const std::string shown = v.is_exact() ? tex_eq(*b::var(var), *v.exact) : var + " \\approx " + utils::format_number(v.numeric);
+        const bool holds = under >= -1e-9 && std::fabs(left - right) <= 1e-7 * (1 + std::fabs(left) + std::fabs(right));
+        if (log)
+            log->add(holds ? "Check" : "Discard a value", shown,
+                     holds ? "it satisfies the original equation" : "it comes from squaring, and doesn't satisfy the original equation");
+        if (!holds) continue;
+        v.multiplicity = 1;   // of the squared equation, not of this one
+        kept.push_back(std::move(p));
+    }
+    out.points = std::move(kept);
+    out.kind = out.points.empty() ? Kind::None : Kind::Finite;
+    out.notes.clear();
+    out.method = std::string(out.is_exact() ? "exact" : "partly numeric") + ": one square root, squared, and the solutions checked";
+    return out;
 }
 
 bool constant_zero(const core::Expression& f) {
@@ -796,12 +902,23 @@ SolutionSet conclude(const Identity& id, std::size_t i, const core::Bindings& bo
     if (!integer.empty() && (out.kind == Kind::Finite || out.kind == Kind::Cases) &&
         std::find(out.integers.begin(), out.integers.end(), integer) == out.integers.end())
         out.integers.push_back(integer);
+    if (id.requirement(i) && out.kind == Kind::All) {   // |x| = x: x = x always holds, so all that is left is x >= 0
+        out = with_kind(Kind::Condition, ctx.var);
+        out.condition = core::simplify(*core::instantiate(*id.requirement(i), bound));
+        if (ctx.log) ctx.log->add("Keep the condition", tex(*out.condition));
+        return out;
+    }
     if (id.requirement(i) && out.kind == Kind::Finite) {
         const ExprPtr require = core::instantiate(*id.requirement(i), bound);
         std::vector<Point> kept;
         for (auto& p : out.points) {
             const auto ok = decide(*require, ctx.var, p.values.at(ctx.var));
-            if (ok == false) continue;
+            if (ok == false) {
+                const Value& v = p.values.at(ctx.var);
+                if (ctx.log && v.is_exact())
+                    ctx.log->add("Discard a value", tex_eq(*b::var(ctx.var), *v.exact), "it doesn't meet $" + tex(*require) + "$");
+                continue;
+            }
             if (!ok) out.notes.push_back("provided " + core::pretty(*require));
             kept.push_back(std::move(p));
         }
@@ -888,7 +1005,8 @@ std::optional<SolutionSet> by_identities(const core::Expression& lhs_in, const c
     } leave{ctx.depth};
 
     if (auto r = try_rules(*lhs, *rhs, ctx)) return r;
-    if (in_rhs) {   // the unknown on both sides, and no two-sided identity: try lhs - rhs = 0
+    if (in_rhs) {   // the unknown on both sides: try the sides swapped (x = |x|), then lhs - rhs = 0
+        if (auto r = try_rules(*rhs, *lhs, ctx)) return r;
         const ExprPtr f = core::simplify(*b::sub(lhs->clone(), rhs->clone()));
         const ExprPtr zero = b::num(0);
         if (auto r = try_rules(*f, *zero, ctx)) return r;
@@ -1147,7 +1265,9 @@ SolutionSet one_equation(const core::Expression& lhs, const core::Expression& rh
         ctx.rules.resize(used);
         if (log) log->rollback(*mark);
     }
-    // 5. A polynomial with real coefficients.
+    // 5. One square root: isolate it and square.
+    if (auto out = radical_equation(f, var, log)) return *out;
+    // 6. A polynomial with real coefficients.
     try {
         const auto p = algebra::from_expression(f, var);
         if (!p.is_zero()) {
@@ -1156,7 +1276,7 @@ SolutionSet one_equation(const core::Expression& lhs, const core::Expression& rh
         }
     } catch (const std::invalid_argument&) {
     }
-    // 6. Anything else.
+    // 7. Anything else.
     return numerical(f, var, *ctx.options, log);
 }
 } // namespace

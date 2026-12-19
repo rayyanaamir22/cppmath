@@ -1,6 +1,6 @@
 # calculus plan
 
-_Last updated 2026-12-07 · status: **active** · roadmap items 1–7 and 9 done_
+_Last updated 2026-12-19 · status: **active** · roadmap items 1–7 and 9 done_
 
 Calculus on symbolic expressions: derivatives (one and several variables), antiderivatives, Taylor polynomials and limits. It is the main consumer of [core](../core/plan.md)'s AST, and the "manipulate" step of the root plan's parse → manipulate → solve pipeline.
 
@@ -30,8 +30,10 @@ How it is built: [docs/architecture/calculus.md](../../docs/architecture/calculu
 - [x] **3. Taylor polynomials** (`taylor.hpp`): `taylor`, `taylor_coefficients`, `taylor_polynomial`, with exact coefficients (simplify now knows sin and cos at multiples of π/6 and π/4).
 - [x] **4. Limits** (`limit.hpp`): numerical by Richardson extrapolation, and symbolic by the limit laws and L'Hôpital's rule (0/0, ∞/∞, 0·∞, ∞−∞, 1^∞, 0⁰, ∞⁰), each symbolic answer checked against the numerical one.
 - [ ] **8. Series arithmetic** *(proposed)*: truncated power series as coefficient lists (add, multiply, divide, compose with exp, log, sin), so long Taylor series cost O(n²) instead of exponential repeated differentiation; also asymptotic expansions for limits where L'Hôpital cycles (sqrt(x² + x) − x).
+- [ ] **10. More antiderivatives** (found testing the UI): `e^{x} \sin x` (by parts twice, then solved for), `\sec x`, `\sin^{3} x` and higher powers, `\sqrt{1 - x^{2}}` (trigonometric substitution), and repeated irreducible quadratics (`\frac{1}{(x^{2} + 1)^{2}}`).
+- [ ] **11. Definite integrals with symbolic bounds or parameters:** `\int_{0}^{a} x \, dx` is refused, since the numerical check needs numbers.
 - [x] **9. Multiple integrals:** `double_integral` over rectangles, iterated exactly where antiderivatives exist, and numerically by nested quadrature (`numerics::integrate2d`). *Later:* non-rectangular regions (bounds depending on the outer variable), and triple integrals.
-- [x] **5. Integration** (`calculus/integrate.hpp`): antiderivatives, and `definite_integral`, exact by the antiderivative and limits at the bounds, checked by [numerics](../numerics/plan.md) quadrature, which is also the fallback. Still open: repeated irreducible quadratic denominators, trigonometric powers (cos²x is integrated only numerically).
+- [x] **5. Integration** (`calculus/integrate.hpp`): antiderivatives, and `definite_integral`, exact by the antiderivative and limits at the bounds, checked by [numerics](../numerics/plan.md) quadrature, which is also the fallback. Squares of sin, cos and tan go through an identity, and the inverse trigonometric functions by parts. Still open: item 10.
   - The binder `integral(x, a, b, f)` exists in core, with numerical evaluation and a derivative. Still to do: `antiderivative(f, x)`.
   - A symbolic rule table: linearity, polynomials, the elementary functions, simple substitutions.
   - A numerical fallback through [numerics](../numerics/plan.md) quadrature when no symbolic rule applies.

@@ -17,17 +17,19 @@ There is no CMake. Everything goes through the hand-written [Makefile](Makefile)
 
 ```sh
 git submodule update --init --recursive   # doctest lives in include/doctest (submodule)
-make test              # build + run every target in $(TESTS)
+make -j8 test          # build + run every target in $(TESTS); fails if any suite does
 make test_prime        # build a single test binary, then ./test_prime
 make all               # tests + examples
 make benchmarks        # build benchmarks/*/*.cpp with -O3 (+ -mavx on x86_64)
 make run-benchmarks
+make check-docs        # doc comments match their signatures (clang -Wdocumentation)
 make clean
 ```
 
-- **The Makefile lists targets by hand.** A new test, example, or `.cpp` dependency won't build until you add it to `TESTS`/`EXAMPLES` and give it a rule that lists every `src/*.cpp` it links against.
+- **The Makefile lists targets by hand.** A new test, example, or `.cpp` dependency won't build until you add it to `TESTS`/`EXAMPLES` and give it a rule that lists every `src/*.cpp` it links against, inside `$(call obj,...)`.
+- **Objects are shared.** Each source is compiled once, into `build/`, for all tests and examples, and a changed header rebuilds only what includes it. Benchmarks are compiled separately, with `-O3`.
 - Binaries go in the repo root (`./test_matrix`, etc.) and are gitignored.
-- The dev machine is **Apple Silicon (arm64)**. The `#if defined(__x86_64__)` AVX paths are compiled out here and only the scalar fallback runs. See the SIMD section.
+- The dev machine is **Apple Silicon (arm64)**. The `#if defined(__AVX__)` AVX paths are compiled out here; CI builds and tests them on Linux. See the SIMD section.
 
 ## Layout
 
@@ -99,7 +101,7 @@ New SIMD code goes through the shared helper [include/cppmath/utils/simd.hpp](in
 ## Testing
 
 - Tests use **doctest**: `#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN`, `#include "doctest.h"`, `TEST_CASE` / `SUBCASE` / `CHECK`. Compare floats with `doctest::Approx`.
-- Run the relevant test target after any change, and `make test` before committing.
+- **Locally, run only the tests a change touches** (`make test_solve && ./test_solve`). The full suite runs in GitHub Actions ([ci.yml](.github/workflows/ci.yml)) on every push to any branch: tests, examples and benchmarks on Linux (GCC) and macOS (Clang, NEON), the tests under ASan and UBSan, and the doc-comment check. Push the branch, then fix what breaks before the pull request is final: `gh run watch`, `gh run view --log-failed`.
 - On macOS `make` is Apple's GNU Make 3.81 and `g++` is clang. If a build tool goes missing, check `which make g++`.
 
 ## Git

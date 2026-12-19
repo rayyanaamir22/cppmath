@@ -1,5 +1,7 @@
 # cppmath
 
+[![CI](https://github.com/rayyanaamir22/cppmath/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rayyanaamir22/cppmath/actions/workflows/ci.yml)
+
 A math library in C++, supporting numerous concepts I've learned as a math major :p
 
 Alongside the math, it's a playground for low-level acceleration in C++: SIMD intrinsics, cache-friendly layouts, and templates, each benchmarked against a plain scalar version.

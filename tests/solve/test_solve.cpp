@@ -87,10 +87,10 @@ TEST_CASE("exact roots of polynomial equations") {
     REQUIRE(s.notes.size() == 1);
     CHECK(s.notes[0].find("complex") != std::string::npos);
 
-    s = check("(x^3 - 2) * (x - 5) = 0");                     // an irreducible cubic factor
+    s = check("(x^3 - x - 1) * (x - 5) = 0");                 // an irreducible cubic factor
     CHECK(s.points.size() == 2);
     CHECK_FALSE(s.is_exact());
-    CHECK(s.points[0].values.at("x").numeric == doctest::Approx(std::cbrt(2.0)));
+    CHECK(s.points[0].values.at("x").numeric == doctest::Approx(1.3247179572447));
     CHECK(s.points[1].values.at("x").is_exact());
 
     s = check("x^4 = 10^40");                                 // larger than a double holds exactly
@@ -254,4 +254,42 @@ TEST_CASE("rational equations") {
     CHECK(s.kind == Kind::All);
     REQUIRE(s.notes.size() == 1);
     CHECK(s.notes[0] == "except where a denominator is 0");
+}
+
+TEST_CASE("one square root: isolated, squared, and the false roots dropped") {
+    auto answer = [](const char* text) { return solve::solve(text).toString(); };
+    CHECK(answer("sqrt(x) = x - 2") == "x = 4");                        // x = 1 comes from squaring
+    CHECK(answer("x - 2 = sqrt(x)") == "x = 4");
+    CHECK(answer("2*sqrt(x) = x") == "x = 0 or x = 4");
+    CHECK(answer("sqrt(x) = x - 1") == "x = (3 + sqrt(5)) / 2");
+    CHECK(answer("sqrt(x^2 + 1) = x") == "no solution");
+    CHECK(answer("sqrt(x) + x + 1 = 7") == "x = 4");
+    CHECK(answer("sqrt(x) = sqrt(2*x - 1)") == "x = 1");
+    CHECK(answer("sqrt(x - 2) = sqrt(1 - x)") == "no solution");        // equal at 3/2, where both are undefined
+    CHECK(solve::solve("sqrt(x) = x - 2").is_exact());
+    const auto s = solve::solve("sqrt(x^2) = x");                       // every x >= 0, not a list
+    REQUIRE(s.kind == Kind::Condition);
+    CHECK(s.condition->toString() == "(x >= 0)");
+}
+
+TEST_CASE("pure powers have exact roots") {
+    auto answer = [](const char* text) { return solve::solve(text).toString(); };
+    CHECK(answer("x^3 = 2") == "x = 2 ^ (1 / 3)");
+    CHECK(answer("x^3 = -2") == "x = -2 ^ (1 / 3)");
+    CHECK(answer("x^6 = 5") == "x = -5 ^ (1 / 6) or x = 5 ^ (1 / 6)");
+    CHECK(solve::solve("x^4 = -1").kind == Kind::None);
+    CHECK(answer("x^(1/3) = 2") == "x = 8");
+}
+
+TEST_CASE("absolute values with the unknown on both sides, and inverse functions") {
+    auto answer = [](const char* text) { return solve::solve(text).toString(); };
+    CHECK(answer("abs(x - 1) = 2*x") == "x = 1 / 3");                   // x = -1 would make the right side negative
+    CHECK(solve::solve("abs(x) = x").condition->toString() == "(x >= 0)");
+    CHECK(solve::solve("x = abs(x)").condition->toString() == "(x >= 0)");
+    CHECK(answer("asin(x) = pi/6") == "x = 1 / 2");
+    CHECK(answer("asin(x) = 3") == "no solution");                      // 3 is outside the range of asin
+    CHECK(answer("cosh(x) = 0") == "no solution");
+    CHECK(solve::solve("sinh(x) = 1").is_exact());
+    CHECK(solve::solve("exp(2*x) - 3*exp(x) + 2 = 0").points[0].values.at("x").numeric == 0);   // not 1e-16
+    CHECK(answer("5 = 5") == "always true");
 }

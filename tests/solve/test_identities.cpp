@@ -186,6 +186,11 @@ TEST_CASE("sweep: every identity, in every cell, answers correctly") {
                     owned.push_back(literal(t[i]));
                     bound[src.axes[i].parameter] = owned.back().get();
                 }
+                // The n of u^{1/n}, which no case depends on.
+                if (!bound.count("n")) {
+                    owned.push_back(b::num(3));
+                    bound["n"] = owned.back().get();
+                }
                 // Letters without an axis (c in u + c = b, b in \ln u = b): any constant will do.
                 for (const char* other : {"a", "b", "c"})
                     if (!bound.count(other)) {

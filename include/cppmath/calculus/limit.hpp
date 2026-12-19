@@ -28,7 +28,7 @@ namespace calculus {
 
 /** @brief The direction of approach. */
 enum class Side {
-    Both,   ///< the two-sided limit: both one-sided limits must exist and agree
+    Both,   ///< the two-sided limit: both one-sided limits must exist and agree (at an end of the domain, the one inside)
     Left,   ///< x → a⁻ (from below)
     Right   ///< x → a⁺ (from above)
 };
@@ -48,8 +48,8 @@ struct LimitResult {
  *        quotient it leads to), the final evaluation, or the numerical estimate. A two-sided limit shows the steps from
  *        the right, then that both sides agree.
  * @throws std::invalid_argument if f has a free variable other than `var`, or the point is not a closed expression;
- *         std::domain_error if the limit does not exist (the one-sided limits differ, or f oscillates) or could not
- *         be determined.
+ *         std::domain_error if the limit does not exist (the one-sided limits differ, f oscillates, or f isn't
+ *         defined beside the point) or could not be determined.
  */
 LimitResult limit(const core::Expression& f, const std::string& var, const core::Expression& point,
                   Side side = Side::Both, core::StepLog* steps = nullptr);

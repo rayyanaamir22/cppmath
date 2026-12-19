@@ -207,7 +207,7 @@ ExprPtr table(const Expression& f, const std::string& x) {
     const std::string& n = ap->op().name();
 
     if (ap->args().size() == 1 && (n == "exp" || n == "sin" || n == "cos" || n == "tan" || n == "sqrt" || n == "log" ||
-                                   n == "sinh" || n == "cosh")) {
+                                   n == "sinh" || n == "cosh" || n == "abs")) {
         const Expression& u = *ap->args()[0];
         ExprPtr a = linear_slope(u, x);
         if (!a) return nullptr;
@@ -218,6 +218,7 @@ ExprPtr table(const Expression& f, const std::string& x) {
         else if (n == "tan") F = b::neg(b::log(b::abs(b::cos(u.clone()))));
         else if (n == "sinh") F = b::cosh(u.clone());
         else if (n == "cosh") F = b::sinh(u.clone());
+        else if (n == "abs") F = b::div(b::mul(u.clone(), b::abs(u.clone())), b::num(2));   // u |u| / 2
         else if (n == "sqrt") F = b::mul(b::div(b::num(2), b::num(3)), b::pow(u.clone(), b::div(b::num(3), b::num(2))));
         else F = b::sub(b::mul(u.clone(), b::log(u.clone())), u.clone());   // log
         return over(std::move(F), *a);
@@ -239,6 +240,9 @@ ExprPtr table(const Expression& f, const std::string& x) {
                                                             k == 1 ? base.clone() : b::pow(base.clone(), b::num(k)))));
                 }
             }
+            core::Rational q;
+            if (exact_constant(*n1, q) && !q.is_integer())   // 2/5 u^(5/2), not u^(5/2) / (5/2)
+                return over(b::mul(core::simplify(*b::div(b::num(1), n1->clone())), b::pow(base.clone(), n1->clone())), *a);
             return b::div(b::pow(base.clone(), n1->clone()), b::mul(n1->clone(), a->clone()));
         }
         if (!has(base, x) && has(exponent, x)) {   // c^u = exp(u log c)
@@ -365,8 +369,10 @@ ExprPtr replace(const Expression& e, const Expression& target, const Expression&
 
 std::string fresh(const Expression& f) {
     const auto used = core::free_variables(f);
-    std::string name = "t";
-    while (used.count(name)) name += "_";
+    for (const char* name : {"t", "w", "s", "v", "z", "p", "q"})
+        if (!used.count(name)) return name;
+    std::string name = "t₁";   // seven letters taken: a subscript prints as t_{1}
+    while (used.count(name)) name += "₁";
     return name;
 }
 
@@ -453,8 +459,9 @@ ExprPtr by_parts(const Expression& f, const std::string& x, int depth) {
         const Expression& t = *p.factors[i].first;
         if (!(p.factors[i].second == core::Rational(1))) continue;
         const bool trig_exp = as(t, "exp") || as(t, "sin") || as(t, "cos");
-        const bool logarithm = as(t, "log") != nullptr;
-        if (!trig_exp && !logarithm) continue;
+        // log and the inverse trigonometric functions: their derivatives are algebraic, so they are the u of u dv
+        const bool inverse = as(t, "log") || as(t, "asin") || as(t, "acos") || as(t, "atan");
+        if (!trig_exp && !inverse) continue;
         if (!linear_slope(*static_cast<const core::Apply&>(t).args()[0], x)) continue;
         auto rest_factors = std::vector<std::pair<ExprPtr, core::Rational>>();
         for (std::size_t j = 0; j < p.factors.size(); ++j)
@@ -472,18 +479,31 @@ ExprPtr by_parts(const Expression& f, const std::string& x, int depth) {
             group.result(tex_result(f, x, *F));
             return F;
         }
-        // ∫ P log(u) = Q log(u) - ∫ Q u'/u, with Q = ∫ P
+        // ∫ P t = Q t - ∫ Q t', with Q = ∫ P and t a log or an inverse trigonometric function
         core::StepLog::Group group(steps_log, "Integrate by parts", "",
                                    "with $u = " + core::step_latex(t) + "$ and $dv = " + core::step_latex(*P) + " \\, d" + x +
                                        "$: $\\int u \\, dv = uv - \\int v \\, du$");
         ExprPtr Q = integrate(*P, x, depth + 1);
-        const Expression& u = *static_cast<const core::Apply&>(t).args()[0];
-        ExprPtr rest = integrate(*core::simplify(*b::div(b::mul(Q->clone(), differentiate(u, x)), u.clone())), x, depth + 1);
+        ExprPtr rest = integrate(*core::simplify(*b::mul(Q->clone(), differentiate(t, x))), x, depth + 1);
         ExprPtr F = b::sub(b::mul(std::move(Q), t.clone()), std::move(rest));
         group.result(tex_result(f, x, *F));
         return F;
     }
     return nullptr;
+}
+
+// sin(u)^2, cos(u)^2 and tan(u)^2 rewritten with an identity into something the table has; nullptr for anything else.
+ExprPtr power_reduced(const Expression& f, const std::string& x) {
+    const auto* p = as(f, "pow");
+    if (!p || !is_literal(*p->args()[1], 2)) return nullptr;
+    const auto* t = dynamic_cast<const core::Apply*>(p->args()[0].get());
+    if (!t || t->args().size() != 1 || !linear_slope(*t->args()[0], x)) return nullptr;
+    const std::string& n = t->op().name();
+    const Expression& u = *t->args()[0];
+    if (n == "tan") return b::sub(b::div(b::num(1), b::pow(b::cos(u.clone()), b::num(2))), b::num(1));
+    if (n != "sin" && n != "cos") return nullptr;
+    ExprPtr half = b::div(b::num(1), b::num(2)), wave = b::div(b::cos(core::simplify(*b::mul(b::num(2), u.clone()))), b::num(2));
+    return n == "sin" ? b::sub(std::move(half), std::move(wave)) : b::add(std::move(half), std::move(wave));
 }
 
 // ---- the driver ------------------------------------------------------------------------------------------------------
@@ -537,6 +557,9 @@ ExprPtr integrate(const Expression& f_in, const std::string& x, int depth) {
             gathered = false;
         }
         if (gathered) {
+            // cos(x) / cos(x), x (1/x): integrate what is left once the factors have cancelled
+            if (const ExprPtr left = rebuild(p.coefficient, p.factors); core::node_count(*left) < core::node_count(f))
+                return integrate(*left, x, depth);
             std::vector<std::pair<ExprPtr, core::Rational>> constant, varying;
             for (auto& factor : p.factors) (has(*factor.first, x) ? varying : constant).push_back(std::move(factor));
             if (!(p.coefficient == core::Rational(1)) || !constant.empty()) {
@@ -554,6 +577,13 @@ ExprPtr integrate(const Expression& f_in, const std::string& x, int depth) {
     if (ExprPtr r = table(f, x)) {
         if (steps_log) steps_log->add("Use a standard integral", tex_result(f, x, *r));
         return r;
+    }
+    if (const ExprPtr g = power_reduced(f, x)) {
+        core::StepLog::Group group(steps_log, "Rewrite with an identity", "",
+                                   "$" + core::step_latex(f) + " = " + core::step_latex(*g) + "$");
+        ExprPtr F = integrate(*g, x, depth + 1);
+        group.result(tex_result(f, x, *F));
+        return F;
     }
     std::string unsupported;   // partial fractions may not handle a factor, while substitution still can
     try {

@@ -1,6 +1,6 @@
 # core plan
 
-_Last updated 2026-11-29 · status: **active** · roadmap items 1–10: 8 done, 2 in part_
+_Last updated 2026-12-19 · status: **active** · roadmap items 1–10: 8 done, 2 in part_
 
 `core` is the syntax layer of cppmath, and the centre of the symbolic engine. It holds immutable expression trees over a vocabulary of operators, a parser and printer for them, and pluggable interpretations that give a tree a value. Calculus, simplification, set expressions and algebraic evaluation are all *consumers* of it.
 
@@ -45,6 +45,10 @@ How each finished item works is in the [architecture doc](../../docs/architectur
 - [x] **15. Pattern matching and inverse trigonometry** for [identities](../identities/plan.md): `core/Match.hpp`; `asin acos atan` (`\arcsin`, `\sin^{-1}`), with exact values; `simplify` decides numeric comparisons and exact log ratios.
 - [x] **16. Derivatives of unknown functions:** the `diff(y, x, ...)` operator (a multi-index, for ODEs and PDEs), `\frac{dy}{dx}` and `\partial` in LaTeX, primes in identifiers (`y'`), for [diffeq](../diffeq/plan.md). Also `sinh`, `cosh` (separation of variables) and `0 / x → 0` in `simplify`.
 - [x] **17. Exact values of the forward trigonometric functions** in `simplify`, for [calculus](../calculus/plan.md)' Taylor coefficients and limits: `sin`, `cos`, `tan` at the multiples of π/6 and π/4 (`cos(2*pi/3) → -(1 / 2)`), and `sqrt` of rational perfect squares (`sqrt(9/4) → 3 / 2`).
+- [ ] **18. Cancel common factors in `simplify`:** `x \cdot \frac{1}{x}`, `\frac{2x}{2\sqrt{u}}`, `\frac{\frac{1}{x}}{x}`, `(x^{2})^{2}`. Derivatives and the standard form of ODEs show them uncancelled. The integrator and the limits have their own versions (`Product` in `integrate.cpp`, `cancel` in `limit.cpp`) that could move here.
+- [ ] **19. More exact simplification:** `\sqrt{8} = 2\sqrt{2}`, `\sin^{2} x + \cos^{2} x = 1`, `5! = 120`, and finite sums (`\sum_{i=1}^{3} i = 6`).
+- [ ] **20. Real odd roots:** `\sqrt[3]{-8}` is -2, but is read as the power `(-8)^{1/3}`, which is undefined for a negative base, so `\sqrt[3]{x} = -2` finds no solution. Needs an n-th root operator.
+- [ ] **21. LaTeX for calculus inside larger expressions:** `\frac{d}{dx}(\dots)`, `\int \dots dx` without bounds and `\lim` are refused or misread unless they are the whole input (the UI splits them off). And `\lambda` can't be a variable, because it spells the binder in the plain syntax.
 - [ ] **13. Set equality** *(proposed)*: `=` on sets is structural, so `{1} = [1, 1]` is false. `sets::equivalent` could now decide it properly.
 
 ## Performance

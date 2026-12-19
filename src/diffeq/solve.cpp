@@ -70,11 +70,14 @@ ExprPtr merge_exponentials(const Expression& e) {
     auto* a = dynamic_cast<const core::Apply*>(&e);
     if (!a) return e.clone();
     if (a->op().name() == "mul") {
-        std::vector<ExprPtr> others, exponents;
+        std::vector<ExprPtr> others, exponents, divisors;
         std::function<void(const Expression&)> flatten = [&](const Expression& f) {
             if (const auto* m = as(f, "mul")) {
                 flatten(*m->args()[0]);
                 flatten(*m->args()[1]);
+            } else if (const auto* d = as(f, "div")) {   // e^{-2x} (e^{2x} / 2): the exponential may be in a numerator
+                flatten(*d->args()[0]);
+                divisors.push_back(merge_exponentials(*d->args()[1]));
             } else if (const auto* x = as(f, "exp")) {
                 exponents.push_back(x->args()[0]->clone());
             } else {
@@ -88,7 +91,9 @@ ExprPtr merge_exponentials(const Expression& e) {
             ExprPtr power = core::combine_like_terms(*sum);
             ExprPtr out = is_literal(*power, 0) ? nullptr : b::exp(std::move(power));
             for (auto& o : others) out = out ? b::mul(std::move(o), std::move(out)) : std::move(o);
-            return out ? core::simplify(*out) : b::num(1);
+            if (!out) out = b::num(1);
+            for (auto& d : divisors) out = b::div(std::move(out), std::move(d));
+            return core::simplify(*out);
         }
     }
     std::vector<ExprPtr> args;
@@ -177,6 +182,34 @@ bool verify_implicit(const Ode& ode, const Expression& R, const Expression& g) {
 
 // ---- solving a relation for y ---------------------------------------------------------------------------------------
 
+// ---- steps ------------------------------------------------------------------------------------------------------------
+
+using core::StepLog;
+
+std::string tex(const Expression& e) { return core::step_latex(e); }
+std::string tex_eq(const Expression& l, const Expression& r) { return tex(*b::eq(l.clone(), r.clone())); }
+std::string tex_answer(const OdeSolution& s) { return core::drop_negation_brackets(s.toLatex()); }
+
+// Records a method's steps, and takes them back if the method turns out not to apply.
+struct Attempt {
+    StepLog* log;
+    std::optional<StepLog::Checkpoint> mark;
+    bool kept = false;
+    explicit Attempt(StepLog* l) : log(l) {
+        if (log) mark = log->checkpoint();
+    }
+    ~Attempt() {
+        if (log && !kept) log->rollback(*mark);
+    }
+    void add(std::string title, std::string latex, std::string detail = "") {
+        if (log) log->add(std::move(title), std::move(latex), std::move(detail));
+    }
+    OdeSolution keep(OdeSolution s) {
+        kept = true;
+        return s;
+    }
+};
+
 // ---- first-order methods ------------------------------------------------------------------------------------------
 
 struct Found {
@@ -213,7 +246,18 @@ OdeSolution from_relation(const Ode& ode, ExprPtr lhs, ExprPtr rhs, const Expres
     return s;
 }
 
-std::optional<OdeSolution> linear_first_order(const Ode& ode, const Expression& g) {
+// log|u| as log(u): in an integrating factor e^{∫p}, |u| and u differ by a constant sign, which cancels.
+ExprPtr without_abs_in_logs(const Expression& e) {
+    auto* a = dynamic_cast<const core::Apply*>(&e);
+    if (!a) return e.clone();
+    if (a->op().name() == "log")
+        if (const auto* inside = as(*a->args()[0], "abs")) return b::log(inside->args()[0]->clone());
+    std::vector<ExprPtr> args;
+    for (const auto& k : a->args()) args.push_back(without_abs_in_logs(*k));
+    return std::make_unique<core::Apply>(a->op(), std::move(args));
+}
+
+std::optional<OdeSolution> linear_first_order(const Ode& ode, const Expression& g, StepLog* log) {
     const std::string& x = ode.independent;
     const std::string& y = ode.dependent;
     // y' = g = q - p y
@@ -221,16 +265,34 @@ std::optional<OdeSolution> linear_first_order(const Ode& ode, const Expression& 
     if (core::contains_variable(*p, y)) return std::nullopt;
     const ExprPtr q = core::simplify(*substitute(g, y, core::Constant(0)));
     try {
-        const ExprPtr P = calculus::antiderivative(*p, x);
+        const ExprPtr P = without_abs_in_logs(*calculus::antiderivative(*p, x));
         const ExprPtr decay = b::exp(b::neg(P->clone()));                                   // 1 / μ
         const ExprPtr I = calculus::antiderivative(*b::mul(b::exp(P->clone()), q->clone()), x);   // ∫ μ q
-        ExprPtr Y = b::add(b::mul(b::var(constant_name(1)), decay->clone()), distribute(*decay, *I));
+        // y = (C + I) / μ: over a common divisor when μ is algebraic (x), term by term when its exponentials can cancel.
+        const ExprPtr factor = core::simplify(*b::exp(P->clone()));
+        const bool algebraic = !as(*factor, "exp") && core::contains_variable(*factor, x);
+        ExprPtr Y = algebraic ? b::div(b::add(I->clone(), b::var(constant_name(1))), factor->clone())
+                              : b::add(b::mul(b::var(constant_name(1)), decay->clone()), distribute(*decay, *I));
         OdeSolution s = blank(ode, "exact: linear first order, integrating factor");
         s.constants = {constant_name(1)};
         ExprPtr t = tidy(*Y);
         s.verified = verify_explicit(ode, *t, s.constants);
         s.branches.push_back(ExprRef(std::move(t)));
-        return s;
+        Attempt steps(log);
+        const ExprPtr dy = b::derivative(y, {x}), C = b::var(constant_name(1));
+        if (is_literal(*p, 0)) {
+            steps.add("Integrate both sides", y + " = \\int " + tex(*q) + " \\, d" + x + " = " + tex(*s.branches[0]),
+                      "the right side doesn't involve $" + y + "$");
+            return steps.keep(std::move(s));
+        }
+        steps.add("Write it in the standard form", tex_eq(*core::simplify(*b::add(dy->clone(), b::mul(p->clone(), b::var(y)))), *q),
+                  "linear: $\\frac{d" + y + "}{d" + x + "} + p\\,y = q$, with $p = " + tex(*p) + "$ and $q = " + tex(*q) + "$");
+        steps.add("Find the integrating factor", "\\mu = e^{\\int p \\, d" + x + "} = " + tex(*factor));
+        steps.add("Multiply by it and integrate",
+                  "\\mu\\,y = \\int \\mu\\,q \\, d" + x + " = " + tex(*tidy(*b::add(I->clone(), C->clone()))),
+                  "the left side becomes $\\frac{d}{d" + x + "}\\left(\\mu\\,y\\right)$");
+        steps.add("Divide by the integrating factor", tex_answer(s));
+        return steps.keep(std::move(s));
     } catch (const std::invalid_argument&) {   // an integral with no rule
         return std::nullopt;
     }
@@ -267,14 +329,23 @@ bool split(const Expression& g, const std::string& x, const std::string& y, Expr
     return core::contains_variable(*B, y);
 }
 
-std::optional<OdeSolution> separable(const Ode& ode, const Expression& g) {
+std::optional<OdeSolution> separable(const Ode& ode, const Expression& g, StepLog* log) {
     ExprPtr A, B;
     if (!split(g, ode.independent, ode.dependent, A, B)) return std::nullopt;
     try {
         ExprPtr G = calculus::antiderivative(*b::div(b::num(1), B->clone()), ode.dependent);   // ∫ dy / B(y)
         ExprPtr H = calculus::antiderivative(*A, ode.independent);                            // ∫ A(x) dx
+        Attempt steps(log);
+        const std::string &x = ode.independent, &y = ode.dependent;
+        const bool sum = as(*A, "add") || as(*A, "sub");
+        steps.add("Separate the variables",
+                  tex(*core::simplify(*b::div(b::num(1), B->clone()))) + " \\, d" + y + " = " +
+                      (sum ? "\\left(" + tex(*A) + "\\right)" : tex(*A)) + " \\, d" + x,
+                  "everything with $" + y + "$ on the left, everything with $" + x + "$ on the right");
+        steps.add("Integrate both sides", tex_eq(*G, *b::add(H->clone(), b::var(constant_name(1)))));
         OdeSolution s = from_relation(ode, std::move(G), b::add(std::move(H), b::var(constant_name(1))), g,
                                       "exact: separable");
+        if (s.form == Form::Explicit) steps.add("Solve for $" + y + "$", tex_answer(s));
         // Constant solutions y = r where B(r) = 0 are lost by dividing by B.
         try {
             solve::SolveOptions o;
@@ -292,13 +363,13 @@ std::optional<OdeSolution> separable(const Ode& ode, const Expression& g) {
             }
         } catch (const std::exception&) {
         }
-        return s;
+        return steps.keep(std::move(s));
     } catch (const std::invalid_argument&) {
         return std::nullopt;
     }
 }
 
-std::optional<OdeSolution> exact(const Ode& ode, const Expression& g) {
+std::optional<OdeSolution> exact(const Ode& ode, const Expression& g, StepLog* log) {
     const std::string& x = ode.independent;
     const std::string& y = ode.dependent;
     // M + N y' = 0
@@ -320,8 +391,18 @@ std::optional<OdeSolution> exact(const Ode& ode, const Expression& g) {
         const ExprPtr hprime = core::combine_like_terms(*b::sub(N->clone(), calculus::differentiate(*Phi1, y)));
         if (core::contains_variable(*hprime, x)) return std::nullopt;
         const ExprPtr h = is_literal(*hprime, 0) ? b::num(0) : calculus::antiderivative(*hprime, y);
-        return from_relation(ode, core::simplify(*b::add(Phi1->clone(), h->clone())), b::var(constant_name(1)), g,
-                             "exact: exact equation, potential function");
+        Attempt steps(log);
+        const ExprPtr Phi = core::simplify(*b::add(Phi1->clone(), h->clone()));
+        steps.add("Check that the equation is exact",
+                  "\\frac{\\partial M}{\\partial " + y + "} = \\frac{\\partial N}{\\partial " + x + "} = " +
+                      tex(*calculus::differentiate(*M, y)),
+                  "it reads $M + N \\frac{d" + y + "}{d" + x + "} = 0$, with $M = " + tex(*M) + "$ and $N = " + tex(*N) + "$");
+        steps.add("Find the potential", "F = " + tex(*Phi),
+                  "$\\frac{\\partial F}{\\partial " + x + "} = M$ and $\\frac{\\partial F}{\\partial " + y + "} = N$");
+        steps.add("Set it equal to a constant", tex_eq(*Phi, *b::var(constant_name(1))), "$F$ doesn't change along a solution");
+        OdeSolution s = from_relation(ode, Phi->clone(), b::var(constant_name(1)), g, "exact: exact equation, potential function");
+        if (s.form == Form::Explicit) steps.add("Solve for $" + y + "$", tex_answer(s));
+        return steps.keep(std::move(s));
     } catch (const std::invalid_argument&) {
         return std::nullopt;
     }
@@ -584,7 +665,7 @@ ExprPtr particular(const RationalPolynomial& P, const Group& g, const std::strin
     return out;
 }
 
-std::optional<OdeSolution> constant_coefficients(const Ode& ode) {
+std::optional<OdeSolution> constant_coefficients(const Ode& ode, StepLog* log) {
     if (!ode.linear) return std::nullopt;
     const std::string& x = ode.independent;
     const ExprPtr f = ode.residual();
@@ -604,6 +685,20 @@ std::optional<OdeSolution> constant_coefficients(const Ode& ode) {
     forcing = core::simplify(*b::neg(std::move(forcing)));   // P(D) y = r
 
     OdeSolution s = blank(ode, "exact: linear, constant coefficients");
+    Attempt steps(log);
+    steps.add("Write the characteristic equation", tex_eq(*algebra::to_expression(P, "r"), *b::num(0)),
+              "try $" + ode.dependent + " = e^{r" + x + "}$ in the equation with zero on the right");
+    if (log) {
+        StepLog::Group group(log, "Find its roots");
+        try {
+            solve::SolveOptions o;
+            o.variables = {"r"};
+            o.steps = log;
+            const auto roots = solve::solve(std::vector<solve::Equation>{{ExprRef(algebra::to_expression(P, "r")), ExprRef(b::num(0))}}, o);
+            group.result(roots.kind == solve::Kind::None ? "\\text{complex roots only}" : roots.toLatex());
+        } catch (const std::exception&) {
+        }
+    }
     const auto basis = homogeneous_basis(P, x, s.notes);
     ExprPtr Y;
     for (std::size_t i = 0; i < basis.size(); ++i) {
@@ -611,21 +706,33 @@ std::optional<OdeSolution> constant_coefficients(const Ode& ode) {
         ExprPtr term = b::mul(b::var(s.constants.back()), basis[i]->clone());
         Y = Y ? b::add(std::move(Y), std::move(term)) : std::move(term);
     }
+    steps.add("Write the homogeneous solution", ode.dependent + "_{h} = " + tex(*tidy(*Y)),
+              "a real root $r$ gives $e^{r" + x + "}$, a complex pair $a \\pm bi$ gives $e^{a" + x + "}\\cos b" + x + "$ and $e^{a" + x +
+                  "}\\sin b" + x + "$, and each repetition brings another factor $" + x + "$");
     if (!is_literal(*forcing, 0)) {
         std::vector<Group> groups;
         if (!decompose(*forcing, x, groups)) return std::nullopt;
+        ExprPtr Yp;
         bool resonant = false;
         for (const auto& g : groups) {
             unsigned res = 0;
-            if (ExprPtr yp = particular(P, g, x, res)) Y = b::add(std::move(Y), std::move(yp));
+            if (ExprPtr yp = particular(P, g, x, res)) {
+                Yp = Yp ? b::add(std::move(Yp), yp->clone()) : yp->clone();
+                Y = b::add(std::move(Y), std::move(yp));
+            }
             resonant = resonant || res > 0;
         }
+        if (Yp)
+            steps.add("Find a particular solution", ode.dependent + "_{p} = " + tex(*tidy(*Yp)),
+                      "undetermined coefficients: the same kind of function as $" + tex(*forcing) + "$" +
+                          (resonant ? ", times a power of $" + x + "$ because that already solves the homogeneous equation" : ""));
         s.method += "; undetermined coefficients" + std::string(resonant ? " (with resonance)" : "");
     }
     ExprPtr t = tidy(*Y);
     s.verified = verify_explicit(ode, *t, s.constants);
     s.branches.push_back(ExprRef(std::move(t)));
-    return s;
+    if (!is_literal(*forcing, 0)) steps.add("Add them", tex_answer(s));
+    return steps.keep(std::move(s));
 }
 
 // ---- conditions -----------------------------------------------------------------------------------------------------
@@ -813,6 +920,19 @@ std::optional<std::vector<core::ExprPtr>> isolate(const core::Expression& relati
 
 OdeSolution solve_ode(const Problem& problem, const OdeOptions& options) {
     const Ode& ode = problem.ode;
+    StepLog* log = options.steps;
+    StepLog::Checkpoint start{};
+    if (log) start = log->checkpoint();
+    auto check = [&](const OdeSolution& s) {
+        if (log && s.verified) log->add("Check by substitution", "", "the solution satisfies the equation");
+    };
+    auto integrate = [&] {
+        OdeSolution s = numerically(problem, options);
+        if (log)
+            log->add("Integrate numerically", "", "no exact method applies; the Dormand-Prince method (Runge-Kutta, order 5) "
+                                                  "follows the solution from the conditions, choosing its own step size");
+        return s;
+    };
     std::optional<OdeSolution> general;
     if (ode.order == 1) {
         ExprPtr g;
@@ -821,26 +941,33 @@ OdeSolution solve_ode(const Problem& problem, const OdeOptions& options) {
         } catch (const std::invalid_argument&) {
         }
         if (g) {
-            general = linear_first_order(ode, *g);
-            if (!general) general = separable(ode, *g);
-            if (!general) general = exact(ode, *g);
+            general = linear_first_order(ode, *g, log);
+            if (!general) general = separable(ode, *g, log);
+            if (!general) general = exact(ode, *g, log);
         }
     }
-    if (!general) general = constant_coefficients(ode);
+    if (!general) general = constant_coefficients(ode, log);
 
     if (general) {
-        if (problem.conditions.empty()) return *general;
+        if (problem.conditions.empty()) {
+            check(*general);
+            return *general;
+        }
         try {
-            return fit(*general, problem);
+            OdeSolution s = fit(*general, problem);
+            if (log) log->add("Find the constants from the conditions", tex_answer(s));
+            check(s);
+            return s;
         } catch (const std::invalid_argument& e) {
             if (!options.allow_numeric || !problem.is_initial_value_problem()) throw;
-            OdeSolution s = numerically(problem, options);
+            if (log) log->rollback(start);
+            OdeSolution s = integrate();
             s.notes.push_back(std::string("the exact general solution couldn't be fitted to the conditions: ") + e.what());
             return s;
         }
     }
     if (!options.allow_numeric) throw std::invalid_argument("no exact method applies to " + ode.toString());
-    return numerically(problem, options);
+    return integrate();
 }
 
 OdeSolution solve_ode(const std::string& text, const OdeOptions& options) {

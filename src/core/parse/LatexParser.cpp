@@ -220,7 +220,9 @@ const std::map<std::string, std::string>& infix_commands() {
 
 const std::map<std::string, std::string>& function_commands() {   // as the Signature names them
     static const std::map<std::string, std::string> m = {
-        {"sin", "sin"}, {"cos", "cos"}, {"tan", "tan"}, {"sinh", "sinh"}, {"cosh", "cosh"}, {"arcsin", "asin"}, {"arccos", "acos"}, {"arctan", "atan"}, {"exp", "exp"}, {"ln", "log"}, {"log", "log"}};
+        {"sin", "sin"}, {"cos", "cos"}, {"tan", "tan"}, {"sinh", "sinh"}, {"cosh", "cosh"}, {"arcsin", "asin"}, {"arccos", "acos"}, {"arctan", "atan"}, {"exp", "exp"}, {"ln", "log"}, {"log", "log"},
+        // not in the Signature: parse_function writes them with sin, cos, sinh and cosh
+        {"sec", "sec"}, {"csc", "csc"}, {"cot", "cot"}, {"tanh", "tanh"}};
     return m;
 }
 
@@ -654,7 +656,13 @@ private:
                                                                           peek().text == "int")))
                 arg = apply(Notation::Infix, "*", std::move(arg), parse_factor(), t);
         }
-        ExprPtr result = apply(Notation::FunctionCall, name, std::move(arg), t);
+        auto call = [&](const char* f, const ExprPtr& x) { return apply(Notation::FunctionCall, f, x->clone(), t); };
+        ExprPtr result;
+        if (name == "sec" || name == "csc")   // 1 / cos, 1 / sin
+            result = apply(Notation::Infix, "/", std::make_unique<Constant>(1), call(name == "sec" ? "cos" : "sin", arg), t);
+        else if (name == "cot") result = apply(Notation::Infix, "/", call("cos", arg), call("sin", arg), t);
+        else if (name == "tanh") result = apply(Notation::Infix, "/", call("sinh", arg), call("cosh", arg), t);
+        else result = apply(Notation::FunctionCall, name, std::move(arg), t);
         if (base) result = apply(Notation::Infix, "/", std::move(result), apply(Notation::FunctionCall, "log", std::move(base), t), t);
         if (power) result = apply(Notation::Infix, "^", std::move(result), std::move(power), t);
         return result;

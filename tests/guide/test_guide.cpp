@@ -112,7 +112,7 @@ TEST_CASE("the guide's snippets") {
         const auto r = calculus::limit(*parser.parse("sin(x)/x"), "x", *parser.parse("0"));
         CHECK(pretty(*r.value) == "1");
         CHECK(r.method == "L'Hôpital's rule (1 time)");
-        CHECK(pretty(*calculus::limit(*parser.parse("(1 + 1/x)^x"), "x", *parser.parse("inf")).value) == "exp(1)");
+        CHECK(pretty(*calculus::limit(*parser.parse("(1 + 1/x)^x"), "x", *parser.parse("inf")).value) == "e");
     }
 
     // 8. Polynomials

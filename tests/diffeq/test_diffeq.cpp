@@ -82,7 +82,9 @@ TEST_CASE("first order: linear, separable and exact") {
     CHECK(s.method == "exact: separable");
     CHECK(s.toString() == "y = -(1 / (x + C₁))");
     REQUIRE(s.notes.size() == 1);                   // y = 0 is a solution the method divides away
-    CHECK(S("y' = 1 + y^2").form == Form::Implicit);   // atan(y) = x + C₁: the solver doesn't invert atan
+    CHECK(S("y' = 1 + y^2").toString() == "y = tan(x + C₁)");
+    CHECK(S("y' + 2*y = x").toString() == "y = C₁ * exp(-(2 * x)) + (x / 2 - 1 / 4)");   // the exponentials cancel
+    CHECK(S("y' + y*tan(x) = cos(x)").verified);    // the integrating factor is 1 / cos(x)
     CHECK(S("y' = x/y").branches.size() == 2);      // ± square roots
 
     s = S("2*x*y + (x^2 + 3*y^2)*y' = 0");

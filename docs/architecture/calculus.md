@@ -89,7 +89,7 @@ A `Limiter` computes the limit of each subexpression as one of: a finite exact e
 
 **At ±∞** the variable itself tends to ±∞ in the same rules. If that fails, the substitution x → ±1/x, with the limit at 0⁺, is tried symbolically.
 
-**Two-sided limits** are computed as two one-sided limits and must agree; otherwise `std::domain_error` names both.
+**Two-sided limits** are computed as two one-sided limits and must agree; otherwise `std::domain_error` names both. At the end of the domain (√x at 0) only one side exists, and the limit is taken from there.
 
 ### Numerically: Richardson extrapolation
 
@@ -114,7 +114,7 @@ Evaluation goes through the real interpretation, and falls back to the general v
 2. **Numerically, always:** adaptive Gauss–Kronrod ([numerics](numerics.md)) runs as well, and the exact value is kept only if the two agree.
    - **Why always:** the fundamental theorem needs F continuous on [a, b], and a singularity inside the interval breaks that without any sign in F's limits at the ends. ∫₋₁¹ dx/x² would come out as −2.
    - **When quadrature fails to converge,** that is the signal, so the integral is reported as divergent or singular rather than trusting F. The error message names the value the antiderivative alone would give.
-3. **Otherwise** the numerical value is the answer (`exact = false`), as for e^(−x²), sin(x)/x, or cos²x (trigonometric powers aren't in the antiderivative table yet).
+3. **Otherwise** the numerical value is the answer (`exact = false`), as for e^(−x²), sin(x)/x, or sin³x (only squares of trigonometric functions are rewritten).
 
 `double_integral` over a rectangle is iterated:
 - **The inner integral in y** uses the antiderivative and substitutes the bounds (x is a parameter, so these aren't limits).

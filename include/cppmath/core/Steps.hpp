@@ -98,6 +98,9 @@ private:
  */
 std::string step_latex(const Expression& e);
 
+/** @brief The clean-up `step_latex` does, on LaTeX already printed (an answer such as `SolutionSet::toLatex()`). */
+std::string drop_negation_brackets(std::string latex);
+
 /**
  * @brief The steps as an indented outline, for a terminal: one line per step (`title: latex`), its detail on the
  *        next line, sub-steps indented by two spaces per level.

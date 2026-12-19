@@ -96,11 +96,12 @@ private:
             const double v = number();
             if (v < 0 || v > 50 || v != static_cast<unsigned>(v)) fail("order must be a whole number from 0 to 50");
             out.order = static_cast<unsigned>(v);
-        } else if (key == "var" || key == "point" || key == "side" || key == "lower" || key == "upper") {
+        } else if (key == "var" || key == "point" || key == "side" || key == "lower" || key == "upper" || key == "syntax") {
             std::string v = peek() == '"' ? string() : number_text();   // bounds and points may come as numbers
             if (key == "var") out.var = v;
             else if (key == "point") out.point = v;
             else if (key == "side") out.side = v;
+            else if (key == "syntax") out.syntax = v;
             else if (key == "lower") out.lower = v;
             else out.upper = v;
         } else {

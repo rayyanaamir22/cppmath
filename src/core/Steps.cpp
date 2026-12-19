@@ -48,8 +48,9 @@ void StepLog::Group::result(std::string latex) {
     if (log_ && log_->open_.size() >= depth_) (*log_->open_[depth_ - 2]).back().latex = std::move(latex);
 }
 
-std::string step_latex(const Expression& e) {
-    std::string s = latex(e);
+std::string step_latex(const Expression& e) { return drop_negation_brackets(latex(e)); }
+
+std::string drop_negation_brackets(std::string s) {
     const std::string open = "-\\left(", close = "\\right)";
     for (std::size_t at = s.find(open); at != std::string::npos; at = s.find(open, at + 1)) {
         const std::size_t end = s.find(close, at + open.size());

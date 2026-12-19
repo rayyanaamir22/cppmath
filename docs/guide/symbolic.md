@@ -186,7 +186,7 @@ pretty(*calculus::taylor(*parser.parse("log(x)"), "x", *parser.parse("1"), 2)); 
 auto r = calculus::limit(*parser.parse("sin(x)/x"), "x", *parser.parse("0"));
 pretty(*r.value);   // "1"
 r.method;           // "L'Hôpital's rule (1 time)"
-pretty(*calculus::limit(*parser.parse("(1 + 1/x)^x"), "x", *parser.parse("inf")).value);   // "exp(1)"
+pretty(*calculus::limit(*parser.parse("(1 + 1/x)^x"), "x", *parser.parse("inf")).value);   // "e"
 ```
 
 ## 8. Polynomials
@@ -368,7 +368,7 @@ solve::solve("x^2 - 5x + 6 = 0", options);
 log.steps()[0].title;   // "Factor"
 ```
 
-**One entry point.** `api::run(operation, input, options)` (`api/api.hpp`) answers any of `solve`, `simplify`, `derivative`, `integral`, `limit`, `taylor` or `ode`, with the steps. `run_json` does the same with strings, for the web front end. It never throws: errors come back in the response.
+**One entry point.** `api::run(operation, input, options)` (`api/api.hpp`) answers any of `solve`, `simplify`, `derivative`, `integral`, `limit`, `taylor` or `ode`, with the steps. `run_json` does the same with strings, for the web front end. It never throws: errors come back in the response. If the text is always LaTeX, pass `{"syntax": "latex"}`: a short input such as `ax + b` has nothing that marks it as LaTeX.
 
 ```cpp
 api::run("limit", "\\frac{\\sin x}{x}", api::parse_options("{\"point\": \"0\"}")).answer_latex;   // "1"

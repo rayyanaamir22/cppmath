@@ -70,7 +70,7 @@ Clean-up → polynomial rings (needs [algebra](plans/algebra/plan.md)) → quoti
 ### 4. A GUI (issue #25)
 A Symbolab-style web calculator over the engine:
 - the step-by-step engine work is done in cppmath ([api](plans/api/plan.md));
-- the UI (MathLive input with keyboard tabs, KaTeX answers and collapsible steps, cppmath compiled to WebAssembly) goes in its own repository, `cppmath-ui`, planned in the same file.
+- the UI (MathLive input with keyboard tabs, KaTeX answers and collapsible steps, cppmath compiled to WebAssembly) is in its own repository, [cppmath-ui](https://github.com/rayyanaamir22/cppmath-ui), with its own plan.
 
 ### 5. Correctness backlog
 Small fixes worth clearing before building on the modules, each listed in its module's plan:

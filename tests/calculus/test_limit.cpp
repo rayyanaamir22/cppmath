@@ -47,7 +47,7 @@ TEST_CASE("the other indeterminate forms") {
     CHECK(exact("exp(-x) * x^5", "inf") == "0");               // 0 · ∞, five applications
     CHECK(exact("1/x - 1/sin(x)", "0") == "0");                // ∞ − ∞
     CHECK(exact("x^x", "0", Side::Right) == "1");              // 0⁰
-    CHECK(exact("(1 + 1/x)^x", "inf") == "exp(1)");            // 1^∞
+    CHECK(exact("(1 + 1/x)^x", "inf") == "e");                 // 1^∞
     CHECK(exact("(1 + 2/x)^(3*x)", "inf") == "exp(6)");
     CHECK(exact("x^2 * sin(1/x)", "0") == "0");                // the squeeze theorem
     CHECK(L("x - log(x)", "inf").numeric == inf);              // ∞ − ∞ where one term dominates
@@ -91,4 +91,15 @@ TEST_CASE("numeric_limit") {
 TEST_CASE("bad input") {
     CHECK_THROWS_AS(calculus::limit(*P("x + y"), "x", *P("0")), std::invalid_argument);   // another free variable
     CHECK_THROWS_AS(calculus::limit(*P("x"), "x", *P("y")), std::invalid_argument);       // the point isn't closed
+}
+
+TEST_CASE("at the end of the domain") {
+    CHECK(exact("sqrt(x)", "0") == "0");                                    // the limit from the side where it is defined
+    CHECK(exact("log(x)", "0") == "-inf");
+    CHECK_THROWS_AS(L("sqrt(x)", "0", Side::Left), std::domain_error);
+    CHECK_THROWS_AS(L("log(x)", "-1"), std::domain_error);
+    core::StepLog log;
+    calculus::limit(*P("sqrt(x)"), "x", *P("0"), Side::Both, &log);
+    CHECK(log.steps().front().title == "Approach from the right");
+    for (const auto& s : log.steps()) CHECK(s.title != "Check both sides");
 }

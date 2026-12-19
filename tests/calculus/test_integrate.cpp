@@ -87,3 +87,10 @@ TEST_CASE("definite integrals agree with numerical integration") {
         CHECK(exact == doctest::Approx(numeric).epsilon(1e-9));
     }
 }
+
+TEST_CASE("squares of sin, cos and tan, inverse functions, and absolute values") {
+    for (const char* f : {"sin(x)^2", "cos(3*x)^2", "tan(x)^2", "asin(x)", "acos(x)", "atan(x)", "asin(x/4)", "x*atan(x)", "abs(x)",
+                          "abs(2*x - 1)", "x^(3/2)", "cos(x) * (1/cos(x))"})
+        check(f);
+    CHECK(I("x^(3/2)") == "2 / 5 * x ^ (5 / 2)");
+}

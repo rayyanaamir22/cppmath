@@ -72,7 +72,7 @@ TEST_CASE("folding is exact: inexact and undefined results are left symbolic") {
     CHECK(S("1 / 0") == "(1 / 0)");
     CHECK(S("0 / 0") == "(0 / 0)");
     CHECK(S("sin(1)") == "sin(1)");
-    CHECK(S("exp(1)") == "exp(1)");
+    CHECK(S("exp(2)") == "exp(2)");
     CHECK(S("1e308 * 10") == "(1e+308 * 10)");   // would overflow to infinity
 }
 
@@ -134,6 +134,29 @@ TEST_CASE("square roots of rational perfect squares") {
     CHECK(S("sqrt(2)") == "sqrt(2)");
     CHECK(S("sqrt(8)") == "sqrt(8)");
     CHECK(S("sqrt(-4)") == "sqrt((-4))");
+}
+
+TEST_CASE("inverse functions and exact powers") {
+    CHECK(S("exp(1)") == "e");
+    CHECK(S("exp(log(x))") == "x");
+    CHECK(S("log(exp(x))") == "x");
+    CHECK(S("exp(-log(x))") == "(1 / x)");
+    CHECK(S("exp(2*log(x))") == "(x ^ 2)");
+    CHECK(S("exp(-(2*log(x)))") == "(1 / (x ^ 2))");
+    CHECK(S("sqrt(x)^2") == "x");
+    CHECK(S("sqrt(x^2)") == "sqrt((x ^ 2))");   // not x, which may be negative
+    CHECK(S("4^(3/2)") == "8");
+    CHECK(S("(8/27)^(1/3)") == "(2 / 3)");
+    CHECK(S("8^(-2/3)") == "(1 / 4)");
+    CHECK(S("(1/2)^2") == "(1 / 4)");
+    CHECK(S("2^(1/2)") == "(2 ^ (1 / 2))");
+    CHECK(S("(-8)^(1/3)") == "((-8) ^ (1 / 3))");
+    CHECK(S("0^(3/2)") == "0");
+    CHECK(S("abs(e)") == "e");
+    CHECK(S("abs(exp(x))") == "exp(x)");
+    CHECK(S("x / (1 / y)") == "(x * y)");
+    CHECK(S("-x >= 0") == "(x <= 0)");
+    CHECK(S("-x < 0") == "(x > 0)");
 }
 
 TEST_CASE("comparisons of numbers are decided") {

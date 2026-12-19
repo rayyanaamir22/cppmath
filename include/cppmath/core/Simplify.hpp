@@ -22,7 +22,8 @@ namespace core {
  *  - **Exact values:** `log(e) → 1`; `log(p) / log(q)` for positive rationals when it is rational
  *    (`log(8) / log(2) → 3`); `asin`, `acos`, `atan` at the standard arguments (`asin(1/2) → pi / 6`); `sin`, `cos`,
  *    `tan` at the multiples of pi/6 and pi/4 (`sin(pi) → 0`, `cos(2*pi/3) → (-(1 / 2))`); `sqrt` of a rational
- *    perfect square (`sqrt(9/4) → (3 / 2)`).
+ *    perfect square (`sqrt(9/4) → (3 / 2)`); rational powers with a rational root (`4^(3/2) → 8`); `exp(1) → e`.
+ *  - **Inverse functions:** `log(exp(u)) → u`, `exp(log(u)) → u`, `sqrt(u)^2 → u`; `abs` of `e`, `pi`, `exp(u)` or `abs(u)` is dropped.
  *  - **Logic and sets:** units, zeros and repeats (`p and true → p`, `A U ∅ → A`, `A ∩ A → A`), `not not p → p`,
  *    complements of complements, and `if` with a known condition or equal branches.
  *  - **Binders:** their operands are simplified, the binder itself is kept (except an integral of 0, which is 0).

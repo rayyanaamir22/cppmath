@@ -45,6 +45,12 @@ std::vector<double> find_roots(const core::Expression& expr, const std::string& 
             continue;
         }
         if (!(residual <= 1e-6 * size)) continue;
+        if (root != 0 && std::fabs(root) <= tolerance) {   // a root at 0 is found as 1e-16 or so: say 0 if that fits as well
+            try {
+                if (std::fabs(f(0)) <= residual) root = 0;
+            } catch (const std::exception&) {
+            }
+        }
         if (roots.empty() || std::fabs(root - roots.back()) > tolerance * (1 + std::fabs(root))) roots.push_back(root);
     }
     return roots;

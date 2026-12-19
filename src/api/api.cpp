@@ -12,7 +12,10 @@
 #include "cppmath/diffeq/solve.hpp"
 #include "cppmath/solve/solve.hpp"
 #include "cppmath/utils/format.hpp"
+#include <algorithm>
+#include <cmath>
 #include <stdexcept>
+#include <string>
 
 namespace cppmath {
 namespace api {
@@ -20,10 +23,25 @@ namespace api {
 namespace {
 namespace b = core::build;
 
-// The input read as LaTeX or as plain text, whichever it looks like.
-core::ExprPtr parse(const std::string& text) {
-    if (core::parse::looks_like_latex(text)) return core::parse::LatexParser().parse(text);
+// Whether a text is LaTeX: as the options say, or by its looks.
+bool is_latex(const std::string& text, const Options& options) {
+    if (options.syntax.empty() || options.syntax == "auto") return core::parse::looks_like_latex(text);
+    if (options.syntax != "latex" && options.syntax != "plain")
+        throw std::invalid_argument("syntax must be latex, plain or auto, not " + options.syntax);
+    return options.syntax == "latex";
+}
+
+core::ExprPtr parse(const std::string& text, const Options& options) {
+    if (is_latex(text, options)) return core::parse::LatexParser().parse(text);
     return core::parse::Parser().parse(text);
+}
+
+// The library's messages start with the function that threw ("limit: the one-sided limits differ"), which means nothing
+// to someone at a calculator.
+std::string without_prefix(const std::string& message) {
+    std::size_t i = 0;
+    while (i < message.size() && ((message[i] >= 'a' && message[i] <= 'z') || message[i] == '_')) ++i;
+    return i > 0 && message.compare(i, 2, ": ") == 0 ? message.substr(i + 2) : message;
 }
 
 // The variable to work in: the one asked for; else the only free variable; else x if it appears; else the first.
@@ -48,16 +66,30 @@ core::ExprPtr tidy(const core::Expression& e) {
 std::string tex(const core::Expression& e) { return core::step_latex(e); }
 
 // A point or bound: plain or LaTeX, with "inf" and "\infty" for infinity, "-inf" and "-\infty" for minus it.
-core::ExprPtr point_expression(const std::string& text) {
+core::ExprPtr point_expression(const std::string& text, const Options& options) {
     if (text.empty()) return b::num(0);
     if (text == "inf" || text == "\\infty" || text == "+inf" || text == "+\\infty" || text == "oo") return b::infinity();
     if (text == "-inf" || text == "-\\infty" || text == "-oo") return b::neg(b::infinity());
-    return parse(text);
+    return parse(text, options);
+}
+
+// A numerical search of a periodic equation finds dozens of roots: keep the ones nearest 0, and say how many there were.
+void shorten(solve::SolutionSet& s) {
+    constexpr std::size_t most = 12;
+    if (s.points.size() <= most || s.is_exact() || s.variables.size() != 1) return;
+    const std::string var = s.variables[0];
+    const std::size_t found = s.points.size();
+    auto value = [&](const solve::Point& p) { return p.values.at(var).numeric; };
+    std::stable_sort(s.points.begin(), s.points.end(),
+                     [&](const solve::Point& p, const solve::Point& q) { return std::fabs(value(p)) < std::fabs(value(q)); });
+    s.points.resize(most);
+    std::sort(s.points.begin(), s.points.end(), [&](const solve::Point& p, const solve::Point& q) { return value(p) < value(q); });
+    s.notes.insert(s.notes.begin(), std::to_string(found) + " solutions were found; these are the " + std::to_string(most) + " nearest 0");
 }
 
 Response solve_operation(const std::string& input, const Options& options, core::StepLog& log) {
     Response r;
-    const bool latex = core::parse::looks_like_latex(input);
+    const bool latex = is_latex(input, options);
     solve::SolveOptions o;
     o.syntax = latex ? solve::Syntax::Latex : solve::Syntax::Plain;
     if (!options.var.empty()) o.variables = {options.var};
@@ -65,28 +97,30 @@ Response solve_operation(const std::string& input, const Options& options, core:
     o.steps = &log;
     const auto equations = solve::parse_equations(input, {}, o.syntax);
     for (const auto& e : equations) r.input_latex += (r.input_latex.empty() ? "" : " \\\\ ") + e.toLatex();
-    const solve::SolutionSet s = solve::solve(equations, o);
-    r.answer_latex = s.toLatex();
+    solve::SolutionSet s = solve::solve(equations, o);
+    shorten(s);
+    r.answer_latex = core::drop_negation_brackets(s.toLatex());
     r.method = s.method;
     r.notes = s.notes;
     return r;
 }
 
-Response simplify_operation(const std::string& input, core::StepLog& log) {
+Response simplify_operation(const std::string& input, const Options& options, core::StepLog& log) {
     Response r;
-    const core::ExprPtr e = parse(input);
+    const core::ExprPtr e = parse(input, options);
     r.input_latex = tex(*e);
     const core::ExprPtr s = tidy(*e);
     r.answer_latex = tex(*s);
     r.method = "simplify, with like terms gathered";
-    log.add("Simplify", r.input_latex + " = " + r.answer_latex,
+    if (r.answer_latex == r.input_latex) log.add("Nothing to simplify", r.answer_latex);
+    else log.add("Simplify", r.input_latex + " = " + r.answer_latex,
             "fold constants, remove identities such as $x + 0$ and $1 \\cdot x$, and gather like terms");
     return r;
 }
 
 Response derivative_operation(const std::string& input, const Options& options, core::StepLog& log) {
     Response r;
-    const core::ExprPtr e = parse(input);
+    const core::ExprPtr e = parse(input, options);
     const std::string x = variable(*e, options);
     r.input_latex = "\\frac{d}{d" + x + "}\\left(" + tex(*e) + "\\right)";
     const core::ExprPtr d = calculus::differentiate(*e, x, calculus::DerivativeRules::standard(), &log);
@@ -99,7 +133,7 @@ Response derivative_operation(const std::string& input, const Options& options, 
 
 Response integral_operation(const std::string& input, const Options& options, core::StepLog& log) {
     Response r;
-    const core::ExprPtr f = parse(input);
+    const core::ExprPtr f = parse(input, options);
     const std::string x = variable(*f, options);
     const bool definite = !options.lower.empty() || !options.upper.empty();
     if (!definite) {
@@ -111,7 +145,7 @@ Response integral_operation(const std::string& input, const Options& options, co
     }
     if (options.lower.empty() || options.upper.empty())
         throw std::invalid_argument("a definite integral needs both bounds");
-    const core::ExprPtr a = point_expression(options.lower), bb = point_expression(options.upper);
+    const core::ExprPtr a = point_expression(options.lower, options), bb = point_expression(options.upper, options);
     r.input_latex = "\\int_{" + tex(*a) + "}^{" + tex(*bb) + "} " + tex(*f) + " \\, d" + x;
     const calculus::IntegralResult result = calculus::definite_integral(*f, x, *a, *bb, &log);
     r.answer_latex = result.exact ? tex(*result.value) : "\\approx " + utils::format_number(result.numeric);
@@ -121,9 +155,9 @@ Response integral_operation(const std::string& input, const Options& options, co
 
 Response limit_operation(const std::string& input, const Options& options, core::StepLog& log) {
     Response r;
-    const core::ExprPtr f = parse(input);
+    const core::ExprPtr f = parse(input, options);
     const std::string x = variable(*f, options);
-    const core::ExprPtr a = point_expression(options.point);
+    const core::ExprPtr a = point_expression(options.point, options);
     calculus::Side side = calculus::Side::Both;
     if (options.side == "left") side = calculus::Side::Left;
     else if (options.side == "right") side = calculus::Side::Right;
@@ -139,9 +173,9 @@ Response limit_operation(const std::string& input, const Options& options, core:
 
 Response taylor_operation(const std::string& input, const Options& options, core::StepLog& log) {
     Response r;
-    const core::ExprPtr f = parse(input);
+    const core::ExprPtr f = parse(input, options);
     const std::string x = variable(*f, options);
-    const core::ExprPtr a = point_expression(options.point);
+    const core::ExprPtr a = point_expression(options.point, options);
     r.input_latex = "\\text{Taylor polynomial of } " + tex(*f) + " \\text{ about } " + x + " = " + tex(*a) +
                     " \\text{, degree } " + std::to_string(options.order);
     const auto coefficients = calculus::taylor_coefficients(*f, x, *a, options.order);
@@ -155,18 +189,20 @@ Response taylor_operation(const std::string& input, const Options& options, core
     return r;
 }
 
-Response ode_operation(const std::string& input, const Options& options) {
+Response ode_operation(const std::string& input, const Options& options, core::StepLog& log) {
     Response r;
     diffeq::ProblemOptions po;
-    po.syntax = core::parse::looks_like_latex(input) ? solve::Syntax::Latex : solve::Syntax::Plain;
+    po.syntax = is_latex(input, options) ? solve::Syntax::Latex : solve::Syntax::Plain;
     if (!options.var.empty()) po.independent = options.var;
     const diffeq::Problem problem = diffeq::parse_problem(input, po);
     r.input_latex = problem.ode.toLatex();
     for (const auto& c : problem.conditions)   // y(0) = 1, y'(0) = 0
         r.input_latex += ",\\; " + problem.ode.dependent + std::string(c.derivative, '\'') + "\\left(" + tex(*c.at) +
                          "\\right) = " + tex(*c.value);
-    const diffeq::OdeSolution s = diffeq::solve_ode(problem);
-    r.answer_latex = s.toLatex();
+    diffeq::OdeOptions choices;
+    choices.steps = &log;
+    const diffeq::OdeSolution s = diffeq::solve_ode(problem, choices);
+    r.answer_latex = core::drop_negation_brackets(s.toLatex());
     r.method = s.method;
     r.notes = s.notes;
     return r;
@@ -184,19 +220,19 @@ Response run(const std::string& operation, const std::string& input, const Optio
     try {
         if (input.find_first_not_of(" \t\n") == std::string::npos) throw std::invalid_argument("the input is empty");
         if (operation == "solve") r = solve_operation(input, options, log);
-        else if (operation == "simplify") r = simplify_operation(input, log);
+        else if (operation == "simplify") r = simplify_operation(input, options, log);
         else if (operation == "derivative") r = derivative_operation(input, options, log);
         else if (operation == "integral") r = integral_operation(input, options, log);
         else if (operation == "limit") r = limit_operation(input, options, log);
         else if (operation == "taylor") r = taylor_operation(input, options, log);
-        else if (operation == "ode") r = ode_operation(input, options);
+        else if (operation == "ode") r = ode_operation(input, options, log);
         else throw std::invalid_argument("unknown operation '" + operation + "'");
         r.ok = true;
         r.steps = log.steps();
     } catch (const std::exception& e) {
         Response failed;
         failed.input_latex = r.input_latex;
-        failed.error = e.what();
+        failed.error = without_prefix(e.what());
         return failed;
     }
     return r;

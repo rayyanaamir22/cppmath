@@ -1,6 +1,14 @@
 # compiler
 CXX = g++
-CXXFLAGS = -std=c++17 -Iinclude -Iinclude/doctest/doctest
+CXXFLAGS = -std=c++17 -Iinclude -Iinclude/doctest/doctest $(EXTRA)
+# Extra flags from the command line, e.g. make test BUILD=build-asan EXTRA="-fsanitize=address"
+EXTRA =
+
+# Tests and examples share object files: each source is compiled once, into $(BUILD)/<its path>.o, however many
+# binaries link it. -MMD writes the headers each object used to a .d file next to it, so changing a header rebuilds
+# what includes it. Rules list .cpp files inside $(call obj,...), which turns them into those objects.
+BUILD = build
+obj = $(patsubst %.cpp,$(BUILD)/%.o,$(1))
 
 # Benchmark build flags (add AVX for SIMD on x86_64 only)
 ARCH := $(shell uname -m)
@@ -34,249 +42,264 @@ EXAMPLES = example_field example_group example_lie example_ring example_adjoint 
 
 all: $(TESTS) $(EXAMPLES)
 
-example_solve: examples/solve/solve.cpp $(SOLVE_SRC)
+$(BUILD)/%.o: %.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+
+-include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
+
+example_solve: $(call obj,examples/solve/solve.cpp $(SOLVE_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_ode: examples/diffeq/ode.cpp $(DIFFEQ_SRC)
+example_ode: $(call obj,examples/diffeq/ode.cpp $(DIFFEQ_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_pde: examples/diffeq/pde.cpp $(DIFFEQ_SRC)
+example_pde: $(call obj,examples/diffeq/pde.cpp $(DIFFEQ_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_field: examples/abstract_algebra/field/field.cpp src/abstract_algebra/field/Field.cpp
+example_field: $(call obj,examples/abstract_algebra/field/field.cpp src/abstract_algebra/field/Field.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_group: examples/abstract_algebra/group/group.cpp src/abstract_algebra/group/SymmetricGroup3.cpp
+example_group: $(call obj,examples/abstract_algebra/group/group.cpp src/abstract_algebra/group/SymmetricGroup3.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_adjoint: examples/abstract_algebra/lie/adjoint.cpp $(LIE_SRC)
+example_adjoint: $(call obj,examples/abstract_algebra/lie/adjoint.cpp $(LIE_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_rotation: examples/abstract_algebra/lie/rotation.cpp $(LIE_SRC)
+example_rotation: $(call obj,examples/abstract_algebra/lie/rotation.cpp $(LIE_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_lie: examples/abstract_algebra/lie/lie.cpp src/abstract_algebra/lie/Heisenberg.cpp
+example_lie: $(call obj,examples/abstract_algebra/lie/lie.cpp src/abstract_algebra/lie/Heisenberg.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_ring: examples/abstract_algebra/ring/ring.cpp src/abstract_algebra/ring/Ring.cpp
+example_ring: $(call obj,examples/abstract_algebra/ring/ring.cpp src/abstract_algebra/ring/Ring.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_vector_space: examples/abstract_algebra/vector/vector_space.cpp src/abstract_algebra/vector/VectorSpace.cpp
+example_vector_space: $(call obj,examples/abstract_algebra/vector/vector_space.cpp src/abstract_algebra/vector/VectorSpace.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_quaternion: examples/abstract_algebra/quaternion/quaternion.cpp $(QUATERNION_SRC) src/linalg/vector.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
+example_quaternion: $(call obj,examples/abstract_algebra/quaternion/quaternion.cpp $(QUATERNION_SRC) src/linalg/vector.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_gimbal_lock: examples/abstract_algebra/quaternion/gimbal_lock.cpp $(QUATERNION_SRC) $(GEOMETRY_SRC)
+example_gimbal_lock: $(call obj,examples/abstract_algebra/quaternion/gimbal_lock.cpp $(QUATERNION_SRC) $(GEOMETRY_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_core: examples/core/core.cpp src/abstract_algebra/field/Field.cpp src/abstract_algebra/field/FieldInterpretation.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC)
+example_core: $(call obj,examples/core/core.cpp src/abstract_algebra/field/Field.cpp src/abstract_algebra/field/FieldInterpretation.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_graph: examples/graph/graph.cpp src/graph/graph.cpp
+example_graph: $(call obj,examples/graph/graph.cpp src/graph/graph.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_matrix: examples/linalg/matrix.cpp
+example_matrix: $(call obj,examples/linalg/matrix.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_eigen: examples/linalg/eigen.cpp src/linalg/eigen.cpp src/linalg/matrix_functions.cpp src/linalg/matmul.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp
+example_eigen: $(call obj,examples/linalg/eigen.cpp src/linalg/eigen.cpp src/linalg/matrix_functions.cpp src/linalg/matmul.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_calculus: examples/calculus/calculus.cpp src/calculus/multivariable.cpp src/calculus/taylor.cpp src/calculus/limit.cpp src/calculus/diff.cpp src/calculus/definite.cpp src/calculus/integrate.cpp src/numerics/quadrature.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
+example_calculus: $(call obj,examples/calculus/calculus.cpp src/calculus/multivariable.cpp src/calculus/taylor.cpp src/calculus/limit.cpp src/calculus/diff.cpp src/calculus/definite.cpp src/calculus/integrate.cpp src/numerics/quadrature.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_decomposition: examples/linalg/decomposition.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp
+example_decomposition: $(call obj,examples/linalg/decomposition.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_ml_pipeline: examples/linalg/ml_pipeline.cpp
+example_ml_pipeline: $(call obj,examples/linalg/ml_pipeline.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_vector: examples/linalg/vector.cpp src/linalg/vector.cpp
+example_vector: $(call obj,examples/linalg/vector.cpp src/linalg/vector.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_set: examples/sets/set.cpp src/sets/IntervalSet.cpp src/sets/FiniteSet.cpp src/sets/UnionSet.cpp src/sets/IntersectionSet.cpp src/sets/EmptySet.cpp src/sets/UniversalSet.cpp
+example_set: $(call obj,examples/sets/set.cpp src/sets/IntervalSet.cpp src/sets/FiniteSet.cpp src/sets/UnionSet.cpp src/sets/IntersectionSet.cpp src/sets/EmptySet.cpp src/sets/UniversalSet.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test: $(TESTS)
-	@for t in $(TESTS); do ./$$t; done
+	@# Every suite runs, and any failure fails the target (a plain loop would report only the last suite's).
+	@failed=""; for t in $(TESTS); do ./$$t || failed="$$failed $$t"; done; \
+	if [ -n "$$failed" ]; then echo "FAILED:$$failed"; exit 1; fi
+
+# Doc comments that don't match the declaration under them (a @param that isn't a parameter), in every public header.
+check-docs:
+	@bad=$$(for h in $$(find include/cppmath -name '*.hpp'); do \
+		clang++ $(CXXFLAGS) -Wdocumentation -fsyntax-only $$h 2>&1 | grep 'Wdocumentation'; done); \
+	if [ -n "$$bad" ]; then echo "$$bad"; exit 1; fi; echo "doc comments match"
 
 # Individual test rules
-test_matrix: tests/linalg/test_matrix.cpp src/linalg/vector.cpp
+test_matrix: $(call obj,tests/linalg/test_matrix.cpp src/linalg/vector.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_matmul: tests/linalg/test_matmul.cpp src/linalg/matmul.cpp src/linalg/vector.cpp
+test_matmul: $(call obj,tests/linalg/test_matmul.cpp src/linalg/matmul.cpp src/linalg/vector.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_lazy: tests/linalg/test_lazy.cpp src/linalg/vector.cpp
+test_lazy: $(call obj,tests/linalg/test_lazy.cpp src/linalg/vector.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_eigen: tests/linalg/test_eigen.cpp src/linalg/eigen.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp
+test_eigen: $(call obj,tests/linalg/test_eigen.cpp src/linalg/eigen.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_matrix_functions: tests/linalg/test_matrix_functions.cpp src/linalg/matrix_functions.cpp src/linalg/eigen.cpp src/linalg/matmul.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp
+test_matrix_functions: $(call obj,tests/linalg/test_matrix_functions.cpp src/linalg/matrix_functions.cpp src/linalg/eigen.cpp src/linalg/matmul.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_multivariable: tests/calculus/test_multivariable.cpp src/calculus/multivariable.cpp src/calculus/diff.cpp src/linalg/vector.cpp $(CORE_SRC) $(SETS_SRC)
+test_multivariable: $(call obj,tests/calculus/test_multivariable.cpp src/calculus/multivariable.cpp src/calculus/diff.cpp src/linalg/vector.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_taylor: tests/calculus/test_taylor.cpp src/calculus/taylor.cpp src/calculus/diff.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
+test_taylor: $(call obj,tests/calculus/test_taylor.cpp src/calculus/taylor.cpp src/calculus/diff.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_limit: tests/calculus/test_limit.cpp src/calculus/limit.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC)
+test_limit: $(call obj,tests/calculus/test_limit.cpp src/calculus/limit.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_quadrature: tests/numerics/test_quadrature.cpp src/numerics/quadrature.cpp
+test_quadrature: $(call obj,tests/numerics/test_quadrature.cpp src/numerics/quadrature.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_definite: tests/calculus/test_definite.cpp src/calculus/definite.cpp src/calculus/integrate.cpp src/calculus/limit.cpp src/calculus/diff.cpp src/numerics/quadrature.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
+test_definite: $(call obj,tests/calculus/test_definite.cpp src/calculus/definite.cpp src/calculus/integrate.cpp src/calculus/limit.cpp src/calculus/diff.cpp src/numerics/quadrature.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_steps: tests/core/test_steps.cpp src/calculus/limit.cpp src/calculus/definite.cpp src/numerics/quadrature.cpp $(DIFFEQ_SRC)
+test_steps: $(call obj,tests/core/test_steps.cpp src/calculus/limit.cpp src/calculus/definite.cpp src/numerics/quadrature.cpp $(DIFFEQ_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_api: tests/api/test_api.cpp $(API_SRC)
+test_api: $(call obj,tests/api/test_api.cpp $(API_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_simd: tests/utils/test_simd.cpp
+test_simd: $(call obj,tests/utils/test_simd.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_decomposition: tests/linalg/test_decomposition.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp
+test_decomposition: $(call obj,tests/linalg/test_decomposition.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_graph: tests/graph/test_graph.cpp src/graph/graph.cpp
+test_graph: $(call obj,tests/graph/test_graph.cpp src/graph/graph.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_stencil: tests/numerics/test_stencil.cpp src/numerics/stencil.cpp src/linalg/banded.cpp
+test_stencil: $(call obj,tests/numerics/test_stencil.cpp src/numerics/stencil.cpp src/linalg/banded.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_ode: tests/numerics/test_ode.cpp src/numerics/ode.cpp src/linalg/vector.cpp
+test_ode: $(call obj,tests/numerics/test_ode.cpp src/numerics/ode.cpp src/linalg/vector.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_root: tests/numerics/test_root.cpp src/numerics/root.cpp
+test_root: $(call obj,tests/numerics/test_root.cpp src/numerics/root.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_vector: tests/linalg/test_vector.cpp src/linalg/vector.cpp
+test_vector: $(call obj,tests/linalg/test_vector.cpp src/linalg/vector.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_combo: tests/combinatorics/test_combo.cpp src/combinatorics/combo.cpp $(NUMBER_THEORY_SRC)
+test_combo: $(call obj,tests/combinatorics/test_combo.cpp src/combinatorics/combo.cpp $(NUMBER_THEORY_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_prime: tests/number_theory/test_prime.cpp $(NUMBER_THEORY_SRC)
+test_prime: $(call obj,tests/number_theory/test_prime.cpp $(NUMBER_THEORY_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_big_integer: tests/number_theory/test_big_integer.cpp $(BIG_NUMBER_SRC)
+test_big_integer: $(call obj,tests/number_theory/test_big_integer.cpp $(BIG_NUMBER_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_modular: tests/number_theory/test_modular.cpp $(NUMBER_THEORY_SRC)
+test_modular: $(call obj,tests/number_theory/test_modular.cpp $(NUMBER_THEORY_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_finite_field: tests/abstract_algebra/field/test_finite_field.cpp src/abstract_algebra/field/Field.cpp
+test_finite_field: $(call obj,tests/abstract_algebra/field/test_finite_field.cpp src/abstract_algebra/field/Field.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_signature: tests/core/test_signature.cpp $(CORE_SRC) $(SETS_SRC)
+test_signature: $(call obj,tests/core/test_signature.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_field_interpretation: tests/abstract_algebra/field/test_field_interpretation.cpp src/abstract_algebra/field/Field.cpp src/abstract_algebra/field/FieldInterpretation.cpp $(CORE_SRC) $(SETS_SRC)
+test_field_interpretation: $(call obj,tests/abstract_algebra/field/test_field_interpretation.cpp src/abstract_algebra/field/Field.cpp src/abstract_algebra/field/FieldInterpretation.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_structures: tests/abstract_algebra/test_structures.cpp src/abstract_algebra/field/Field.cpp src/abstract_algebra/group/SymmetricGroup3.cpp src/abstract_algebra/lie/Heisenberg.cpp src/abstract_algebra/ring/Ring.cpp src/abstract_algebra/vector/VectorSpace.cpp
+test_structures: $(call obj,tests/abstract_algebra/test_structures.cpp src/abstract_algebra/field/Field.cpp src/abstract_algebra/group/SymmetricGroup3.cpp src/abstract_algebra/lie/Heisenberg.cpp src/abstract_algebra/ring/Ring.cpp src/abstract_algebra/vector/VectorSpace.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_sets: tests/sets/test_sets.cpp $(SETS_SRC)
+test_sets: $(call obj,tests/sets/test_sets.cpp $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_expression: tests/core/test_expression.cpp $(CORE_SRC) $(SETS_SRC)
+test_expression: $(call obj,tests/core/test_expression.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_traversal: tests/core/test_traversal.cpp $(CORE_SRC) $(SETS_SRC)
+test_traversal: $(call obj,tests/core/test_traversal.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_evaluate: tests/core/test_evaluate.cpp $(CORE_SRC) $(SETS_SRC)
+test_evaluate: $(call obj,tests/core/test_evaluate.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_binders: tests/core/test_binders.cpp $(CORE_SRC) $(SETS_SRC)
+test_binders: $(call obj,tests/core/test_binders.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_simplify: tests/core/test_simplify.cpp $(CORE_SRC) $(SETS_SRC)
+test_simplify: $(call obj,tests/core/test_simplify.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_match: tests/core/test_match.cpp $(CORE_SRC) $(SETS_SRC)
+test_match: $(call obj,tests/core/test_match.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_diff: tests/calculus/test_diff.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC)
+test_diff: $(call obj,tests/calculus/test_diff.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_integrate: tests/calculus/test_integrate.cpp src/calculus/integrate.cpp src/calculus/diff.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
+test_integrate: $(call obj,tests/calculus/test_integrate.cpp src/calculus/integrate.cpp src/calculus/diff.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_setexpr: tests/core/test_setexpr.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC)
+test_setexpr: $(call obj,tests/core/test_setexpr.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_quaternion: tests/abstract_algebra/test_quaternion.cpp $(QUATERNION_SRC) $(GEOMETRY_SRC)
+test_quaternion: $(call obj,tests/abstract_algebra/test_quaternion.cpp $(QUATERNION_SRC) $(GEOMETRY_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_group: tests/abstract_algebra/test_group.cpp src/abstract_algebra/group/SymmetricGroup3.cpp $(LIE_SRC)
+test_group: $(call obj,tests/abstract_algebra/test_group.cpp src/abstract_algebra/group/SymmetricGroup3.cpp $(LIE_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_lie: tests/abstract_algebra/test_lie.cpp $(LIE_SRC)
+test_lie: $(call obj,tests/abstract_algebra/test_lie.cpp $(LIE_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_rotation: tests/geometry/test_rotation.cpp $(GEOMETRY_SRC)
+test_rotation: $(call obj,tests/geometry/test_rotation.cpp $(GEOMETRY_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_factor: tests/algebra/test_factor.cpp
+test_factor: $(call obj,tests/algebra/test_factor.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_factor_rational: tests/algebra/test_factor_rational.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
+test_factor_rational: $(call obj,tests/algebra/test_factor_rational.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_guide: tests/guide/test_guide.cpp $(DIFFEQ_SRC) src/calculus/multivariable.cpp src/calculus/taylor.cpp src/calculus/limit.cpp src/calculus/definite.cpp src/numerics/quadrature.cpp src/api/api.cpp src/api/json.cpp src/linalg/interpretation.cpp src/linalg/decomposition.cpp src/linalg/matrix_functions.cpp src/linalg/eigen.cpp src/linalg/matmul.cpp
+test_guide: $(call obj,tests/guide/test_guide.cpp $(DIFFEQ_SRC) src/calculus/multivariable.cpp src/calculus/taylor.cpp src/calculus/limit.cpp src/calculus/definite.cpp src/numerics/quadrature.cpp src/api/api.cpp src/api/json.cpp src/linalg/interpretation.cpp src/linalg/decomposition.cpp src/linalg/matrix_functions.cpp src/linalg/eigen.cpp src/linalg/matmul.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_solve: tests/solve/test_solve.cpp $(SOLVE_SRC)
+test_solve: $(call obj,tests/solve/test_solve.cpp $(SOLVE_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_identities: tests/solve/test_identities.cpp $(SOLVE_SRC)
+test_identities: $(call obj,tests/solve/test_identities.cpp $(SOLVE_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_diffeq: tests/diffeq/test_diffeq.cpp $(DIFFEQ_SRC)
+test_diffeq: $(call obj,tests/diffeq/test_diffeq.cpp $(DIFFEQ_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_pde: tests/diffeq/test_pde.cpp $(DIFFEQ_SRC)
+test_pde: $(call obj,tests/diffeq/test_pde.cpp $(DIFFEQ_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_roots: tests/algebra/test_roots.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
+test_roots: $(call obj,tests/algebra/test_roots.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_field_polynomial: tests/abstract_algebra/field/test_field_polynomial.cpp src/abstract_algebra/field/Field.cpp
+test_field_polynomial: $(call obj,tests/abstract_algebra/field/test_field_polynomial.cpp src/abstract_algebra/field/Field.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_polynomial: tests/algebra/test_polynomial.cpp $(ALGEBRA_SRC) src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC)
+test_polynomial: $(call obj,tests/algebra/test_polynomial.cpp $(ALGEBRA_SRC) src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_latex: tests/core/test_latex.cpp $(CORE_SRC) $(SETS_SRC)
+test_latex: $(call obj,tests/core/test_latex.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_syntax: tests/core/test_syntax.cpp $(CORE_SRC) $(SETS_SRC)
+test_syntax: $(call obj,tests/core/test_syntax.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_semantics: tests/core/test_semantics.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC)
+test_semantics: $(call obj,tests/core/test_semantics.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_linear: tests/linalg/test_linear.cpp src/linalg/interpretation.cpp src/linalg/decomposition.cpp src/linalg/matrix_functions.cpp src/linalg/eigen.cpp src/linalg/matmul.cpp src/linalg/vector.cpp $(CORE_SRC) $(SETS_SRC)
+test_linear: $(call obj,tests/linalg/test_linear.cpp src/linalg/interpretation.cpp src/linalg/decomposition.cpp src/linalg/matrix_functions.cpp src/linalg/eigen.cpp src/linalg/matmul.cpp src/linalg/vector.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_category: tests/category/test_category.cpp src/category/syntactic.cpp $(CORE_SRC) $(SETS_SRC)
+test_category: $(call obj,tests/category/test_category.cpp src/category/syntactic.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_normal_form: tests/sets/test_normal_form.cpp $(SETS_SRC)
+test_normal_form: $(call obj,tests/sets/test_normal_form.cpp $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_parser: tests/core/test_parser.cpp $(CORE_SRC) $(SETS_SRC)
+test_parser: $(call obj,tests/core/test_parser.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 clean:
 	rm -f $(TESTS) $(EXAMPLES) $(BENCHMARKS)
+	rm -rf $(BUILD)
 	@# Also binaries this Makefile doesn't list: built on another branch, or under an old name (*_demo). Only
 	@# executables are removed, so a source file that happens to match a pattern is safe.
 	find . -maxdepth 1 -type f -perm -u+x \( -name 'test_*' -o -name 'example_*' -o -name '*_demo' -o -name 'ml_pipeline' \) -delete

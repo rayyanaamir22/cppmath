@@ -1,6 +1,6 @@
 #include "cppmath/numerics/stencil.hpp"
 #include <stdexcept>
-#if defined(__x86_64__) || defined(_M_X64)
+#if defined(__AVX__)
 #include <immintrin.h>
 #elif defined(__ARM_NEON)
 #include <arm_neon.h>
@@ -25,7 +25,7 @@ void second_difference(const std::vector<double>& u, std::vector<double>& out, d
     double* q = out.data();
     std::size_t i = 1;   // interior points 1 .. n-2
     if (vectorize) {
-#if defined(__x86_64__) || defined(_M_X64)
+#if defined(__AVX__)
         // Four points at once: three unaligned loads of the shifted neighbourhoods u[i-1..], u[i..], u[i+1..].
         const __m256d two = _mm256_set1_pd(2.0), scale = _mm256_set1_pd(inv);
         for (; i + 4 <= n - 1; i += 4) {

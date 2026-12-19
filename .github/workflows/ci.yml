@@ -21,17 +21,17 @@ jobs:
       fail-fast: false   # a failure on one platform shouldn't hide the other's result
       matrix:
         include:
-          - { name: "Linux, GCC, x86-64", os: ubuntu-latest }
+          - { name: "Linux, GCC, x86-64 with AVX", os: ubuntu-latest, extra: "-mavx -mfma" }   # the sanitizer job covers x86-64 without it
           - { name: "macOS, Clang, arm64", os: macos-latest }   # the development platform: NEON runs here
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { submodules: true }   # doctest
       - name: Build tests and examples
-        run: make -j4 all
+        run: make -j4 all EXTRA="${{ matrix.extra }}"
       - name: Test
-        run: make test
+        run: make test EXTRA="${{ matrix.extra }}"
       - name: Build benchmarks
         run: make -j4 benchmarks
 
@@ -40,7 +40,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { submodules: true }
       - name: Build and test
         # -O1 keeps the instrumented tests quick; -fno-sanitize-recover makes undefined behaviour fail the test
@@ -51,6 +51,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Check that doc comments match the signatures
         run: make check-docs

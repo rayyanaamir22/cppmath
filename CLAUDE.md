@@ -29,7 +29,7 @@ make clean
 - **The Makefile lists targets by hand.** A new test, example, or `.cpp` dependency won't build until you add it to `TESTS`/`EXAMPLES` and give it a rule that lists every `src/*.cpp` it links against, inside `$(call obj,...)`.
 - **Objects are shared.** Each source is compiled once, into `build/`, for all tests and examples, and a changed header rebuilds only what includes it. Benchmarks are compiled separately, with `-O3`.
 - Binaries go in the repo root (`./test_matrix`, etc.) and are gitignored.
-- The dev machine is **Apple Silicon (arm64)**. The `#if defined(__x86_64__)` AVX paths are compiled out here and only the scalar fallback runs. See the SIMD section.
+- The dev machine is **Apple Silicon (arm64)**. The `#if defined(__AVX__)` AVX paths are compiled out here; CI builds and tests them on Linux. See the SIMD section.
 
 ## Layout
 

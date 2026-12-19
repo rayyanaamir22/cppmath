@@ -8,7 +8,7 @@
 #include <limits>
 #if defined(__ARM_NEON)
 #include <arm_neon.h>
-#elif defined(__x86_64__) || defined(_M_X64)
+#elif defined(__AVX__)
 #include <immintrin.h>
 #endif
 

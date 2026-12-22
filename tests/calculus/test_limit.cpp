@@ -53,6 +53,41 @@ TEST_CASE("the other indeterminate forms") {
     CHECK(L("x - log(x)", "inf").numeric == inf);              // ∞ − ∞ where one term dominates
 }
 
+TEST_CASE("1^inf by the standard limit (1 + a/u)^u -> e^a") {
+    struct Case { const char *f, *a, *value; double numeric; };
+    for (const Case& c : {Case{"(1 + 1/x)^x", "inf", "e", std::exp(1.0)},
+                          Case{"(1 + 2/x)^(3*x)", "inf", "exp(6)", std::exp(6.0)},
+                          Case{"(1 + x)^(1/x)", "0", "e", std::exp(1.0)},
+                          Case{"(1 + 2*x)^(3/x)", "0", "exp(6)", std::exp(6.0)},
+                          Case{"(1 - 1/x)^x", "inf", "exp(-1)", std::exp(-1.0)},
+                          Case{"(1 + 1/x)^x", "-inf", "e", std::exp(1.0)}}) {
+        CAPTURE(c.f);
+        core::StepLog log;
+        const auto r = calculus::limit(*P(c.f), "x", *P(c.a), Side::Both, &log);
+        CHECK(r.exact);
+        CHECK(core::pretty(*r.value) == c.value);
+        CHECK(r.numeric == doctest::Approx(c.numeric));
+        CHECK(r.method == "limit laws");   // that is, lhopital == 0
+        // One step does it; at a finite point, the comparison of the two sides follows.
+        REQUIRE(log.steps().size() == (std::string(c.a) == "0" ? 2 : 1));
+        CHECK(log.steps()[0].title == "Use the standard limit $(1 + \\frac{a}{u})^{u} \\to e^{a}$");
+        CHECK(log.steps()[0].latex.find("\\lim_{x \\to ") == 0);
+        CHECK(log.steps()[0].substeps.empty());
+        if (log.steps().size() == 2) CHECK(log.steps()[1].title == "Check both sides");
+    }
+    // Where (u − 1)·v needs L'Hôpital's rule, the exponential route still answers.
+    core::StepLog log;
+    const auto r = calculus::limit(*P("cos(x)^(1/x^2)"), "x", *P("0"), Side::Both, &log);
+    CHECK(r.numeric == doctest::Approx(std::exp(-0.5)));
+    CHECK(r.method.find("L'Hôpital's rule") == 0);
+    CHECK(log.steps().front().title == "Rewrite as an exponential");
+    // Inside a larger expression, the standard limit is one step and the evaluation another.
+    core::StepLog sum;
+    CHECK(core::pretty(*calculus::limit(*P("2 + (1 + 1/x)^x"), "x", *P("inf"), Side::Both, &sum).value) == "2 + e");
+    REQUIRE(sum.steps().size() == 2);
+    CHECK(sum.steps()[1].title == "Evaluate");
+}
+
 TEST_CASE("infinite limits and one-sided limits") {
     CHECK(L("1/x", "0", Side::Right).numeric == inf);
     CHECK(L("1/x", "0", Side::Left).numeric == -inf);

@@ -12,6 +12,8 @@
  *     log(0⁺) = −∞, c/0⁺ = ±∞ by the sign of the denominator nearby).
  *  2. **Indeterminate forms** are rewritten until L'Hôpital's rule applies: 0/0 and ∞/∞ by differentiating numerator
  *     and denominator; 0·∞ as ∞ / (1/0); ∞ − ∞ as (1/b − 1/a) / (1/(ab)); 1^∞, 0⁰ and ∞⁰ through exp(v · log u).
+ *     First, 1^∞ is tried as the standard limit (1 + a/t)^t → e^a: u^v → e^L when L = lim (u − 1)·v follows from
+ *     the limit laws alone.
  *  3. **At ±∞** the variable is replaced by ±1/x and the limit taken at 0⁺.
  *  4. **Numerically:** f is sampled at a + h for a sequence h → 0 and the values are extrapolated to h = 0
  *     (Richardson), or seen to grow without bound. Every symbolic answer is compared with this estimate when it is
@@ -44,7 +46,7 @@ struct LimitResult {
 /**
  * @brief lim f(x) as `var` → `point` from `side`. The point may be any closed expression, `inf` or `-inf` (at ±∞
  *        the side is implied, and `side` is ignored).
- * @param steps if not null: each rewrite of an indeterminate form and each application of L'Hôpital's rule (with the
+ * @param steps if not null: each rewrite of an indeterminate form, each use of the standard limit for e^a, and each application of L'Hôpital's rule (with the
  *        quotient it leads to), the final evaluation, or the numerical estimate. A two-sided limit shows the steps from
  *        the right, then that both sides agree.
  * @throws std::invalid_argument if f has a free variable other than `var`, or the point is not a closed expression;

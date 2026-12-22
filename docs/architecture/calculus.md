@@ -81,7 +81,8 @@ A `Limiter` computes the limit of each subexpression as one of: a finite exact e
 - **0/0 and ∞/∞:** differentiate the numerator and denominator, cancel their common factors, and take the limit again (at most 12 times).
 - **0 · ∞:** u·v becomes v / (1/u) (∞/∞) or u / (1/v) (0/0). Which one works depends on what differentiates well: a log factor belongs in the numerator, since its derivative is algebraic, and an exponential belongs in the denominator. A heuristic picks one, and the other is tried if it fails. `x log x` works one way, `x⁵ e^(−x)` only the other.
 - **∞ − ∞:** a − d = a (1 − d/a). If d/a tends to r ≠ 1, the difference is ±∞ outright, which covers polynomials like 2x² − x. Only when r = 1 is the finer rewrite (1/d − 1/a) / (1/(ad)), a 0/0 form, needed (1/x − 1/sin x).
-- **1^∞, 0⁰, ∞⁰:** through exp(v log u), whose exponent is a 0 · ∞ form.
+- **1^∞:** first as the standard limit (1 + a/t)^t → e^a. With w = u − 1 → 0, u^v = ((1 + w)^(1/w))^(w·v), so u^v → e^L where L = lim (u − 1)·v. This is used only when L is finite and the limit laws find it without L'Hôpital's rule, once common factors cancel ((2/x)·3x = 6).
+- **The rest of 1^∞, 0⁰, ∞⁰:** through exp(v log u), whose exponent is a 0 · ∞ form.
 
 **Two helpers make L'Hôpital's rule work:**
 - **`cancel`** flattens the numerator and denominator into a constant times a product of bases with numeric exponents, merges equal bases, and rebuilds the quotient. After differentiating log(1 + 1/x) / (1/x), the quotient (−1/x²)/(1 + 1/x) over −1/x² is 0/0 forever unless the 1/x² factors cancel.

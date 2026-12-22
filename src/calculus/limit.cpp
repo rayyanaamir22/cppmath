@@ -237,6 +237,7 @@ public:
     int lhopital = 0;                   // how many times L'Hôpital's rule was applied
     core::StepLog* log = nullptr;       // where the rewrites and L'Hôpital steps go, if anywhere
     std::string where;                  // the limit's subscript in LaTeX, e.g. "x \\to 0^{+}"
+    std::string standard;               // the LaTeX of the last standard-limit step, "\lim ... = e^{a}" (empty if none)
 
     // "\lim_{x \to 0} e", for a step.
     std::string lim(const core::Expression& e) const { return "\\lim_{" + where + "} " + core::step_latex(e); }
@@ -291,6 +292,7 @@ private:
     }
 
     Lim lhopital_rule(const core::Expression& num, const core::Expression& den, const char* form) {
+        if (laws_only_) return unknown();
         if (++lhopital > 12) return unknown();
         ExprPtr dn = core::combine_like_terms(*differentiate(num, var_));
         ExprPtr dd = core::combine_like_terms(*differentiate(den, var_));
@@ -385,6 +387,47 @@ private:
         return infinite(su * sv);
     }
 
+    // The limit of e by the limit laws alone: no L'Hôpital's rule, and no steps recorded. Unknown if they don't settle it.
+    Lim by_laws(const core::Expression& e) {
+        const bool saved_mode = laws_only_;
+        const int saved_depth = depth_;
+        core::StepLog* const saved_log = log;
+        laws_only_ = true;
+        log = nullptr;
+        Lim r;
+        try {
+            r = of(e);
+        } catch (const std::exception&) {   // no rule for some part of e: the generic route decides
+        }
+        laws_only_ = saved_mode;
+        depth_ = saved_depth;
+        log = saved_log;
+        return r;
+    }
+
+    // 1^∞ by the standard limit (1 + a/t)^t → e^a: for u → 1 and v → ±∞, u^v = ((1 + w)^(1/w))^(w·v) with w = u − 1 → 0,
+    // so u^v → e^L where L = lim (u − 1)·v. Used only when the limit laws give a finite L once common factors cancel
+    // ((2/x)·3x = 6); otherwise unknown, and the caller goes through the exponential.
+    Lim standard_limit(const core::Expression& u, const core::Expression& v) {
+        ExprPtr exponent;
+        try {
+            const ExprPtr w = core::combine_like_terms(*b::sub(u.clone(), b::num(1)));
+            exponent = cancel(*b::mul(w->clone(), v.clone()), *b::num(1));
+        } catch (const std::exception&) {
+            return unknown();
+        }
+        const Lim L = by_laws(*exponent);
+        if (L.kind != Kind::Finite) return unknown();
+        Lim r = finite(b::exp(L.expr->clone()));
+        if (r.kind == Kind::Finite && log) {
+            standard = lim(*b::pow(u.clone(), v.clone())) + " = " + core::step_latex(*r.expr);
+            log->add("Use the standard limit $(1 + \\frac{a}{u})^{u} \\to e^{a}$", standard,
+                     "the limit has the form $1^{\\infty}$, and the base minus $1$, times the exponent, tends to $a = " +
+                         core::step_latex(*L.expr) + "$");
+        }
+        return r;
+    }
+
     Lim power(const core::Expression& u, const core::Expression& v) {
         if (!core::contains_variable(v, var_)) {
             double p;
@@ -413,8 +456,12 @@ private:
             if (V.kind == Kind::Finite) return finite(b::pow(std::move(U.expr), std::move(V.expr)));
             if (is_inf(V) && std::abs(U.value - 1) > 1e-12)   // c^±∞ for c ≠ 1
                 return (U.value > 1) == (inf_sign(V) > 0) ? infinite(1) : finite(b::num(0));
+            if (is_inf(V)) {   // 1^∞
+                Lim r = standard_limit(u, v);
+                if (r.kind != Kind::Unknown) return r;
+            }
         }
-        // 1^∞, 0⁰, ∞⁰ and the rest: u^v = exp(v · log u), for u > 0 near the point.
+        // The rest of 1^∞, 0⁰, ∞⁰, and anything else: u^v = exp(v · log u), for u > 0 near the point.
         const ExprPtr rewritten = b::exp(b::mul(v.clone(), b::log(u.clone())));
         if (log) log->add("Rewrite as an exponential", lim(*rewritten), "$u^{v} = e^{v \\ln u}$, and the exponent's limit decides");
         return of(*rewritten);
@@ -478,6 +525,7 @@ private:
     double a_;
     int side_;
     int depth_ = 0;
+    bool laws_only_ = false;   // whether L'Hôpital's rule is off (see by_laws)
 };
 
 // ---- one side, then both --------------------------------------------------------------------------------------
@@ -533,8 +581,10 @@ Sided one_side(const core::Expression& g, const std::string& var, const core::Ex
     const std::string lim_g = "\\lim_{" + limiter.where + "} " + core::step_latex(g);
     auto conclude = [&](const core::Expression& value) {
         if (!log) return;
+        const std::string result = lim_g + " = " + core::step_latex(value);
+        if (result == limiter.standard) return;   // the standard-limit step already says so
         const bool direct = log->checkpoint().size == start->size && limiter.lhopital == 0;
-        log->add(direct ? "Substitute" : "Evaluate", lim_g + " = " + core::step_latex(value),
+        log->add(direct ? "Substitute" : "Evaluate", result,
                  direct ? "the limit laws: the function is continuous there, or its parts' limits combine" : "");
     };
     if (symbolic.kind == Kind::Finite) {

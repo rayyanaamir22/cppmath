@@ -21,7 +21,7 @@ BENCHMARKS := $(patsubst benchmarks/%.cpp,benchmarks/%,$(wildcard benchmarks/*/*
 
 # Define groups - manually list tests for now (can be automated later)
 TESTS = test_matrix test_decomposition test_simd test_matmul test_lazy test_eigen test_matrix_functions test_multivariable test_taylor test_limit test_quadrature test_definite test_steps test_api test_graph test_root test_vector test_combo test_prime test_finite_field test_structures test_sets test_field_interpretation test_diff test_modular test_big_integer test_polynomial test_roots test_factor test_factor_rational test_field_polynomial test_quaternion test_group test_lie test_rotation test_solve test_guide test_match test_identities test_integrate test_ode test_diffeq test_stencil test_pde \
-	test_signature test_expression test_traversal test_evaluate test_binders test_simplify test_setexpr test_parser test_syntax test_latex test_semantics test_linear test_category test_normal_form test_irreducible
+	test_signature test_expression test_traversal test_evaluate test_binders test_simplify test_setexpr test_parser test_syntax test_latex test_semantics test_linear test_category test_normal_form
 # Source groups. core is linked as a whole: its pieces depend on each other (the
 # printer behind Expression::toString, the Signature behind the builders, ...).
 CORE_SRC = $(wildcard src/core/*.cpp) $(wildcard src/core/parse/*.cpp)
@@ -39,6 +39,8 @@ BIG_NUMBER_SRC = src/number_theory/big_integer.cpp src/number_theory/big_rationa
 
 # Examples: examples/<module>/[<part>/]<name>.cpp builds ./example_<name>, so the binaries sort together.
 EXAMPLES = example_field example_group example_lie example_ring example_adjoint example_rotation example_vector_space example_quaternion example_gimbal_lock example_core example_graph example_calculus example_matrix example_decomposition example_eigen example_ml_pipeline example_vector example_set example_solve example_ode example_pde
+
+TESTS += test_irreducible
 
 all: $(TESTS) $(EXAMPLES)
 

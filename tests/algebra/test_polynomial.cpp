@@ -266,3 +266,18 @@ TEST_CASE("evaluate_many: SIMD matches scalar for every leftover length") {
     }
     CHECK(evaluate_many(P(), {1, 2, 3, 4, 5, 6, 7, 8, 9}) == std::vector<double>(9, 0.0));
 }
+
+TEST_CASE("polynomial_coefficients: symbolic coefficients, lowest degree first") {
+    auto texts = [](const std::string& s) {
+        std::vector<std::string> out;
+        for (const auto& c : polynomial_coefficients(*parse(s), "x")) out.push_back(c->toString());
+        return out;
+    };
+    CHECK(texts("a*x^2 + b*x + c") == std::vector<std::string>{"c", "b", "a"});
+    CHECK(texts("(x + a)^2") == std::vector<std::string>{"(a * a)", "(a + a)", "1"});   // as simplify leaves them
+    CHECK(texts("x*x/2 - x") == std::vector<std::string>{"0", "(-1)", "(1 / 2)"});
+    CHECK(texts("sin(y)") == std::vector<std::string>{"sin(y)"});
+    CHECK(texts("x - x").empty());                     // the zero polynomial
+    CHECK_THROWS_AS(polynomial_coefficients(*parse("sin(x)"), "x"), std::invalid_argument);
+    CHECK_THROWS_AS(polynomial_coefficients(*parse("1/x"), "x"), std::invalid_argument);
+}

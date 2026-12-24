@@ -17,15 +17,18 @@ f ... --classify--> linear system | polynomial over Q | rational | identities | 
 1. **Linear:** `algebra::linear_coefficients` succeeds on every equation, so the coefficients are exact rationals. This covers identities and contradictions too, and any number of equations.
    - The augmented matrix is reduced to reduced row echelon form over `BigRational`. Every pivot is exact, so any nonzero one will do.
    - A row 0 = c with c ≠ 0 means `None`. Full rank means one `Finite` point. Lower rank means `Parametric`, with the non-pivot unknowns free.
-2. **One equation, one unknown, polynomial over ℚ** (`algebra::to_rational_polynomial`): `algebra::factor_rational`, then root by root:
+2. **One equation, one unknown, polynomial over ℚ** (`algebra::to_rational_polynomial`):
+   - **a quadratic with a linear term** goes straight to the quadratic formula, whether or not it factors (see [The quadratic formula](#the-quadratic-formula));
+   - **only the powers 0, k and 2k** (k > 1, as in u⁶ − 3u³ + 2): a quadratic in xᵏ, solved by substituting t = xᵏ. That finds exact roots that factoring can miss: x⁴ − 4x² + 1 is irreducible over ℚ, but x = ±√(2 ± √3).
+   - **otherwise** `algebra::factor_rational`, then factor by factor:
    - **linear factors:** rational roots;
-   - **quadratic factors:** (−b ± k√d) / (2a), with the square part k² taken out of the discriminant by trial division and the gcd cancelled. A negative discriminant becomes a note about complex roots.
+   - **quadratic factors:** the quadratic formula. A negative discriminant gives two non-real roots, kept in `SolutionSet::complex`.
    - **pure powers** a xⁿ + c: ±|c/a|^(1/n), exactly;
-   - **any other factor of degree ≥ 3:** `algebra::real_roots` on that factor, which has no repeated roots, so its numeric roots are reliable; they are marked numeric.
+   - **any other factor of degree ≥ 3:** `algebra::real_roots` on that factor, which has no repeated roots, so its numeric roots are reliable; they are marked numeric. Its non-real roots come from `algebra::complex_roots`.
 
-   Since the factorisation is complete, an empty answer is a proof: `None`.
+   Since the factorisation is complete, an empty answer is a proof: `None`. The non-real roots complete the count (see [Non-real roots](#non-real-roots-the-fundamental-theorem-of-algebra)).
 3. **Rational equation over ℚ** (`algebra::to_rational_function`): the reduced numerator is solved as in step 2.
-4. **Identities** (see below): `2^x = 8`, `sin(x) = 1/2`, `|2x - 1| = 3`. They come after the exact polynomial methods, which find every root, and before the numeric ones.
+4. **The quadratic formula, then identities** (see below): `e^{2x} - 3e^{x} + 2 = 0`, `2^x = 8`, `sin(x) = 1/2`, `|2x - 1| = 3`. They come after the exact polynomial methods, which find every root, and before the numeric ones.
 5. **One square root** (`radical_equation`): f = A(x) + B(x)√g(x) with A, B, g polynomials over ℚ, as in √x = x − 2.
    - **The form** is recognised by putting numbers in for √g: f must be linear in it.
    - **Squaring** B√g = −A gives A² − B²g = 0, solved as in step 2. Its roots are those of A + B√g and of A − B√g, so every solution is among them, and each candidate is substituted back to drop the false ones.
@@ -35,7 +38,7 @@ f ... --classify--> linear system | polynomial over Q | rational | identities | 
    - It samples for sign changes in the search interval, skipping points where f is undefined, then refines each with Brent's method.
    - It drops sign changes at poles: there |f| stays large instead of reaching rounding level.
    - The kind is `Finite` even when nothing is found, since a search proves nothing.
-7. **Otherwise** (nonlinear systems, or one nonlinear equation in several unknowns): `std::invalid_argument`.
+8. **Otherwise** (nonlinear systems, or one nonlinear equation in several unknowns): `std::invalid_argument`.
 
 ## Identities
 
@@ -62,6 +65,35 @@ f ... --classify--> linear system | polynomial over Q | rational | identities | 
 - **Domains:** a root at which the equation as written can't be evaluated (`log` of a negative) is dropped with a note, as poles are.
 
 The conventions are those of `simplify` and `std::pow`: 0⁰ = 1, and a negative base takes integer exponents only.
+
+## The quadratic formula
+
+`by_quadratic` runs first in `by_identities`, so at every depth, with or without parameters.
+- **Recognising a g² + b g + c = 0:** `find_quadratic` tries candidates for g in order:
+  - xᵏ, where k is the gcd of the exponents of x;
+  - x itself;
+  - each function of x in the equation (sin x, eˣ, 2ˣ, ln x).
+
+  Each candidate is replaced by a new letter t (`in_terms_of`, which also turns x⁶ into t² when g = x³), and `algebra::polynomial_coefficients` must then give a polynomial of degree 2 in t with no x left. Before that, `split_powers` writes e^{2x} as (eˣ)², a^{2x} as (aˣ)², and 4ˣ as (2ˣ)², so the powers show.
+- **What it skips:**
+  - b = 0 (a pure square, which `u^{2} = b` answers as ±√b);
+  - a product equal to 0, which `u v = 0` splits into its factors directly;
+  - square roots, left to the radical method, which writes x = (3 + √5)/2 where t = √x would give ((1 + √5)/2)².
+- **Rational coefficients:** scaled to coprime integers, then the exact formula (`quadratic_formula`), the same code that polynomial factors use. The discriminant's sign decides: two roots (rational when it is a perfect square, else k√d over 2a with the gcd cancelled), one double root, or two non-real roots.
+- **Other coefficients:**
+  - **numbers** (x² − πx + 1): the sign of the discriminant is decided numerically, and there is one case;
+  - **symbols:** one case per sign of b² − 4ac, each with a ≠ 0 when a is symbolic, and a case a = 0 that solves b g + c = 0 instead. A case that can't be solved is noted, as in `apply_identity`, and nested cases join their conditions with ∧ (`add_case`).
+- **Substituting back:** for g ≠ x, each root r becomes the equation g = r, solved by `solve_for`: e^x = 2 by the identities, u³ = 1/3 by the polynomial methods, sin x = 1 as a periodic family. A root outside g's range (eˣ = −3) has no solution.
+
+## Non-real roots: the fundamental theorem of algebra
+
+The solver works over ℝ, but a polynomial of degree n has n complex roots counted with multiplicity, so the ones that aren't real are reported rather than dropped.
+- **Where they go:** `SolutionSet::complex`, a list of `ComplexValue` (re ± im·i, exact when they come from the quadratic formula, numeric from `algebra::complex_roots` otherwise). They aren't points, so `toString` and `kind` are unchanged: x² + 4 = 0 has no solution, and its complex roots are x = ±2i.
+- **Counting them:** for degree 3 and up, a last step ("Count the roots") says how many of the n roots are real and how many are not.
+- **Combining answers:** `unite` merges the lists of both sides, so after a substitution (u³ = 1/3 or u³ = 1/2) every non-real root of the original polynomial is there.
+- **Printing:** `complexToString` and `complexToLatex`; the API returns the LaTeX as `complex_latex`.
+
+Not yet: complex roots as solutions. That needs an imaginary unit in core, and evaluation over ℂ.
 
 ## Poles
 

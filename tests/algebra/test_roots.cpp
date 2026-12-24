@@ -223,3 +223,59 @@ TEST_CASE("real roots with multiplicity: double and exact agree") {
         for (std::size_t i = 0; i < plain.size(); ++i) CHECK(with[i].value == doctest::Approx(plain[i]).epsilon(1e-9));
     }
 }
+
+TEST_CASE("complex coefficients: every root, with multiplicities") {
+    using PC = Polynomial<C>;
+    const C i(0, 1);
+    // (z - i)^2 (z + 2) (z - (1 + i)): no conjugate pairs, since the coefficients aren't real
+    PC p = PC{-i, 1}.pow(2) * PC{2, 1} * PC{-(1.0 + i), 1};
+    auto roots = complex_roots(p);
+    REQUIRE(roots.size() == 3);
+    CHECK(roots[0].value.real() == doctest::Approx(-2));
+    CHECK(std::abs(roots[1].value - i) < 1e-8);
+    CHECK(roots[1].multiplicity == 2);
+    CHECK(std::abs(roots[2].value - (1.0 + i)) < 1e-8);
+    // z^2 - i: the square roots of i
+    roots = complex_roots(PC{-i, 0, 1});
+    REQUIRE(roots.size() == 2);
+    CHECK(std::abs(roots[1].value - std::polar(1.0, M_PI / 4)) < 1e-12);
+    // real coefficients given as complex ones give the same roots as the real version
+    const auto as_real = complex_roots(P{6, -5, 1} * P{1, 0, 1});
+    const auto as_complex = complex_roots(PC{6, -5, 1} * PC{1, 0, 1});
+    REQUIRE(as_real.size() == as_complex.size());
+    for (const auto& r : as_real) {   // as sets: rounding may order ±i differently, their real parts being ~1e-17
+        bool found = false;
+        for (const auto& z : as_complex) found = found || std::abs(r.value - z.value) < 1e-10;
+        CHECK(found);
+    }
+    CHECK_THROWS_AS(complex_roots(PC()), std::invalid_argument);
+}
+
+TEST_CASE("the fundamental theorem of algebra: n roots, and a factorisation over C") {
+    const auto f = factor_over_complex(P{-1, 0, 0, 0, 1});   // z^4 - 1 = (z - 1)(z + 1)(z - i)(z + i)
+    CHECK(f.degree() == 4);
+    CHECK(f.roots.size() == 4);
+    CHECK(f.leading == C(1));
+    const auto g = factor_over_complex(P{2, -6, 6, -2});     // -2 (z - 1)^3
+    REQUIRE(g.roots.size() == 1);
+    CHECK(g.roots[0].multiplicity == 3);
+    CHECK(g.leading == C(-2));
+    CHECK(factor_over_complex(P{5}).roots.empty());           // a nonzero constant: degree 0, no roots
+    CHECK_THROWS_AS(factor_over_complex(P()), std::invalid_argument);
+
+    std::mt19937 rng(29);   // random polynomials, real and complex: the product of the factors is p
+    std::uniform_real_distribution<double> coefficient(-5, 5);
+    for (int t = 0; t < 100; ++t) {
+        std::vector<C> c;
+        for (unsigned n = 2 + rng() % 8; n > 0; --n) c.emplace_back(coefficient(rng), t % 2 ? coefficient(rng) : 0);
+        if (c.back() == 0.0) c.back() = 1;
+        const Polynomial<C> p(c);
+        const ComplexFactorization h = factor_over_complex(p);
+        CHECK(h.degree() == static_cast<std::size_t>(p.degree()));
+        for (const C z : {C(0.3, -0.7), C(-1.2, 0.4), C(2, 1)}) {
+            C value = 0;
+            for (std::size_t k = c.size(); k-- > 0;) value = value * z + c[k];
+            CHECK(std::abs(h(z) - value) <= 1e-8 * (1 + std::abs(value)));
+        }
+    }
+}

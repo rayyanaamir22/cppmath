@@ -6,6 +6,9 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <stdexcept>
+#include <string>
+#include <type_traits>
 
 namespace cppmath {
 namespace algebra {
@@ -15,14 +18,24 @@ using C = std::complex<double>;
 const double EPS = std::numeric_limits<double>::epsilon();
 const double PI = 3.14159265358979323846;
 
+// The coefficients K are double (real polynomials) or C (complex ones). The two differ only in that real coefficients
+// make the roots come in conjugate pairs, which `symmetric` enforces.
+template <class K>
+constexpr bool is_real = std::is_same<K, double>::value;
+
+// k * 2^e, exactly (both parts are scaled by the same power of two).
+double scaled(double k, int e) { return std::ldexp(k, e); }
+C scaled(C k, int e) { return {std::ldexp(k.real(), e), std::ldexp(k.imag(), e)}; }
+
 // ---- Aberth's method ------------------------------------------------------------------------------
 
 // The Newton polygon: the indices i at the corners of the upper convex hull of the points (i, log|c_i|).
-std::vector<std::size_t> newton_polygon(const std::vector<double>& c) {
+template <class K>
+std::vector<std::size_t> newton_polygon(const std::vector<K>& c) {
     std::vector<std::size_t> hull;
-    auto height = [&](std::size_t i) { return std::log(std::fabs(c[i])); };
+    auto height = [&](std::size_t i) { return std::log(std::abs(c[i])); };
     for (std::size_t i = 0; i < c.size(); ++i) {
-        if (c[i] == 0) continue;
+        if (c[i] == K(0)) continue;
         while (hull.size() >= 2) {
             const std::size_t a = hull[hull.size() - 2], b = hull.back();
             const double slope_ab = (height(b) - height(a)) / static_cast<double>(b - a);
@@ -37,9 +50,10 @@ std::vector<std::size_t> newton_polygon(const std::vector<double>& c) {
 
 // Starting points (Bini): each edge of the Newton polygon stands for a group of roots of similar size, which its slope
 // tells. So roots of very different sizes all start about right.
-std::vector<C> starting_points(const std::vector<double>& c) {
+template <class K>
+std::vector<C> starting_points(const std::vector<K>& c) {
     const std::vector<std::size_t> hull = newton_polygon(c);
-    auto height = [&](std::size_t i) { return std::log(std::fabs(c[i])); };
+    auto height = [&](std::size_t i) { return std::log(std::abs(c[i])); };
     std::vector<C> z;
     for (std::size_t k = 0; k + 1 < hull.size(); ++k) {
         const std::size_t a = hull[k], count = hull[k + 1] - a;
@@ -58,7 +72,8 @@ struct Newton {
 
 // For |z| > 1 the powers of z could overflow, so work with the reversed polynomial q(w) = w^n p(1/w) at w = 1/z:
 // p'(z)/p(z) = w (n - w q'(w)/q(w)).
-Newton newton(const std::vector<double>& c, C z, double slack) {
+template <class K>
+Newton newton(const std::vector<K>& c, C z, double slack) {
     const std::size_t n = c.size() - 1;
     const bool reversed = std::abs(z) > 1;
     const C at = reversed ? 1.0 / z : z;
@@ -66,10 +81,10 @@ Newton newton(const std::vector<double>& c, C z, double slack) {
     C value = 0, slope = 0;
     double size = 0;
     for (std::size_t k = 0; k <= n; ++k) {
-        const double ck = reversed ? c[k] : c[n - k];
+        const K ck = reversed ? c[k] : c[n - k];
         slope = slope * at + value;
         value = value * at + ck;
-        size = size * size_at + std::fabs(ck);
+        size = size * size_at + std::abs(ck);
     }
     if (std::abs(value) <= slack * EPS * size) return {0, true};
     if (!reversed) return {value / slope, false};
@@ -77,7 +92,8 @@ Newton newton(const std::vector<double>& c, C z, double slack) {
 }
 
 // All n roots of c, whose first and last coefficients are not zero.
-std::vector<C> aberth(const std::vector<double>& c) {
+template <class K>
+std::vector<C> aberth(const std::vector<K>& c) {
     std::vector<C> z = starting_points(c);
     std::vector<bool> done(z.size(), false);
     for (int iteration = 0; iteration < 1000; ++iteration) {
@@ -156,9 +172,10 @@ void multiply(std::vector<C>& p, C z, unsigned m) {
 
 // The size an error in each coefficient (but the leading one) is measured against: its height on the Newton polygon, for
 // p made monic. That is |c_i| or a little more, never zero, and scales along with the roots.
-std::vector<double> coefficient_sizes(const std::vector<double>& c) {
+template <class K>
+std::vector<double> coefficient_sizes(const std::vector<K>& c) {
     const std::vector<std::size_t> hull = newton_polygon(c);
-    auto height = [&](std::size_t i) { return std::log(std::fabs(c[i] / c.back())); };
+    auto height = [&](std::size_t i) { return std::log(std::abs(c[i] / c.back())); };
     std::vector<double> sizes;
     for (std::size_t k = 0; k + 1 < hull.size(); ++k)
         for (std::size_t i = hull[k]; i < hull[k + 1]; ++i) {
@@ -173,12 +190,13 @@ struct Fit {
     std::vector<C> difference;
     double worst;   // NaN if anything overflowed, so `worst <= tolerance` is then false
 };
-Fit fit(const std::vector<double>& c, const std::vector<double>& sizes, const std::vector<ComplexRoot>& roots) {
+template <class K>
+Fit fit(const std::vector<K>& c, const std::vector<double>& sizes, const std::vector<ComplexRoot>& roots) {
     std::vector<C> product{1};
     for (const ComplexRoot& r : roots) multiply(product, r.value, r.multiplicity);
     Fit f{{}, 0};
     for (std::size_t i = 0; i + 1 < c.size(); ++i) {
-        f.difference.push_back((c[i] / c.back() - product[i]) / sizes[i]);
+        f.difference.push_back((C(c[i] / c.back()) - product[i]) / sizes[i]);
         const double d = std::abs(f.difference[i]);
         if (std::isnan(d)) return {f.difference, d};
         f.worst = std::max(f.worst, d);
@@ -189,7 +207,8 @@ Fit fit(const std::vector<double>& c, const std::vector<double>& sizes, const st
 // Moves all the roots together, keeping the multiplicities, to the least-squares fit to p's coefficients (Gauss-Newton;
 // Zeng 2005). A repeated root is badly conditioned only because rounding splits it. With the multiplicities
 // fixed it can't split, and it is found to about full precision.
-std::vector<ComplexRoot> refine(const std::vector<double>& c, const std::vector<double>& sizes, std::vector<ComplexRoot> roots) {
+template <class K>
+std::vector<ComplexRoot> refine(const std::vector<K>& c, const std::vector<double>& sizes, std::vector<ComplexRoot> roots) {
     Fit current = fit(c, sizes, roots);
     for (int step = 0; step < 5; ++step) {
         const std::size_t n = c.size() - 1, k = roots.size();
@@ -223,7 +242,7 @@ std::vector<ComplexRoot> refine(const std::vector<double>& c, const std::vector<
         }
         std::vector<ComplexRoot> next = roots;
         for (std::size_t j = 0; j < k; ++j) next[j].value += x[j];
-        next = symmetric(std::move(next));
+        if constexpr (is_real<K>) next = symmetric(std::move(next));
         Fit better = fit(c, sizes, next);
         if (!(better.worst < current.worst)) break;
         roots = std::move(next);
@@ -232,19 +251,22 @@ std::vector<ComplexRoot> refine(const std::vector<double>& c, const std::vector<
     return roots;
 }
 
+template <class K>
 std::vector<ComplexRoot> as_roots(const std::vector<Cluster>& clusters) {
     std::vector<ComplexRoot> roots;
     for (const Cluster& cluster : clusters) roots.push_back({mean(cluster), static_cast<unsigned>(cluster.size())});
-    return symmetric(std::move(roots));
+    if constexpr (is_real<K>) roots = symmetric(std::move(roots));
+    return roots;
 }
 
 // Merge the two closest clusters again and again. The last stage that still reproduces p has the fewest
 // distinct roots. Earlier stages may fail (four of the five approximations of a fivefold root), so try them all.
-std::vector<ComplexRoot> with_multiplicities(const std::vector<double>& c, const std::vector<C>& z, double tolerance) {
+template <class K>
+std::vector<ComplexRoot> with_multiplicities(const std::vector<K>& c, const std::vector<C>& z, double tolerance) {
     std::vector<Cluster> clusters;
     for (C w : z) clusters.push_back({w});
     const std::vector<double> sizes = coefficient_sizes(c);
-    std::vector<ComplexRoot> best = as_roots(clusters);
+    std::vector<ComplexRoot> best = as_roots<K>(clusters);
     while (clusters.size() > 1) {
         std::size_t a = 0, b = 1;
         double closest = std::numeric_limits<double>::infinity();
@@ -256,7 +278,7 @@ std::vector<ComplexRoot> with_multiplicities(const std::vector<double>& c, const
         if (closest > 0.5) break;   // rounding doesn't scatter a root that far
         clusters[a].insert(clusters[a].end(), clusters[b].begin(), clusters[b].end());
         clusters.erase(clusters.begin() + static_cast<std::ptrdiff_t>(b));
-        auto roots = as_roots(clusters);
+        auto roots = as_roots<K>(clusters);
         if (!(fit(c, sizes, roots).worst <= 0.05)) continue;   // hopeless: save the cost of refining
         roots = refine(c, sizes, std::move(roots));
         if (fit(c, sizes, roots).worst <= tolerance) best = std::move(roots);
@@ -265,32 +287,35 @@ std::vector<ComplexRoot> with_multiplicities(const std::vector<double>& c, const
 }
 } // namespace
 
-std::vector<ComplexRoot> complex_roots(const Polynomial<double>& p, double tolerance) {
-    if (p.is_zero()) throw std::invalid_argument("complex_roots: every number is a root of the zero polynomial");
+namespace {
+// Aberth's method and the merging of repeated roots, for real or complex coefficients c, lowest degree first.
+template <class K>
+std::vector<ComplexRoot> roots_of(std::vector<K> c, double tolerance) {
+    if (c.empty()) throw std::invalid_argument("complex_roots: every number is a root of the zero polynomial");
     if (!(tolerance >= 0)) throw std::invalid_argument("complex_roots: tolerance must not be negative");
-    std::vector<double> c = p.coefficients();
-    for (double k : c)
-        if (!std::isfinite(k)) throw std::invalid_argument("complex_roots: coefficients must be finite");
+    for (const K& k : c)
+        if (!std::isfinite(std::abs(k))) throw std::invalid_argument("complex_roots: coefficients must be finite");
 
-    const auto first = std::find_if(c.begin(), c.end(), [](double k) { return k != 0; });
+    const auto first = std::find_if(c.begin(), c.end(), [](const K& k) { return k != K(0); });
     const unsigned zeros = static_cast<unsigned>(first - c.begin());   // the root 0, exactly
     c.erase(c.begin(), first);
 
     // Work with 2^a p(2^b y), chosen so that the first and last coefficients have the same size and the largest is about
     // 2^900: then sums don't overflow and small coefficients aren't lost. Powers of two scale exactly.
+    auto exponent = [](const K& k) { return std::ilogb(std::abs(k)); };
     const int n = static_cast<int>(c.size()) - 1;
-    const int b = n == 0 ? 0 : (std::ilogb(c.front()) - std::ilogb(c.back())) / n;
+    const int b = n == 0 ? 0 : (exponent(c.front()) - exponent(c.back())) / n;
     int largest = std::numeric_limits<int>::min();
     for (int i = 0; i <= n; ++i)
-        if (c[i] != 0) largest = std::max(largest, std::ilogb(c[i]) + b * i);
-    for (int i = 0; i <= n; ++i) c[i] = std::ldexp(c[i], b * i + 900 - largest);
-    if (c.front() == 0 || c.back() == 0) throw std::invalid_argument("complex_roots: the coefficients differ too much in size");
+        if (c[i] != K(0)) largest = std::max(largest, exponent(c[i]) + b * i);
+    for (int i = 0; i <= n; ++i) c[i] = scaled(c[i], b * i + 900 - largest);
+    if (c.front() == K(0) || c.back() == K(0)) throw std::invalid_argument("complex_roots: the coefficients differ too much in size");
 
     std::vector<ComplexRoot> roots;
-    if (c.size() == 2) roots.push_back({-c[0] / c[1], 1});
+    if (c.size() == 2) roots.push_back({C(-c[0] / c[1]), 1});
     else if (c.size() > 2) roots = with_multiplicities(c, aberth(c), tolerance);
     for (ComplexRoot& r : roots) {
-        r.value = {std::ldexp(r.value.real(), b), std::ldexp(r.value.imag(), b)};
+        r.value = scaled(r.value, b);
         if (r.value == 0.0 || !std::isfinite(std::abs(r.value)))
             throw std::invalid_argument("complex_roots: a root is too large or too small for a double");
     }
@@ -298,6 +323,51 @@ std::vector<ComplexRoot> complex_roots(const Polynomial<double>& p, double toler
     std::sort(roots.begin(), roots.end(), [](const ComplexRoot& a, const ComplexRoot& b) {
         return a.value.real() != b.value.real() ? a.value.real() < b.value.real() : a.value.imag() < b.value.imag(); });
     return roots;
+}
+
+template <class K>
+ComplexFactorization factorization_of(const Polynomial<K>& p, double tolerance) {
+    if (p.is_zero()) throw std::invalid_argument("factor_over_complex: the zero polynomial has no factorisation");
+    ComplexFactorization f;
+    f.leading = C(p.coefficients().back());
+    if (p.degree() > 0) f.roots = roots_of(p.coefficients(), tolerance);
+    // The theorem's count: n roots, counted with multiplicity. complex_roots merges approximations without losing any,
+    // so this always holds; checked because the factorisation is only correct if it does.
+    std::size_t count = 0;
+    for (const ComplexRoot& r : f.roots) count += r.multiplicity;
+    if (count != static_cast<std::size_t>(p.degree()))
+        throw std::logic_error("factor_over_complex: found " + std::to_string(count) + " roots for degree " + std::to_string(p.degree()));
+    return f;
+}
+} // namespace
+
+std::vector<ComplexRoot> complex_roots(const Polynomial<double>& p, double tolerance) {
+    return roots_of(p.coefficients(), tolerance);
+}
+
+std::vector<ComplexRoot> complex_roots(const Polynomial<std::complex<double>>& p, double tolerance) {
+    return roots_of(p.coefficients(), tolerance);
+}
+
+std::size_t ComplexFactorization::degree() const {
+    std::size_t n = 0;
+    for (const ComplexRoot& r : roots) n += r.multiplicity;
+    return n;
+}
+
+std::complex<double> ComplexFactorization::operator()(std::complex<double> z) const {
+    std::complex<double> value = leading;
+    for (const ComplexRoot& r : roots)
+        for (unsigned m = 0; m < r.multiplicity; ++m) value *= z - r.value;
+    return value;
+}
+
+ComplexFactorization factor_over_complex(const Polynomial<double>& p, double tolerance) {
+    return factorization_of(p, tolerance);
+}
+
+ComplexFactorization factor_over_complex(const Polynomial<std::complex<double>>& p, double tolerance) {
+    return factorization_of(p, tolerance);
 }
 
 std::vector<RealRoot> real_roots_with_multiplicity(const Polynomial<double>& p, double tolerance) {

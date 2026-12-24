@@ -23,7 +23,7 @@ Operations that divide need a field and refuse integer types at compile time.
 One template converts a tree into `Polynomial<T>`, with two coefficient types:
 
 - `from_expression` uses `double`, so every part free of the variable must be a number.
-- `collect` uses an internal `Symbolic` type (an expression whose operators simplify), so coefficients may contain other variables: `a*x + b*x` becomes `((a + b) * x)`.
+- `collect` uses an internal `Symbolic` type (an expression whose operators simplify), so coefficients may contain other variables: `a*x + b*x` becomes `((a + b) * x)`. `polynomial_coefficients` returns the same coefficients as a list, which is how the solver reads a g² + b g + c with symbolic a, b, c.
 
 Dependencies point from algebra to core. Core's `simplify` therefore can't call `collect`; callers combine them.
 
@@ -36,7 +36,14 @@ Degrees 1 and 2 use closed forms, the quadratic in the form that avoids cancella
 - **Exact:** gcd(p, p') holds every repeated root once less often than p, so repeated gcds sort the roots by multiplicity without finding them (`square_free_factors`). In characteristic p this misses factors repeated a multiple of p times, since (x − a)^p has derivative 0. What is left is then a p-th power (in characteristic p, (a + b)^p = a^p + b^p), so the algorithm takes its p-th root, factors that, and multiplies the multiplicities by p. A coefficient ring opts in by providing `characteristic()` and `pth_root`; without them that case throws.
 - **Complex roots:** Aberth's method moves all approximations at once, each by a Newton step that the others repel. Starting points come from the Newton polygon of the coefficients, and coefficients and variable are rescaled by powers of two, so very large and very small roots work.
 - **Multiplicities in floating point:** rounding splits a root of multiplicity m into m approximations about ε^(1/m) apart. The closest are merged step by step. After each merge, all roots are refitted together by Gauss–Newton (Zeng's method): with the multiplicities fixed, the problem is well conditioned again. The last merge that reproduces p's coefficients within the tolerance wins.
+- **Complex coefficients:** the same code, templated on the coefficient type (`double` or `std::complex<double>`). The only difference is that real coefficients make roots come in conjugate pairs, which `symmetric` enforces; with complex coefficients it is skipped.
 - **Scale of "reproduces":** errors are relative to the Newton polygon's height at each coefficient. The more obvious scale, the coefficients of ∏(x + |z|), is exponentially too generous when roots lie around a circle, and led to false merges.
+
+## The fundamental theorem of algebra
+
+ℂ is algebraically closed: every non-constant polynomial with complex coefficients has a complex root. Dividing it out and repeating gives the corollary, that a polynomial of degree n has exactly n complex roots counted with multiplicity, and factors uniquely as a_n (z − r₁)⋯(z − r_n).
+
+`factor_over_complex(p)` returns that factorisation as a `ComplexFactorization`: the leading coefficient, and the distinct roots with their multiplicities from `complex_roots`. It is numerical, as roots of degree 5 and up must be (Abel–Ruffini). The invariant, that the multiplicities add up to the degree, is checked. `complex_roots` never loses an approximation when it merges them, so the check is a guard, not a filter. Evaluating the factorisation (`operator()`) reproduces p, which `test_roots` checks at sample points for random real and complex polynomials.
 
 ## Factoring over finite fields
 

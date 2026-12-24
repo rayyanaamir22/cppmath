@@ -47,7 +47,7 @@ std::string Response::toJson() const {
     for (std::size_t i = 0; i < notes.size(); ++i) notes_json += (i ? "," : "") + json_string(notes[i]);
     notes_json += "]";
     return std::string("{\"ok\":") + (ok ? "true" : "false") + ",\"input_latex\":" + json_string(input_latex) +
-           ",\"answer_latex\":" + json_string(answer_latex) + ",\"method\":" + json_string(method) +
+           ",\"answer_latex\":" + json_string(answer_latex) + ",\"complex_latex\":" + json_string(complex_latex) + ",\"method\":" + json_string(method) +
            ",\"notes\":" + notes_json + ",\"steps\":" + json_steps(steps) + ",\"error\":" + json_string(error) + "}";
 }
 

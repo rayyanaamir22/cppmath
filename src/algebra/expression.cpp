@@ -235,6 +235,13 @@ ExprPtr collect(const core::Expression& expr, const std::string& var) {
     return out ? std::move(out) : b::num(0);
 }
 
+std::vector<ExprPtr> polynomial_coefficients(const core::Expression& expr, const std::string& var) {
+    const Polynomial<Symbolic> p = convert<Symbolic>(expr, var);
+    std::vector<ExprPtr> out;
+    for (const Symbolic& c : p.coefficients()) out.push_back(c.expr().clone());
+    return out;
+}
+
 namespace {
 void add_into(LinearForm& into, const LinearForm& from, const BigRational& scale) {
     for (std::size_t i = 0; i < into.coefficients.size(); ++i) into.coefficients[i] = into.coefficients[i] + from.coefficients[i] * scale;

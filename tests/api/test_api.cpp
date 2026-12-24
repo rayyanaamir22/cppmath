@@ -59,8 +59,8 @@ TEST_CASE("JSON options: flat values, unknown keys skipped, errors") {
 }
 
 TEST_CASE("the JSON response has every field, and nested steps") {
-    const std::string json = api::run_json("solve", "x^2 - 5x + 6 = 0", "{}");
-    for (const char* field : {"\"ok\":true", "\"input_latex\":", "\"answer_latex\":", "\"method\":", "\"notes\":[",
+    const std::string json = api::run_json("solve", "x^3 - 6x^2 + 11x - 6 = 0", "{}");
+    for (const char* field : {"\"ok\":true", "\"input_latex\":", "\"answer_latex\":", "\"complex_latex\":\"\"", "\"method\":", "\"notes\":[",
                               "\"steps\":[{\"title\":", "\"substeps\":[{", "\"error\":\"\""})
         CHECK(json.find(field) != std::string::npos);
     CHECK(api::operations().size() == 7);
@@ -80,4 +80,13 @@ TEST_CASE("long numerical answers are shortened, and errors lose the function's 
     CHECK(r.notes[0].find("nearest 0") != std::string::npos);
     CHECK(r.answer_latex.size() < 600);
     CHECK(api::run("limit", "1/x", {}).error.rfind("the one-sided limits differ", 0) == 0);
+}
+
+TEST_CASE("solve reports the non-real roots of a polynomial in LaTeX") {
+    const api::Response r = api::run("solve", "x^2 + 4 = 0");
+    CHECK(r.ok);
+    CHECK(r.answer_latex == "\\text{no solution}");
+    CHECK(r.complex_latex == "x = -2i \\quad\\text{or}\\quad x = 2i");
+    CHECK(api::run_json("solve", "x^2 + 4 = 0", "{}").find("\"complex_latex\":\"x = -2i") != std::string::npos);
+    CHECK(api::run("solve", "x^2 - 1 = 0").complex_latex.empty());
 }

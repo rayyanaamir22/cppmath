@@ -119,6 +119,43 @@ struct ComplexRoot {
 std::vector<ComplexRoot> complex_roots(const Polynomial<double>& p, double tolerance = 1e-12);
 
 /**
+ * @brief All complex roots of a polynomial with complex coefficients; their multiplicities add up to the degree.
+ *
+ * The same method and tolerance as for real coefficients, without the conjugate pairs: those come from real
+ * coefficients only. Sorted by real part, then imaginary part.
+ * @throws std::invalid_argument as for the real version.
+ */
+std::vector<ComplexRoot> complex_roots(const Polynomial<std::complex<double>>& p, double tolerance = 1e-12);
+
+/**
+ * @brief A polynomial written as a_n (z - r_1)^{m_1} ... (z - r_k)^{m_k} over the complex numbers.
+ *
+ * What the Fundamental Theorem of Algebra promises: ℂ is algebraically closed, so every non-constant polynomial with
+ * complex coefficients has a root, and dividing it out again and again splits the polynomial into linear factors.
+ * Invariant: the multiplicities add up to the degree (the n-roots corollary), and the roots are distinct.
+ */
+struct ComplexFactorization {
+    std::complex<double> leading;    ///< a_n, the leading coefficient
+    std::vector<ComplexRoot> roots;  ///< the distinct roots r_i with their multiplicities m_i, as from `complex_roots`
+    /** @brief The degree n: the number of roots counted with multiplicity. */
+    std::size_t degree() const;
+    /** @brief The product a_n (z - r_1)^{m_1} ... at z, which equals p(z) up to rounding. */
+    std::complex<double> operator()(std::complex<double> z) const;
+};
+
+/**
+ * @brief Factor p over ℂ into linear factors (the Fundamental Theorem of Algebra), numerically.
+ *
+ * The roots come from `complex_roots(p, tolerance)`; a constant has none. The count is checked: n roots for degree n,
+ * counted with multiplicity.
+ * @throws std::invalid_argument if p is zero, or as for complex_roots.
+ */
+ComplexFactorization factor_over_complex(const Polynomial<double>& p, double tolerance = 1e-12);
+
+/** @brief The same for complex coefficients. @throws std::invalid_argument if p is zero, or as for complex_roots. */
+ComplexFactorization factor_over_complex(const Polynomial<std::complex<double>>& p, double tolerance = 1e-12);
+
+/**
  * @brief The real roots of p with multiplicities, ascending: the real ones among `complex_roots(p, tolerance)`.
  *
  * For the roots alone, `real_roots` is simpler and treats each one by bisection.

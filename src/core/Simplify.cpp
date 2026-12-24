@@ -387,6 +387,11 @@ ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k) {
         if (ExprPtr exact = exact_power(*k[0], *k[1])) return exact;                          // 4^(3/2) = 8
         if (lb && b == 2)
             if (auto* r = as_op(*k[0], "sqrt")) return inner(r);                               // sqrt(u)^2 = u
+        if (lb && b >= 1 && b <= 64 && b == std::floor(b))
+            if (auto* m = as_op(*k[0], "neg")) {                                                // (-u)^2 = u^2, (-u)^3 = -(u^3)
+                ExprPtr power = make2("pow", inner(m), std::move(k[1]));
+                return std::fmod(b, 2) == 0 ? std::move(power) : make1("neg", std::move(power));
+            }
     } else if (n == "neg") {
         if (la) return number(-a);                                              // -(3) stays neg(3); -(neg 3) becomes 3
         if (auto* nn = as_op(*k[0], "neg")) return inner(nn);                   // -(-x) = x

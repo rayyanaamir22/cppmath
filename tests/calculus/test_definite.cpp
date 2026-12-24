@@ -73,7 +73,23 @@ TEST_CASE("double integrals over rectangles") {
 }
 
 TEST_CASE("bad input") {
-    CHECK_THROWS_AS(calculus::definite_integral(*P("x * y"), "x", *P("0"), *P("1")), std::invalid_argument);
-    CHECK_THROWS_AS(calculus::definite_integral(*P("x"), "x", *P("0"), *P("y")), std::invalid_argument);
+    CHECK_THROWS_AS(calculus::definite_integral(*P("exp(y * x^2)"), "x", *P("0"), *P("1")), std::invalid_argument);   // no antiderivative
+    CHECK_THROWS_AS(calculus::definite_integral(*P("exp(-y * x)"), "x", *P("0"), *P("inf")), std::invalid_argument);
     CHECK_THROWS_AS(calculus::double_integral(*P("x * z"), "x", *P("0"), *P("1"), "y", *P("0"), *P("1")), std::invalid_argument);
+}
+
+TEST_CASE("symbolic bounds and parameters: F(b) - F(a), the fundamental theorem of calculus") {
+    auto symbolic = [](const char* f, const char* var, const char* a, const char* b) {
+        const auto r = calculus::definite_integral(*P(f), var, *P(a), *P(b));
+        CHECK(r.exact);
+        return core::pretty(*r.value);
+    };
+    CHECK(symbolic("sin(t)", "t", "0", "x") == "1 - cos(x)");
+    CHECK(symbolic("2*t", "t", "a", "b") == "b ^ 2 - a ^ 2");
+    CHECK(symbolic("exp(t)", "t", "x", "2*x") == "exp(2 * x) - exp(x)");
+    const auto r = calculus::definite_integral(*P("a*x"), "x", *P("0"), *P("1"));
+    CHECK(std::isnan(r.numeric));                       // it depends on a
+    CHECK(r.method.find("fundamental theorem of calculus") != std::string::npos);
+    const auto closed = calculus::definite_integral(*P("t"), "t", *P("0"), *P("y - y + 1"));
+    CHECK(closed.exact);
 }

@@ -4,6 +4,7 @@
 #include "cppmath/calculus/diff.hpp"
 #include "cppmath/core/Analysis.hpp"
 #include "cppmath/core/Builders.hpp"
+#include "cppmath/core/Printer.hpp"
 #include "cppmath/core/RealInterpretation.hpp"
 #include "cppmath/core/parse/Parser.hpp"
 
@@ -180,4 +181,24 @@ TEST_CASE("unknown functions: derivatives with dependencies") {
     env.bind("x", 1);
     env.bind("y", 2);
     CHECK_THROWS_AS(evaluate_real(*P("diff(y, x)"), env), std::invalid_argument);   // no value until solved
+}
+
+TEST_CASE("integrals with moving bounds: the fundamental theorem of calculus") {
+    auto pd = [](const std::string& src) { return pretty(*differentiate(*P(src), "x")); };
+    CHECK(pd("integral(t, 1, x, 1/t)") == "1 / x");                         // F'(x) = f(x)
+    CHECK(pd("integral(t, 0, x^2, sin(t))") == "sin(x ^ 2) * (2 * x)");      // f(g(x)) g'(x)
+    CHECK(pd("integral(t, x, 0, cos(t))") == "-cos(x)");                     // a moving lower bound subtracts
+    CHECK(pd("integral(t, x, x^2, exp(t))") == "exp(x ^ 2) * (2 * x) - exp(x)");
+    CHECK(pd("integral(t, 0, 1, t)") == "0");                                // nothing moves
+    CHECK(pd("integral(x, 0, 1, x^2)") == "0");                              // x is bound inside
+    // agrees with a difference quotient of the integral itself
+    const auto F = P("integral(t, 0, x^2, sin(t))");
+    const auto dF = differentiate(*F, "x");
+    for (double x : {0.3, 1.1, 1.7}) {
+        Environment<double> lo, hi, at;
+        lo.bind("x", x - 1e-5);
+        hi.bind("x", x + 1e-5);
+        at.bind("x", x);
+        CHECK(evaluate_real(*dF, at) == doctest::Approx((evaluate_real(*F, hi) - evaluate_real(*F, lo)) / 2e-5).epsilon(1e-6));
+    }
 }

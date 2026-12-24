@@ -1,5 +1,6 @@
 #pragma once
 #include "cppmath/solve/problem.hpp"
+#include <complex>
 #include <map>
 #include <string>
 #include <vector>
@@ -24,6 +25,26 @@ struct Value {
     unsigned multiplicity = 1;  ///< how often the root is repeated (one-variable equations)
     /// Whether the value is exact.
     bool is_exact() const { return exact != nullptr; }
+};
+
+/**
+ * @brief A non-real root of a polynomial equation, re ± im·i.
+ *
+ * The solver works over the reals, so these are not solutions; they are reported because the Fundamental Theorem of
+ * Algebra says a polynomial of degree n has n complex roots counted with multiplicity, and these are the ones that
+ * are missing from the real answer.
+ */
+struct ComplexValue {
+    ExprRef real;                  ///< the exact real part, or null if only numeric
+    ExprRef imag;                  ///< the exact size of the imaginary part, |im| > 0, or null if only numeric
+    std::complex<double> numeric;  ///< the value; the sign of its imaginary part is the sign of im
+    unsigned multiplicity = 1;     ///< how often the root is repeated
+    /// Whether the value is exact.
+    bool is_exact() const { return real != nullptr && imag != nullptr; }
+    /** @brief e.g. `x = -1 + 2i`, `x = 1/2 - sqrt(3)/2 i`, `x ≈ 0.5 + 0.866025403784i`. */
+    std::string toString(const std::string& var) const;
+    /** @brief The same in LaTeX: `x = -1 + 2i`, `x = \frac{1}{2} - \frac{\sqrt{3}}{2}\,i`. */
+    std::string toLatex(const std::string& var) const;
 };
 
 /** @brief One solution: a value for each variable. */
@@ -55,6 +76,7 @@ struct SolutionSet {
     std::vector<std::string> integers;       ///< names in the values that range over the integers (`k` in `x = 2k`)
     std::string method;                      ///< how the solver found them, e.g. "exact: factored over Q"
     std::vector<std::string> notes;          ///< caveats, e.g. that a numerical search can miss roots
+    std::vector<ComplexValue> complex;       ///< for one polynomial equation: its non-real roots, by real part, then imaginary
 
     /// Whether every listed value is exact.
     bool is_exact() const;
@@ -66,6 +88,10 @@ struct SolutionSet {
     /** @brief The same in LaTeX: `x = \frac{1 - \sqrt{5}}{2} \quad\text{or}\quad x = …`, `x \approx 0.739085133215`,
      *  `x = 2k,\ k \in \mathbb{Z}`, and cases as `\begin{cases} … \end{cases}`. */
     std::string toLatex() const;
+    /** @brief The non-real roots for people: `x = -2i or x = 2i`; empty if there are none. */
+    std::string complexToString() const;
+    /** @brief The same in LaTeX: `x = -2i \quad\text{or}\quad x = 2i`. */
+    std::string complexToLatex() const;
 };
 
 } // namespace solve

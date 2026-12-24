@@ -30,7 +30,7 @@ graph LR
 - **The rule table:** `DerivativeRules` maps an operator name to a function that gets the node and the derivatives of its arguments, with the chain rule already applied (`sin(u)` → `cos(u) · u'`). New operators get rules by copying `standard()` and calling `define`.
 - **Binders:**
   - `sum` is linear, so the derivative goes under it.
-  - `integral` follows Leibniz's rule.
+  - `integral` follows the **fundamental theorem of calculus**: if f is continuous, F(x) = ∫ₐˣ f(t) dt has F′(x) = f(x). With the chain rule, an upper bound g(x) gives f(g(x)) g′(x), and a lower bound h(x) subtracts f(h(x)) h′(x), since ∫_{h}^{g} = ∫_c^{g} − ∫_c^{h} for a constant c. When the integrand depends on x as well, this is Leibniz's rule, which adds ∫ ∂f/∂x dt. The step is titled by which of these applies, and terms for a fixed bound are left out rather than multiplied by 0.
   - `prod` gets the logarithmic derivative (Π f)' = (Π f) · Σ f'/f. That formula divides by each factor, so the result can't be evaluated where a factor is 0, even though the product's derivative exists there (a documented limitation: the alternative, a sum of n products each missing one factor, needs the bounds to be numbers).
 - **`if`** is differentiated branch by branch.
 - Results go through `simplify`.
@@ -116,6 +116,8 @@ Evaluation goes through the real interpretation, and falls back to the general v
    - **Why always:** the fundamental theorem needs F continuous on [a, b], and a singularity inside the interval breaks that without any sign in F's limits at the ends. ∫₋₁¹ dx/x² would come out as −2.
    - **When quadrature fails to converge,** that is the signal, so the integral is reported as divergent or singular rather than trusting F. The error message names the value the antiderivative alone would give.
 3. **Otherwise** the numerical value is the answer (`exact = false`), as for e^(−x²), sin(x)/x, or sin³x (only squares of trigonometric functions are rewritten).
+
+**Symbolic bounds or parameters** (∫₀ˣ sin t dt, ∫₀¹ a t dt) skip both: the limits and the quadrature need numbers. F(b) − F(a) is found by substitution, which is the fundamental theorem of calculus again (as a function of its upper bound x, ∫ₐˣ f is the antiderivative of f that vanishes at a). Nothing checks continuity between the bounds, so the method says the answer holds where the integrand is continuous there, and `numeric` is NaN unless the value is a number. An infinite bound is refused.
 
 `double_integral` over a rectangle is iterated:
 - **The inner integral in y** uses the antiderivative and substitutes the bounds (x is a parameter, so these aren't limits).

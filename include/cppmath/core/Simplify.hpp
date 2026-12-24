@@ -23,9 +23,11 @@ namespace core {
  *    (`log(8) / log(2) → 3`); `asin`, `acos`, `atan` at the standard arguments (`asin(1/2) → pi / 6`); `sin`, `cos`,
  *    `tan` at the multiples of pi/6 and pi/4 (`sin(pi) → 0`, `cos(2*pi/3) → (-(1 / 2))`); `sqrt` of a rational
  *    perfect square (`sqrt(9/4) → (3 / 2)`); rational powers with a rational root (`4^(3/2) → 8`); `exp(1) → e`.
+ *  - **Parity:** `cos(-u) → cos(u)`, `cosh(-u) → cosh(u)`; `sin`, `tan` and `sinh` pull the sign out.
  *  - **Inverse functions:** `log(exp(u)) → u`, `exp(log(u)) → u`, `sqrt(u)^2 → u`; `abs` of `e`, `pi`, `exp(u)` or `abs(u)` is dropped.
  *  - **The imaginary unit:** `i^n` by n mod 4 (`i^2 → -1`, `i^3 → -i`, `i^(-1) → -i`), `i*i → -1` and
- *    `(x*i)*(y*i) → -(x*y)`, `x/i → -(x*i)`, `abs(i) → 1`.
+ *    `(x*i)*(y*i) → -(x*y)`, `x/i → -(x*i)`, `abs(i) → 1`; and Euler's formula where it is exact:
+ *    `exp(i*pi) → -1`, `exp(i*pi/3) → 1/2 + sqrt(3)/2 * i` (see `rectangular` for the general case).
  *  - **Logic and sets:** units, zeros and repeats (`p and true → p`, `A U ∅ → A`, `A ∩ A → A`), `not not p → p`,
  *    complements of complements, and `if` with a known condition or equal branches.
  *  - **Binders:** their operands are simplified, the binder itself is kept (except an integral of 0, which is 0).

@@ -21,7 +21,7 @@ BENCHMARKS := $(patsubst benchmarks/%.cpp,benchmarks/%,$(wildcard benchmarks/*/*
 
 # Define groups - manually list tests for now (can be automated later)
 TESTS = test_matrix test_decomposition test_simd test_matmul test_lazy test_eigen test_matrix_functions test_multivariable test_taylor test_limit test_quadrature test_definite test_steps test_api test_graph test_root test_vector test_combo test_prime test_finite_field test_structures test_sets test_field_interpretation test_diff test_modular test_big_integer test_polynomial test_roots test_factor test_factor_rational test_field_polynomial test_quaternion test_group test_lie test_rotation test_solve test_guide test_match test_identities test_integrate test_ode test_diffeq test_stencil test_pde \
-	test_signature test_expression test_traversal test_evaluate test_binders test_simplify test_setexpr test_parser test_syntax test_latex test_semantics test_linear test_category test_normal_form
+	test_signature test_expression test_traversal test_evaluate test_binders test_simplify test_setexpr test_parser test_syntax test_latex test_semantics test_linear test_category test_normal_form test_complex
 # Source groups. core is linked as a whole: its pieces depend on each other (the
 # printer behind Expression::toString, the Signature behind the builders, ...).
 CORE_SRC = $(wildcard src/core/*.cpp) $(wildcard src/core/parse/*.cpp)
@@ -220,6 +220,9 @@ test_binders: $(call obj,tests/core/test_binders.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_simplify: $(call obj,tests/core/test_simplify.cpp $(CORE_SRC) $(SETS_SRC))
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_complex: $(call obj,tests/core/test_complex.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_match: $(call obj,tests/core/test_match.cpp $(CORE_SRC) $(SETS_SRC))

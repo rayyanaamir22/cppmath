@@ -264,7 +264,10 @@ std::string latex(const Expression& expr) {
                                                (std::isalpha(static_cast<unsigned char>(right[0])) || right[0] == '\\') &&
                                                !numeric_fraction;
                         // ... and anything before the imaginary unit: 2i, \sqrt{3}i, \frac{\sqrt{3}}{2}i
-                        const bool unit = !kids[1].op && kids[1].text == "i" && !wrap_operand(kids[0], op, false);
+                        // and i before a letter or command: i\sin\left(x\right), i y
+                        const bool unit = (!kids[1].op && kids[1].text == "i" && !wrap_operand(kids[0], op, false)) ||
+                                          (!kids[0].op && kids[0].text == "i" && !wrap_operand(kids[1], op, true) &&
+                                           (std::isalpha(static_cast<unsigned char>(right[0])) || right[0] == '\\'));
                         return Tex{left + (juxtapose || unit ? "" : " \\cdot ") + right, &op, false, false, false};
                     }
                     const auto it = infix_tex().find(sym);

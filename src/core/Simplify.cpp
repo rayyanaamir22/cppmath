@@ -1,4 +1,5 @@
 #include "cppmath/core/Simplify.hpp"
+#include "cppmath/core/Complex.hpp"
 #include "cppmath/core/Apply.hpp"
 #include "cppmath/core/Bind.hpp"
 #include "cppmath/core/Builders.hpp"
@@ -9,6 +10,7 @@
 #include "cppmath/core/parse/Parser.hpp"
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <map>
 #include <stdexcept>
 #include <utility>
@@ -67,6 +69,30 @@ const Apply* as_op(const Expression& e, const char* name) {
 ExprPtr number(double v) { return v == 0.0 ? ExprPtr(std::make_unique<Constant>(0.0)) : build::num(v); }
 
 ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k);
+
+// Euler's formula where it gives an exact value: exp(a + b i) = e^a (cos b + i sin b) when cos b and sin b are exact,
+// as at the multiples of pi/6 and pi/4 (exp(i pi) = -1, Euler's identity). nullptr otherwise.
+ExprPtr euler_exact(const Expression& exponent) {
+    if (!has_imaginary_unit(exponent)) return nullptr;
+    std::vector<ExprPtr> arg;
+    arg.push_back(exponent.clone());
+    const ExprPtr e = std::make_unique<Apply>(Signature::standard().get("exp"), std::move(arg));
+    ExprPtr value;
+    try {
+        value = rectangular(*e);
+    } catch (const std::invalid_argument&) {
+        return nullptr;
+    }
+    std::function<bool(const Expression&)> trig = [&](const Expression& x) {
+        auto* a = dynamic_cast<const Apply*>(&x);
+        if (!a) return false;
+        if (a->op().name() == "cos" || a->op().name() == "sin") return true;
+        for (const auto& c : a->args())
+            if (trig(*c)) return true;
+        return false;
+    };
+    return trig(*value) ? nullptr : std::move(value);
+}
 
 // Build op(args) through the rules (used when a rule creates a smaller node that may simplify further).
 ExprPtr make(const char* name, std::vector<ExprPtr> args) {
@@ -440,10 +466,16 @@ ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k) {
         return number(1);                                                       // log(e) = 1
     } else if (n == "log" && as_op(*k[0], "exp")) {
         return inner(as_op(*k[0], "exp"));                                      // log(exp(u)) = u
+    } else if (ExprPtr exact = n == "exp" ? euler_exact(*k[0]) : nullptr) {
+        return exact;                                                           // exp(i pi) = -1, exp(i pi / 3) = 1/2 + sqrt(3)/2 i
     } else if (ExprPtr power = n == "exp" ? exp_of_log(*k[0]) : nullptr) {
         return power;                                                           // exp(2 log(u)) = u^2, exp(-log(u)) = 1 / u
     } else if (n == "exp" && la && a == 1) {
         return build::euler();                                                  // exp(1) = e
+    } else if ((n == "cos" || n == "cosh") && as_op(*k[0], "neg")) {
+        return make1(n.c_str(), inner(as_op(*k[0], "neg")));                    // cos(-u) = cos(u): even
+    } else if ((n == "sin" || n == "tan" || n == "sinh") && as_op(*k[0], "neg")) {
+        return make1("neg", make1(n.c_str(), inner(as_op(*k[0], "neg"))));     // sin(-u) = -sin(u): odd
     } else if (n == "abs" && as_op(*k[0], "i")) {
         return number(1);                                                       // |i| = 1
     } else if (n == "abs" && (as_op(*k[0], "e") || as_op(*k[0], "pi") || as_op(*k[0], "exp") || as_op(*k[0], "abs"))) {

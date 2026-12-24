@@ -5,6 +5,7 @@
 #include "cppmath/calculus/taylor.hpp"
 #include "cppmath/core/Analysis.hpp"
 #include "cppmath/core/Builders.hpp"
+#include "cppmath/core/Complex.hpp"
 #include "cppmath/core/Printer.hpp"
 #include "cppmath/core/Simplify.hpp"
 #include "cppmath/core/parse/LatexParser.hpp"
@@ -113,6 +114,15 @@ Response simplify_operation(const std::string& input, const Options& options, co
     Response r;
     const core::ExprPtr e = parse(input, options);
     r.input_latex = tex(*e);
+    if (core::has_imaginary_unit(*e)) {   // a complex number: a + b i, by Euler's and De Moivre's formulas where needed
+        try {
+            const core::ExprPtr z = core::rectangular(*e, &log);
+            r.answer_latex = tex(*z);
+            r.method = "rectangular form a + bi (i^2 = -1, Euler's formula)";
+            return r;
+        } catch (const std::invalid_argument&) {   // sin(i) and the like: simplify as usual
+        }
+    }
     const core::ExprPtr s = tidy(*e);
     r.answer_latex = tex(*s);
     r.method = "simplify, with like terms gathered";

@@ -24,7 +24,7 @@ e->toString();   // "(((2 * (x ^ 2)) - (3 * x)) + 1)"
 
 - **Arithmetic:** `+ - * / ^` with the usual precedence; `^` groups to the right, and `-x^2` is `-(x^2)`.
 - **Implicit products:** `2x` and `3(x + 1)`, written with no space, mean `2*x` and `3*(x + 1)`.
-- **Functions and constants:** `sin cos tan exp log sqrt abs`, `n!`; `pi`, `e`, `inf`.
+- **Functions and constants:** `sin cos tan exp log sqrt abs`, `n!`; `pi`, `e`, `inf`, and `i`, the imaginary unit (`3 + 2i`; `\mathrm{i}` in LaTeX too). A binder may still use `i` as its variable: in `sum(i, 1, n, i^2)` it is the index.
 - **Relations and logic:** `< <= > >= = !=`, `and or not`, and `if(c, a, b)`.
 - **Sets:**
   - literals: `[0, 1)`, `(a, b]`, `{1, 2, 3}`, `∅`, `ℝ`;
@@ -73,6 +73,7 @@ An expression gets a value from an *interpretation*, which says what each operat
 |---|---|---|
 | `evaluate_real(expr, env)` | `double` | `RealInterpretation.hpp` |
 | `evaluate_exact(expr)` | `Rational` (64-bit; throws on overflow) | `Rational.hpp` |
+| `evaluate_complex(expr, env)` | `std::complex<double>`, with `i` the imaginary unit | `ComplexInterpretation.hpp` |
 | `evaluate_value(expr, env)` | `Value`: real, bool, set, function | `ValueInterpretation.hpp` |
 | `linalg::evaluate_linear(expr)` | `Value` with vectors and matrices | `linalg/interpretation.hpp` |
 | `evaluate(expr, finite_field_interpretation(field), env)` | F_p | `abstract_algebra/field/FieldInterpretation.hpp` |
@@ -82,6 +83,7 @@ Environment<double> env;
 env.bind("x", 3);
 evaluate_real(*e, env);                                     // 10
 evaluate_exact(*parser.parse("1/3 + 1/6")).toString();      // "1/2"
+evaluate_complex(*parser.parse("(1 + 2i)(3 - i)"));         // (5, 5): 5 + 5i
 
 Environment<Value> venv;
 venv.bind("x", Value::real(5));
@@ -104,6 +106,7 @@ evaluate_value(*parser.parse("{t in {1, 2, 3, 4} | t > 2}")).toString(); // "{3,
   linalg::evaluate_linear(*parse::Parser(linalg::signature()).parse("exp([[0, 1], [0, 0]])")).toString();   // "[[1, 1], [0, 1]]"
   linalg::eigenvalues(linalg::Matrix<double>{{0, -1}, {1, 0}});                                              // i, -i
   ```
+- **Complex numbers:** `evaluate_complex` takes principal values, as `std::complex` does: sqrt(-4) = 2i, log(-1) = πi. `simplify` knows i² = -1 and the other powers of i. Over the reals `i` has no value, so `evaluate_real` throws for it.
 - **Errors:** a bad domain (`1/0`, `log(-1)`) throws `std::invalid_argument`. An unbound variable, or an operator the interpretation doesn't define, throws `std::out_of_range`.
 
 ## 5. Simplifying

@@ -2,6 +2,7 @@
 #include "Operator.hpp"
 #include <functional>
 #include <map>
+#include <set>
 #include <memory>
 #include <string>
 #include <utility>
@@ -45,7 +46,7 @@ public:
      */
     const Operator& add(Operator op);
 
-    /** @brief Add copies of all of `other`'s operators and aliases. @throws std::invalid_argument as for `add` and `add_alias`. */
+    /** @brief Add copies of all of `other`'s operators and aliases, and the atoms it lets binders bind. @throws std::invalid_argument as for `add` and `add_alias`. */
     void extend(const Signature& other);
 
     /** @brief Lookup by canonical name; nullptr if absent. */
@@ -114,6 +115,17 @@ public:
     bool is_reserved_word(const std::string& word) const;
 
     /**
+     * @brief Let a binder bind the atom `atom`, so that inside its body the name means the bound variable.
+     *
+     * The standard signature allows it for `i`: free, `i` is the imaginary unit, but `sum(i, 1, n, i^2)` still sums
+     * over an index i. @throws std::invalid_argument if there is no such atom.
+     */
+    void allow_binding(const std::string& atom);
+
+    /** @brief Whether `word` may name a variable bound by a binder: not reserved, or an atom allowed by `allow_binding`. */
+    bool is_bindable(const std::string& word) const;
+
+    /**
      * @brief Symbols (aliases included) of the Infix, Prefix, Postfix, Atom and Binder operators that the lexer must
      *        match as operator tokens. Word-like symbols are excluded: they lex as identifiers.
      */
@@ -137,6 +149,7 @@ private:
     std::map<std::string, const Operator*> by_name_;
     std::map<std::pair<Notation, std::string>, std::vector<const Operator*>> by_symbol_;
     std::map<std::pair<Notation, std::string>, std::string> aliases_;  // (notation, alias) -> symbol
+    std::set<std::string> bindable_atoms_;                              // atoms a binder may shadow (i)
 };
 
 } // namespace core

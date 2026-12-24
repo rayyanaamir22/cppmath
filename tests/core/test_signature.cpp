@@ -107,8 +107,11 @@ TEST_CASE("binder operators: shape validation and lookup") {
 
 TEST_CASE("reserved words: atoms, functions and binders, but not variables") {
     const Signature& s = Signature::standard();
-    for (const char* w : {"pi", "e", "sin", "sqrt", "sum", "prod"}) CHECK(s.is_reserved_word(w));
-    for (const char* w : {"x", "i", "summ", "Sum", "p"}) CHECK_FALSE(s.is_reserved_word(w));
+    for (const char* w : {"pi", "e", "i", "sin", "sqrt", "sum", "prod"}) CHECK(s.is_reserved_word(w));
+    for (const char* w : {"x", "j", "summ", "Sum", "p"}) CHECK_FALSE(s.is_reserved_word(w));
+    CHECK(s.is_bindable("i"));                // the imaginary unit, which a sum may still use as its index
+    CHECK(s.is_bindable("x"));
+    CHECK_FALSE(s.is_bindable("pi"));
     CHECK_FALSE(s.is_reserved_word("+"));   // operator symbols are not words
 }
 

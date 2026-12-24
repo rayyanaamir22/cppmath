@@ -52,12 +52,22 @@ void Signature::extend(const Signature& other) {
     for (const auto& op : other.ops_) add(*op);
     for (const auto& entry : other.aliases_)   // carry over the aliases too
         add_alias(entry.first.second, other.by_symbol_.at({entry.first.first, entry.second}).front()->name());
+    bindable_atoms_.insert(other.bindable_atoms_.begin(), other.bindable_atoms_.end());   // and which atoms can be bound
 }
 
 bool Signature::is_reserved_word(const std::string& word) const {
     if (word.empty()) return false;
     if (find_atom(word) || find_function(word) || find_binder(word)) return true;
     return is_word_like(word) && (find_infix(word) || find_prefix(word) || find_postfix(word));
+}
+
+void Signature::allow_binding(const std::string& atom) {
+    if (!find_atom(atom)) throw std::invalid_argument("allow_binding: no atom '" + atom + "'");
+    bindable_atoms_.insert(atom);
+}
+
+bool Signature::is_bindable(const std::string& word) const {
+    return !is_reserved_word(word) || bindable_atoms_.count(word) > 0;
 }
 
 std::vector<const Operator*> Signature::overloads(Notation notation, const std::string& symbol) const {
@@ -165,6 +175,10 @@ const Signature& Signature::standard() {
         s.add(Operator("diff", "diff", Arity::at_least(2), {R}, R, Notation::FunctionCall));
         atom("pi");
         atom("e");
+        // The imaginary unit, i² = -1. It has no value over the reals (core::evaluate_complex gives it one). Sums are
+        // so often indexed by i that a binder may still bind the name: inside sum(i, 1, n, i^2), i is the index.
+        atom("i");
+        s.allow_binding("i");
 
         atom("inf");   // +infinity, so that sets::IntervalSet's text "(-inf, 0]" parses
 

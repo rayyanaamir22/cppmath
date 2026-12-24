@@ -29,6 +29,8 @@ ExprPtr var(const std::string& name);
 ExprPtr var(const std::string& name, Sort sort);
 /// The constant pi.
 ExprPtr pi();
+/// The imaginary unit i (i² = -1), the atom `i`.
+ExprPtr imaginary();
 /// The constant e (Euler's number).
 ExprPtr euler();
 

@@ -15,7 +15,8 @@ namespace core {
  * integers and the range at most 10,000,000 terms, otherwise `std::invalid_argument`.
  *
  * `integral(x, a, b, f)` is computed numerically (adaptive Gauss-Kronrod, aiming for a relative error of 1e-10) over
- * finite bounds; it throws if it doesn't converge. `n!` needs a non-negative integer up to 170.
+ * finite bounds; it throws if it doesn't converge. `n!` needs a non-negative integer up to 170. The imaginary unit `i`
+ * throws: it isn't real (see `evaluate_complex`).
  */
 const Interpretation<double>& real_interpretation();
 

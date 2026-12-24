@@ -213,7 +213,7 @@ const std::map<std::string, std::string>& infix_tex() {   // the Signature's sym
 
 const std::map<std::string, std::string>& atom_tex() {
     static const std::map<std::string, std::string> m = {
-        {"pi", "\\pi"}, {"e", "e"}, {"inf", "\\infty"}, {"empty_set", "\\emptyset"}, {"universe", "\\mathbb{R}"},
+        {"pi", "\\pi"}, {"e", "e"}, {"i", "i"}, {"inf", "\\infty"}, {"empty_set", "\\emptyset"}, {"universe", "\\mathbb{R}"},
         {"true", "\\top"}, {"false", "\\bot"}};
     return m;
 }

@@ -228,3 +228,18 @@ TEST_CASE("simplify removes sub-expressions that would have failed (documented t
     CHECK_THROWS_AS(evaluate_real(*e), std::invalid_argument);
     CHECK(evaluate_real(*simplify(*e)) == 0.0);
 }
+
+TEST_CASE("the imaginary unit: powers repeat with period 4") {
+    CHECK(S("i ^ 2") == "(-1)");
+    CHECK(S("i ^ 3") == "(-i)");
+    CHECK(S("i ^ 4") == "1");
+    CHECK(S("i ^ 101") == "i");
+    CHECK(S("i ^ (-1)") == "(-i)");
+    CHECK(S("i * i") == "(-1)");
+    CHECK(S("(2 * i) * (3 * i)") == "(-6)");
+    CHECK(S("x * i * i") == "(-x)");
+    CHECK(S("1 / i") == "(-i)");
+    CHECK(S("abs(i)") == "1");
+    CHECK(S("i + 0") == "i");
+    CHECK(combine_like_terms(*P("2*i + 3*i"))->toString() == "(5 * i)");
+}

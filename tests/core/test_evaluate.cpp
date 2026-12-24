@@ -4,7 +4,9 @@
 #include <stdexcept>
 #include "cppmath/core/Builders.hpp"
 #include "cppmath/core/Evaluate.hpp"
+#include "cppmath/core/ComplexInterpretation.hpp"
 #include "cppmath/core/RealInterpretation.hpp"
+#include "cppmath/core/parse/Parser.hpp"
 
 using namespace cppmath::core;
 using namespace cppmath::core::build;
@@ -99,4 +101,32 @@ TEST_CASE("one tree, two carriers: reals and integers mod 7") {
     Environment<double> renv;
     renv.bind("x", 4.0);
     CHECK(evaluate_real(*e, renv) == doctest::Approx(17.0));
+}
+
+TEST_CASE("evaluation over the complex numbers, with i the imaginary unit") {
+    using C = std::complex<double>;
+    auto z = [](const char* text, const Environment<C>& env = Environment<C>()) {
+        return evaluate_complex(*parse::Parser().parse(text), env);
+    };
+    CHECK(z("i * i") == C(-1));
+    CHECK(z("i ^ 2") == C(-1));                                // an integer power is a product: exactly -1
+    CHECK(z("i ^ (-1)") == C(0, -1));
+    CHECK(z("(1 + 2i)(3 - i)") == C(5, 5));
+    CHECK(z("(1 + i) / (1 - i)") == C(0, 1));
+    CHECK(z("abs(3 + 4i)") == C(5));
+    const C euler = z("exp(i * pi) + 1");                     // Euler's identity, to rounding
+    CHECK(std::abs(euler) < 1e-15);
+    CHECK(std::abs(z("sqrt(-4)") - C(0, 2)) < 1e-15);          // principal values
+    CHECK(std::abs(z("log(-1)") - C(0, M_PI)) < 1e-15);
+    CHECK(std::abs(z("i ^ i") - C(std::exp(-M_PI / 2))) < 1e-15);
+    CHECK(std::abs(z("sin(i)") - C(0, std::sinh(1.0))) < 1e-15);
+    CHECK(z("sum(k, 1, 4, i ^ k)") == C(0));                  // i + -1 + -i + 1
+    CHECK(z("sum(i, 1, 3, i)") == C(6));                      // a bound i is the index, not the unit
+    Environment<C> env;
+    env.bind("x", C(0, 1));
+    CHECK(z("x ^ 2 + 1", env) == C(0));
+    CHECK_THROWS_AS(z("1 / (i - i)"), std::invalid_argument);
+    CHECK_THROWS_AS(z("log(0)"), std::invalid_argument);
+    CHECK_THROWS_AS(z("factorial(i)"), std::invalid_argument);
+    CHECK_THROWS_AS(evaluate_real(*parse::Parser().parse("i + 1")), std::invalid_argument);   // i isn't real
 }

@@ -99,10 +99,10 @@ TEST_CASE("Bind: clone, equals and hash") {
 // --------------------------------------------------------------- analysis
 
 TEST_CASE("free_variables respects scope") {
-    CHECK(free_variables(*P("sum(i, 1, n, i * x)")) == names({"n", "x"}));
+    CHECK(free_variables(*P("sum(j, 1, n, j * x)")) == names({"n", "x"}));
     CHECK(free_variables(*P("sum(i, 1, 3, sum(j, 1, i, i * j))")).empty());
-    CHECK(free_variables(*P("sum(i, 1, 3, i) + i")) == names({"i"}));        // the second i is outside
-    CHECK(free_variables(*P("sum(i, 1, i, i)")) == names({"i"}));            // the upper bound is outside the scope
+    CHECK(free_variables(*P("sum(j, 1, 3, j) + j")) == names({"j"}));        // the second j is outside
+    CHECK(free_variables(*P("sum(j, 1, j, j)")) == names({"j"}));            // the upper bound is outside the scope
     CHECK(contains_variable(*P("sum(i, 1, 3, i * x)"), "x"));
     CHECK_FALSE(contains_variable(*P("sum(i, 1, 3, i * x)"), "i"));
 }
@@ -181,13 +181,13 @@ TEST_CASE("substitution replaces free variables in bounds and body") {
 
 TEST_CASE("substitution respects shadowing") {
     Substitution s;
-    s.bind("i", *num(9));
-    // the bound i is not replaced inside the body; the x there is untouched too
-    CHECK(s.apply(*P("sum(i, 1, 3, i + x)"))->toString() == "sum(i, 1, 3, (i + x))");
-    // ... but the bounds are outside the scope, so an i there is free and is replaced
-    CHECK(s.apply(*P("sum(i, i, 3, i)"))->toString() == "sum(i, 9, 3, i)");
-    // a free i outside the binder is replaced as usual
-    CHECK(s.apply(*P("sum(i, 1, 3, i) + i"))->toString() == "(sum(i, 1, 3, i) + 9)");
+    s.bind("j", *num(9));
+    // the bound j is not replaced inside the body; the x there is untouched too
+    CHECK(s.apply(*P("sum(j, 1, 3, j + x)"))->toString() == "sum(j, 1, 3, (j + x))");
+    // ... but the bounds are outside the scope, so a j there is free and is replaced
+    CHECK(s.apply(*P("sum(j, j, 3, j)"))->toString() == "sum(j, 9, 3, j)");
+    // a free j outside the binder is replaced as usual
+    CHECK(s.apply(*P("sum(j, 1, 3, j) + j"))->toString() == "(sum(j, 1, 3, j) + 9)");
 }
 
 TEST_CASE("substitution avoids capture by renaming the bound variable") {
@@ -233,14 +233,14 @@ TEST_CASE("substitution is simultaneous across a binder") {
 
 TEST_CASE("substitution preserves meaning: the substitution lemma") {
     // Evaluating e[x := r] with the free variables of r set equals evaluating e with x set to r's value.
-    auto e = P("sum(i, 1, 4, i * x + y)");
+    auto e = P("sum(j, 1, 4, j * x + y)");
     Substitution s;
-    s.bind("x", *P("i * 2"));   // mentions i: a naive substitution would be captured
-    s.bind("y", *P("i"));
+    s.bind("x", *P("j * 2"));   // mentions j: a naive substitution would be captured
+    s.bind("y", *P("j"));
     auto replaced = s.apply(*e);
 
-    Environment<double> outer;           // i = 10, so x = 20 and y = 10
-    outer.bind("i", 10);
+    Environment<double> outer;           // j = 10, so x = 20 and y = 10
+    outer.bind("j", 10);
     Environment<double> direct;
     direct.bind("x", 20);
     direct.bind("y", 10);
@@ -250,15 +250,15 @@ TEST_CASE("substitution preserves meaning: the substitution lemma") {
 
 TEST_CASE("compose with binders holds up to renaming") {
     Substitution s, t;
-    s.bind("x", *P("i + 1"));   // captured by the binder when applied
-    t.bind("i", *num(5));
-    auto e = P("sum(i, 1, 2, i * x)");
+    s.bind("x", *P("j + 1"));   // captured by the binder when applied
+    t.bind("j", *num(5));
+    auto e = P("sum(j, 1, 2, j * x)");
 
     auto sequential = t.apply(*s.apply(*e));
     auto composed = compose(s, t).apply(*e);
     CHECK(alpha_equivalent(*composed, *sequential));
-    CHECK(composed->toString() == "sum(i, 1, 2, (i * (5 + 1)))");
-    CHECK(sequential->toString() == "sum(i_1, 1, 2, (i_1 * (5 + 1)))");   // the same thing, named differently
+    CHECK(composed->toString() == "sum(j, 1, 2, (j * (5 + 1)))");
+    CHECK(sequential->toString() == "sum(j_1, 1, 2, (j_1 * (5 + 1)))");   // the same thing, named differently
     CHECK(composed->equals(*sequential));
 }
 
@@ -294,11 +294,11 @@ TEST_CASE("scoping during evaluation") {
     // the bound x shadows the environment's x inside the body only
     CHECK(evaluate_real(*P("sum(x, 1, 3, x)"), env) == doctest::Approx(6.0));
     CHECK(evaluate_real(*P("sum(x, 1, 3, x) + x"), env) == doctest::Approx(106.0));
-    // a bound's i is evaluated outside the binder's scope: it reads the environment's i
-    env.bind("i", 3);
-    CHECK(evaluate_real(*P("sum(i, 1, i, i)"), env) == doctest::Approx(6.0));
+    // a bound's j is evaluated outside the binder's scope: it reads the environment's j
+    env.bind("j", 3);
+    CHECK(evaluate_real(*P("sum(j, 1, j, j)"), env) == doctest::Approx(6.0));
     // the environment is not modified
-    CHECK(env.lookup("i") == 3);
+    CHECK(env.lookup("j") == 3);
     CHECK(env.lookup("x") == 100);
 }
 
@@ -371,7 +371,9 @@ TEST_CASE("round trip: parse(print(e)) equals e for trees with binders") {
     corpus.push_back(sum("i", num(1), num(10), var("i")));
     corpus.push_back(prod("k", num(1), var("n"), add(var("k"), num(1))));
     corpus.push_back(sum("i", num(1), num(3), sum("j", num(1), var("i"), mul(var("i"), var("j")))));
-    corpus.push_back(add(sum("i", num(1), num(3), var("i")), var("i")));
+    corpus.push_back(add(sum("j", num(1), num(3), var("j")), var("j")));
+    corpus.push_back(add(sum("i", num(1), num(3), var("i")), imaginary()));   // the bound i, then the constant i
+    corpus.push_back(sum("i", num(1), num(3), mul(var("i"), imaginary())));   // renamed: sum(i_1, ..., i_1 * i)
     corpus.push_back(neg(prod("i", num(-2), num(2), sin(var("i")))));
     corpus.push_back(div(sum("i", num(0.5), num(1e20), var("i")), prod("j", sub(var("a"), num(1)), var("b"), var("j"))));
     corpus.push_back(sum("i_1", num(1), num(2), var("i_1")));
@@ -381,4 +383,17 @@ TEST_CASE("round trip: parse(print(e)) equals e for trees with binders") {
         CHECK(back->equals(*e));
         CHECK(back->toString() == e->toString());
     }
+}
+
+TEST_CASE("free i is the imaginary unit; a binder over i that also holds it renames its variable") {
+    CHECK(free_variables(*P("sum(i, 1, 3, i) + i")).empty());              // the second i is the constant
+    const auto e = P("sum(i, 1, 3, i) + i");
+    CHECK(e->toString() == "(sum(i, 1, 3, i) + i)");
+    // substituting i into a body that binds i: the binder is renamed, so the text reads back the same tree
+    Substitution s;
+    s.bind("x", *P("i"));
+    const auto replaced = s.apply(*P("sum(i, 1, 3, i * x)"));
+    CHECK(replaced->toString() == "sum(i_1, 1, 3, (i_1 * i))");
+    CHECK(P(replaced->toString())->equals(*replaced));
+    CHECK_THROWS_AS(P("sum(pi, 1, 3, pi)"), std::exception);               // other constants still can't be bound
 }

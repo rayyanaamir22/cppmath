@@ -15,6 +15,7 @@
 #include "cppmath/diffeq/solve.hpp"
 #include "cppmath/core/Analysis.hpp"
 #include "cppmath/core/Builders.hpp"
+#include "cppmath/core/ComplexInterpretation.hpp"
 #include "cppmath/core/Printer.hpp"
 #include "cppmath/core/Rational.hpp"
 #include "cppmath/core/RealInterpretation.hpp"
@@ -58,6 +59,9 @@ TEST_CASE("the guide's snippets") {
     env.bind("x", 3);
     CHECK(evaluate_real(*e, env) == 10);
     CHECK(evaluate_exact(*parser.parse("1/3 + 1/6")).toString() == "1/2");
+    CHECK(evaluate_complex(*parser.parse("(1 + 2i)(3 - i)")) == std::complex<double>(5, 5));
+    CHECK(parser.parse("sum(i, 1, 3, i)")->toString() == "sum(i, 1, 3, i)");   // i bound: the index
+    CHECK(pretty(*simplify(*parser.parse("i^2"))) == "-1");
     Environment<Value> venv;
     venv.bind("x", Value::real(5));
     CHECK(evaluate_value(*parser.parse("x in [0, 1) U {5}"), venv).as_bool());

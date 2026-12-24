@@ -288,6 +288,7 @@ private:
             fail(e.what(), where);
         }
     }
+    bool in_scope(const std::string& name) const { return std::find(scope_.begin(), scope_.end(), name) != scope_.end(); }
     Sort variable_sort(const std::string& name) const {
         for (auto it = scope_.rbegin(); it != scope_.rend(); ++it)
             if (*it == name) return Sort::Real();
@@ -296,7 +297,7 @@ private:
     }
     ExprPtr variable(const std::string& name, const Tok& where) const {
         if (!is_identifier(name)) fail("'" + name + "' is not a valid name", where);
-        if (sig_.is_reserved_word(name)) fail("'" + name + "' is a reserved word, not a variable", where);
+        if (sig_.is_reserved_word(name) && !in_scope(name)) fail("'" + name + "' is a reserved word, not a variable", where);
         return std::make_unique<Variable>(name, variable_sort(name));
     }
 
@@ -454,7 +455,7 @@ private:
                             (name.size() > 1 && identifier_char_length(name, 0, true) > 0 &&
                              std::all_of(name.begin() + static_cast<long>(identifier_char_length(name, 0, true)), name.end(),
                                          [](char c) { return static_cast<unsigned char>(c) >= 0x80; }));   // x₁
-        if (single && !t.upright && name != "e" && sig_.find_atom(name)) return atom(name, t);   // π typed in Unicode
+        if (single && !t.upright && name != "e" && sig_.find_atom(name) && !in_scope(name)) return atom(name, t);   // π, i
         if (single && !t.upright && name == "e" && !at(Kind::Symbol, "_")) {
             ExprPtr e = atom("e", t);
             bare_e_ = e.get();   // so that e^{x} becomes exp(x)
@@ -486,7 +487,7 @@ private:
             if (const Operator* binder = sig_.find_binder(name)) return parse_binder_call(*binder, t);
             if (sig_.find_function(name)) return parse_call(name, t);
         }
-        if (t.upright && name == "e") return atom("e", t);
+        if (t.upright && (name == "e" || name == "i") && !in_scope(name)) return atom(name, t);   // \mathrm{e}, \mathrm{i}
         return finish_variable(name, t);
     }
 

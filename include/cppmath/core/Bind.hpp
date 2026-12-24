@@ -30,7 +30,9 @@ class Bind : public Expression {
 public:
     /**
      * @param op       a Binder or SetBuilder operator.
-     * @param variable name of the variable to bind.
+     * @param variable name of the variable to bind. If it is the name of a constant a binder may shadow (`i`), and the
+     *                 body also holds that constant, the variable is renamed (`i_1`) so that the text still reads back
+     *                 the same: `sum(i_1, 1, 3, i_1 * i)`, not `sum(i, 1, 3, i * i)`.
      * @param operands the bounds followed by the body.
      * @throws std::invalid_argument if `op` is not a Binder or SetBuilder, the name is not a valid
      *         identifier, an operand is null, or the operand count or sorts don't fit `op`.

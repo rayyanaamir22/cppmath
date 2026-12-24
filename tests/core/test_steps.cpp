@@ -219,3 +219,12 @@ TEST_CASE("the fundamental theorems and the quadratic formula are named in the s
     CHECK(steps.back().detail.find("fundamental theorem of algebra") != std::string::npos);
     CHECK(steps.back().detail.find("1 real root and 4 non-real roots") != std::string::npos);
 }
+
+TEST_CASE("linear systems count their free unknowns by rank-nullity") {
+    auto t = titles(solve_steps("x + y + z = 1; x - y = 0"));
+    CHECK(has(t, "Count the free unknowns"));
+    t = titles(solve_steps("x + y = 1; x + y = 2"));
+    CHECK(has(t, "No solution"));
+    t = titles(solve_steps("2x + y = 1; x - y = 2"));            // full rank: nothing free
+    CHECK_FALSE(has(t, "Count the free unknowns"));
+}

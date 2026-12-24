@@ -28,6 +28,7 @@
 #include "cppmath/core/parse/Parser.hpp"
 #include "cppmath/linalg/decomposition.hpp"
 #include "cppmath/linalg/eigen.hpp"
+#include "cppmath/linalg/svd.hpp"
 #include "cppmath/linalg/interpretation.hpp"
 #include "cppmath/solve/solve.hpp"
 
@@ -81,6 +82,9 @@ TEST_CASE("the guide's snippets") {
     const auto eig = linalg::eigenvalues(linalg::Matrix<double>{{0, -1}, {1, 0}});
     CHECK(std::abs(eig[0] - std::complex<double>(0, 1)) < 1e-12);
     CHECK(std::abs(eig[1] - std::complex<double>(0, -1)) < 1e-12);
+    const auto singular = linalg::svd(linalg::Matrix<double>{{1, 2}, {2, 4}});
+    CHECK(singular.rank() == 1);
+    CHECK(singular.sigma[0] == doctest::Approx(5));
     CHECK_THROWS_AS(evaluate_real(*parser.parse("1/0")), std::invalid_argument);
     CHECK_THROWS_AS(evaluate_real(*parser.parse("y")), std::out_of_range);
 

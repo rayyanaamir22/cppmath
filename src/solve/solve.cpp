@@ -205,9 +205,17 @@ SolutionSet linear_system(const std::vector<ExprPtr>& fs, const std::vector<std:
                  std::to_string(r) + ")";
     for (std::size_t i = r; i < m; ++i)
         if (rows[i][n].sign() != 0) {   // 0 = nonzero: inconsistent
+            if (log && !single)
+                log->add("No solution", "0 = " + tex(*rational(rows[i][n])),
+                         "a row of zeros on the left equals a nonzero number: the right-hand side is not in the column "
+                         "space of the coefficients");
             out.kind = Kind::None;
             return out;
         }
+    if (log && !single && r < n && n > 1)   // rank-nullity: the solutions are one point plus the null space
+        log->add("Count the free unknowns", std::to_string(n) + " - " + std::to_string(r) + " = " + std::to_string(n - r),
+                 "rank–nullity: the coefficient matrix has rank " + std::to_string(r) + ", so its null space has dimension "
+                 "$n - r = " + std::to_string(n - r) + "$, and the solutions are one particular solution plus that null space");
     if (r == n) {
         if (n == 0) {
             out.kind = Kind::All;

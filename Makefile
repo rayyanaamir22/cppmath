@@ -26,6 +26,7 @@ TESTS = test_matrix test_decomposition test_simd test_matmul test_lazy test_eige
 # printer behind Expression::toString, the Signature behind the builders, ...).
 CORE_SRC = $(wildcard src/core/*.cpp) $(wildcard src/core/parse/*.cpp)
 SETS_SRC = src/sets/IntervalSet.cpp src/sets/FiniteSet.cpp src/sets/UnionSet.cpp src/sets/IntersectionSet.cpp src/sets/EmptySet.cpp src/sets/UniversalSet.cpp src/sets/PredicateSet.cpp src/sets/normal_form.cpp
+TESTS += test_subspaces
 QUATERNION_SRC = src/abstract_algebra/quaternion/Quaternion.cpp
 LIE_SRC = src/abstract_algebra/lie/Rotation.cpp src/abstract_algebra/lie/Heisenberg.cpp src/abstract_algebra/lie/DoubleCover.cpp $(QUATERNION_SRC) $(GEOMETRY_SRC)
 GEOMETRY_SRC = src/geometry/rotation.cpp src/linalg/vector.cpp
@@ -133,6 +134,9 @@ test_lazy: $(call obj,tests/linalg/test_lazy.cpp src/linalg/vector.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_eigen: $(call obj,tests/linalg/test_eigen.cpp src/linalg/eigen.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_subspaces: $(call obj,tests/linalg/test_subspaces.cpp src/linalg/svd.cpp src/linalg/vector.cpp $(BIG_NUMBER_SRC) src/core/Rational.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_matrix_functions: $(call obj,tests/linalg/test_matrix_functions.cpp src/linalg/matrix_functions.cpp src/linalg/eigen.cpp src/linalg/matmul.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp)
@@ -255,7 +259,7 @@ test_factor: $(call obj,tests/algebra/test_factor.cpp)
 test_factor_rational: $(call obj,tests/algebra/test_factor_rational.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_guide: $(call obj,tests/guide/test_guide.cpp $(DIFFEQ_SRC) src/calculus/multivariable.cpp src/calculus/taylor.cpp src/calculus/limit.cpp src/calculus/definite.cpp src/numerics/quadrature.cpp src/api/api.cpp src/api/json.cpp src/linalg/interpretation.cpp src/linalg/decomposition.cpp src/linalg/matrix_functions.cpp src/linalg/eigen.cpp src/linalg/matmul.cpp)
+test_guide: $(call obj,tests/guide/test_guide.cpp $(DIFFEQ_SRC) src/calculus/multivariable.cpp src/calculus/taylor.cpp src/calculus/limit.cpp src/calculus/definite.cpp src/numerics/quadrature.cpp src/api/api.cpp src/api/json.cpp src/linalg/interpretation.cpp src/linalg/decomposition.cpp src/linalg/matrix_functions.cpp src/linalg/eigen.cpp src/linalg/matmul.cpp src/linalg/svd.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_solve: $(call obj,tests/solve/test_solve.cpp $(SOLVE_SRC))

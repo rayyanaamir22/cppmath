@@ -229,6 +229,10 @@ algebra::complex_roots(algebra::Polynomial<std::complex<double>>({{0, -1}, 0, 1}
 solve::solve("x^2 - x - 1 = 0").toString();      // "x = (1 - sqrt(5)) / 2 or x = (1 + sqrt(5)) / 2"
 solve::solve("2x + y = 1; x - y = 2").toString(); // "x = 1, y = -1"
 solve::solve("x^2 + 4 = 0").complexToString();    // "x = -2i or x = 2i" (and toString() is "no solution")
+solve::SolveOptions over_c;
+over_c.domain = solve::Domain::Complex;
+solve::solve("x^3 = 1", over_c).toString();
+// "x = 1 or x = -(1 / 2) - sqrt(3) / 2 * i or x = -(1 / 2) + sqrt(3) / 2 * i": all three roots, the real one first
 ```
 
 | Shape | Method | Answer |
@@ -250,7 +254,7 @@ The returned `SolutionSet` holds:
 - `integers`: names such as `k` in a periodic family (`x = 2k`), which range over the integers;
 - `cases`: for `Cases`, a condition on the parameters and the answer under it.
 
-`SolveOptions` names the unknowns, sets the numerical search interval, and states assumptions about parameters.
+`SolveOptions` names the unknowns, sets the numerical search interval, states assumptions about parameters, and chooses the `domain`: `Real` (the default) or `Complex`. Over ℂ every root of a polynomial equation is a solution (n of them for degree n, counted with multiplicity), real ones first; a complex value has its imaginary part in `Value::imaginary`. Other equations are still solved over ℝ, with a note. On the command line, `./example_solve --complex "x^3 = 1"`; in the API, `{"domain": "complex"}`.
 
 **Not supported yet** (each throws `std::invalid_argument`): inequalities, nonlinear systems, and parameters in a system or in an equation no identity applies to.
 

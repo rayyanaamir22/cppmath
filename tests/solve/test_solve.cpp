@@ -5,6 +5,7 @@
 #include <random>
 #include <stdexcept>
 #include "cppmath/algebra/expression.hpp"
+#include "cppmath/core/ComplexInterpretation.hpp"
 #include "cppmath/core/RealInterpretation.hpp"
 #include "cppmath/core/Simplify.hpp"
 #include "cppmath/core/Substitution.hpp"
@@ -25,6 +26,18 @@ void check_solutions(const std::string& text, const solve::SolutionSet& s) {
     for (const auto& eq : solve::parse_equations(text)) {
         const auto f = eq.difference();
         for (const auto& p : s.points) {
+            if (p.values.begin()->second.is_complex()) {   // a complex solution: put it back in over C
+                core::Environment<std::complex<double>> cenv;
+                for (const auto& kv : p.values) cenv.bind(kv.first, {kv.second.numeric, kv.second.imaginary});
+                const auto value = p.values.begin()->second;
+                CHECK(std::abs(core::evaluate_complex(*f, cenv)) <= 1e-9 * (1 + std::abs(std::complex<double>(value.numeric, value.imaginary))));
+                if (value.is_exact()) {
+                    core::Substitution sub;
+                    for (const auto& kv : p.values) sub.bind(kv.first, *kv.second.exact);
+                    CHECK(std::abs(core::evaluate_complex(*sub.apply(*f))) <= 1e-9);
+                }
+                continue;
+            }
             core::Environment<double> env;
             core::Substitution sub;
             for (const auto& k : s.integers) {   // a periodic family: check its member at k = 0
@@ -377,4 +390,60 @@ TEST_CASE("the quadratic formula after a substitution") {
     REQUIRE(s.points.size() == 3);
     CHECK(s.is_exact());
     CHECK(check("x - 3*sqrt(x) + 2 = 0").toString() == "x = 1 or x = 4");    // square roots: the radical method
+}
+
+TEST_CASE("complex solutions: all n roots of a degree-n polynomial, the real ones first") {
+    solve::SolveOptions complex;
+    complex.domain = solve::Domain::Complex;
+    auto s = check("x^2 + 4 = 0", complex);
+    CHECK(s.kind == Kind::Finite);
+    CHECK(s.toString() == "x = -2 * i or x = 2 * i");
+    CHECK(s.toLatex() == "x = -2i \\quad\\text{or}\\quad x = 2i");
+    CHECK(s.complex.empty());                                  // they are solutions now, not a side list
+
+    s = check("x^3 = 1", complex);                            // the cube roots of unity
+    REQUIRE(s.points.size() == 3);
+    CHECK_FALSE(s.points[0].values.at("x").is_complex());     // the real root first
+    CHECK(s.toString() == "x = 1 or x = -(1 / 2) - sqrt(3) / 2 * i or x = -(1 / 2) + sqrt(3) / 2 * i");
+
+    s = check("x^4 = 16", complex);
+    CHECK(s.toString() == "x = -2 or x = 2 or x = -2 * i or x = 2 * i");
+    s = check("x^5 - x - 1 = 0", complex);                    // numeric complex roots: still five in all
+    CHECK(s.points.size() == 5);
+    s = check("(x^2 + 1)^2 = 0", complex);                    // multiplicities count: 2 + 2 = degree 4
+    REQUIRE(s.points.size() == 2);
+    CHECK(s.points[0].values.at("x").multiplicity == 2);
+    s = check("x^4 + x^2 + 1 = 0", complex);                  // t = x^2 would be complex: factored instead
+    CHECK(s.points.size() == 4);
+    CHECK(s.is_exact());
+    s = check("x^2 + pi*x + 3 = 0", complex);                 // a numeric discriminant
+    CHECK(s.points.size() == 2);
+    s = check("x^2 - 5x + 6 = 0", complex);                   // real roots are unchanged
+    CHECK(s.toString() == "x = 2 or x = 3");
+
+    std::mt19937 rng(31);   // random integer polynomials: every root found, and each one makes the equation 0
+    for (int t = 0; t < 40; ++t) {
+        std::string text;
+        const int degree = 2 + static_cast<int>(rng() % 4);
+        for (int k = degree; k >= 0; --k) {
+            const int c = k == degree ? 1 + static_cast<int>(rng() % 3) : static_cast<int>(rng() % 11) - 5;
+            text += (text.empty() ? "" : " + ") + std::to_string(c) + "*x^" + std::to_string(k);
+        }
+        text += " = 0";
+        s = check(text, complex);
+        unsigned count = 0;
+        for (const auto& p : s.points) count += p.values.at("x").multiplicity;
+        INFO(text << " -> " << s.toString());
+        if (s.kind == Kind::Finite) CHECK(count == static_cast<unsigned>(degree));
+    }
+
+    // a symbolic quadratic: its negative-discriminant case has the complex roots
+    s = solve::solve("x^{2} + b x + 1 = 0", complex);
+    REQUIRE(s.cases.size() == 3);
+    CHECK(s.cases[2].answer->toString() == "x = -(b / 2) - sqrt(4 - b ^ 2) / 2 * i or x = -(b / 2) + sqrt(4 - b ^ 2) / 2 * i");
+    // other equations are solved over the reals, and say so
+    s = solve::solve("exp(x) = -1", complex);
+    CHECK(s.kind == Kind::None);
+    REQUIRE(s.notes.size() == 1);
+    CHECK(s.notes[0].find("polynomial equations only") != std::string::npos);
 }

@@ -8,6 +8,12 @@
 namespace cppmath {
 namespace solve {
 
+/** @brief Where solutions are looked for. */
+enum class Domain {
+    Real,    ///< real numbers only; a polynomial's non-real roots are reported in `SolutionSet::complex`
+    Complex  ///< complex numbers too, for polynomial equations: all n roots of a degree-n polynomial are solutions
+};
+
 /** @brief Choices for `solve`. */
 struct SolveOptions {
     std::vector<std::string> variables;  ///< the unknowns; empty means every variable that appears
@@ -17,6 +23,9 @@ struct SolveOptions {
     Syntax syntax = Syntax::Auto;        ///< which syntax `solve(text)` and the assumptions are read in
     /// Conditions on the parameters, e.g. `"a > 0"`; a case of an identity that contradicts them is left out.
     std::vector<std::string> assumptions;
+    /// Real (the default) or complex solutions. Complex solutions are found for polynomial equations (and quadratics with
+    /// symbolic coefficients); other equations are solved over the reals, with a note.
+    Domain domain = Domain::Real;
     /// If not null, the steps of the solution are recorded here (see `core::StepLog`); recording is off by default.
     core::StepLog* steps = nullptr;
 };

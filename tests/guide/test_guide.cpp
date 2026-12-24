@@ -144,6 +144,11 @@ TEST_CASE("the guide's snippets") {
     CHECK(solve::solve("2x + y = 1; x - y = 2").toString() == "x = 1, y = -1");
     CHECK(solve::solve("x^2 + 4 = 0").complexToString() == "x = -2i or x = 2i");
     CHECK(solve::solve("x^2 + 4 = 0").toString() == "no solution");
+    {
+        solve::SolveOptions over_c;
+        over_c.domain = solve::Domain::Complex;
+        CHECK(solve::solve("x^3 = 1", over_c).toString() == "x = 1 or x = -(1 / 2) - sqrt(3) / 2 * i or x = -(1 / 2) + sqrt(3) / 2 * i");
+    }
     CHECK_THROWS_AS(solve::solve("x < 1"), std::invalid_argument);
     CHECK_THROWS_AS(solve::solve("x^2 + y^2 = 1; x = y"), std::invalid_argument);
 

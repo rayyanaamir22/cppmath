@@ -21,10 +21,13 @@ enum class Kind {
 /** @brief The value of one variable in one solution. */
 struct Value {
     ExprRef exact;              ///< the exact value as an expression (`sqrt(2)`, `(1 / 3)`), or null if only numeric
-    double numeric = 0;         ///< its numerical value; for a family, its value at k = 0; NaN if it depends on parameters
+    double numeric = 0;         ///< its numerical value (the real part); for a family, its value at k = 0; NaN if it depends on parameters
+    double imaginary = 0;       ///< the imaginary part, nonzero only for a complex solution (`Domain::Complex`); NaN if it depends on parameters
     unsigned multiplicity = 1;  ///< how often the root is repeated (one-variable equations)
     /// Whether the value is exact.
     bool is_exact() const { return exact != nullptr; }
+    /// Whether it is a non-real complex number.
+    bool is_complex() const { return imaginary != 0; }
 };
 
 /**
@@ -45,6 +48,8 @@ struct ComplexValue {
     std::string toString(const std::string& var) const;
     /** @brief The same in LaTeX: `x = -1 + 2i`, `x = \frac{1}{2} - \frac{\sqrt{3}}{2}\,i`. */
     std::string toLatex(const std::string& var) const;
+    /** @brief The root as a solution: `re + im * i` as an exact expression when it is exact, with both parts. */
+    Value value() const;
 };
 
 /** @brief One solution: a value for each variable. */
@@ -68,7 +73,7 @@ struct Branch {
 struct SolutionSet {
     Kind kind = Kind::None;                  ///< what kind of answer
     std::vector<std::string> variables;      ///< the unknowns, in order
-    std::vector<Point> points;               ///< for Finite: the solutions, by increasing value of the first unknown
+    std::vector<Point> points;               ///< for Finite: the solutions, by increasing value of the first unknown; complex ones (Domain::Complex) come after the real ones
     std::vector<std::string> free;           ///< for Parametric: the variables that can take any value
     std::map<std::string, ExprRef> in_terms; ///< for Parametric: every other unknown, in terms of the free ones
     std::vector<Branch> cases;               ///< for Cases: the answer under each condition on the parameters

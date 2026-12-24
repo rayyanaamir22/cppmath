@@ -1281,11 +1281,15 @@ std::optional<SolutionSet> by_quadratic(const core::Expression& lhs, const core:
                  "the equation is quadratic in $" + tex(*q->inner) + "$");
 
     // Solve g = r for each root r (for the unknown itself this just records the value).
-    auto back = [&](const std::vector<ExprPtr>& roots) {
+    // A repeated root t = r (m = 2) repeats every solution of g = r: (x² + 1)² = 0 has ±i twice each.
+    auto back = [&](const std::vector<ExprPtr>& roots, unsigned m = 1) {
         SolutionSet out = with_kind(Kind::None, var);
         for (const auto& r : roots) {
             StepLog::Group group(plain ? nullptr : log, "Substitute back", tex_eq(*q->inner, *r));
-            out = unite(out, solve_for(*q->inner, *r, ctx), var);
+            SolutionSet one = solve_for(*q->inner, *r, ctx);
+            for (auto& p : one.points) p.values.at(var).multiplicity *= m;
+            for (auto& c : one.complex) c.multiplicity *= m;
+            out = unite(out, one, var);
         }
         return out;
     };
@@ -1305,7 +1309,7 @@ std::optional<SolutionSet> by_quadratic(const core::Expression& lhs, const core:
         }
         std::vector<ExprPtr> roots;
         for (const auto& v : values) roots.push_back(v.exact->clone());
-        return back(roots);
+        return back(roots, values.size() == 1 ? values[0].multiplicity : 1);
     } catch (const std::invalid_argument&) {   // not rational: symbolic below
     }
 
@@ -1387,8 +1391,29 @@ std::optional<SolutionSet> by_quadratic(const core::Expression& lhs, const core:
         ExprPtr condition = sign > 0 ? b::gt(disc->clone(), b::num(0)) : sign == 0 ? b::eq(disc->clone(), b::num(0)) : b::lt(disc->clone(), b::num(0));
         solve_case(with_a(core::simplify(*condition)), [&]() {
             if (sign < 0) {
-                if (log) log->add("No real roots", "", why[0]);
-                return with_kind(Kind::None, var);
+                if (!plain || ctx.options->domain != Domain::Complex) {
+                    if (log) log->add("No real roots", "", why[0]);
+                    return with_kind(Kind::None, var);
+                }
+                // over C: (-b ± i sqrt(4ac - b²)) / (2a)
+                const ExprPtr re = core::simplify(*b::div(b::neg(B->clone()), two_a->clone()));
+                const ExprPtr minus_disc = core::simplify(*b::sub(b::mul(b::mul(b::num(4), A->clone()), C->clone()),
+                                                                  b::pow(B->clone(), b::num(2))));   // 4ac - b²
+                const ExprPtr im = core::simplify(*b::div(b::sqrt(minus_disc->clone()), two_a->clone()));
+                SolutionSet out = with_kind(Kind::Finite, var);
+                for (int s : {-1, 1}) {   // real part first, as written by hand
+                    Value v;
+                    ExprPtr term = b::mul(im->clone(), b::imaginary());
+                    v.exact = s < 0 ? b::sub(re->clone(), std::move(term)) : b::add(re->clone(), std::move(term));
+                    v.numeric = v.imaginary = std::numeric_limits<double>::quiet_NaN();   // they depend on the parameters
+                    Point p;
+                    p.values[var] = std::move(v);
+                    out.points.push_back(std::move(p));
+                }
+                if (log)
+                    log->add("Complex roots", q->name + " = " + tex(*re) + " \\pm " + tex(*im) + "\\,i",
+                             "a negative discriminant: two complex conjugate roots");
+                return out;
             }
             std::vector<ExprPtr> roots = roots_for(sign);
             if (log) {
@@ -1548,6 +1573,39 @@ std::string conventional_unknown(const std::set<std::string>& symbols) {
 }
 } // namespace
 
+namespace {
+// Domain::Complex: the non-real roots found along the way become solutions, after the real ones. Done last, because
+// drop_poles and drop_undefined evaluate over the reals, where a complex value would count as undefined.
+void include_complex(SolutionSet& out, const SolveOptions& options, const core::Expression& f) {
+    if (options.domain != Domain::Complex || out.variables.size() != 1) return;
+    if (out.kind == Kind::Cases) {
+        for (auto& br : out.cases) {
+            SolutionSet answer = *br.answer;
+            include_complex(answer, options, f);
+            br.answer = std::make_shared<SolutionSet>(std::move(answer));
+        }
+        return;
+    }
+    if (!out.complex.empty() && (out.kind == Kind::Finite || out.kind == Kind::None)) {
+        for (const auto& c : out.complex) {
+            Point p;
+            p.values[out.variables[0]] = c.value();
+            out.points.push_back(std::move(p));
+        }
+        out.complex.clear();
+        out.kind = Kind::Finite;
+        return;
+    }
+    bool polynomial = true;   // only polynomial equations are solved over C; say so for the rest
+    try {
+        algebra::polynomial_coefficients(f, out.variables[0]);
+    } catch (const std::invalid_argument&) {
+        polynomial = false;
+    }
+    if (!polynomial) out.notes.push_back("complex solutions are found for polynomial equations only; this one was solved over the reals");
+}
+} // namespace
+
 SolutionSet solve(const std::string& text, const SolveOptions& options) {
     return solve(parse_equations(text, {}, options.syntax), options);
 }
@@ -1614,6 +1672,7 @@ SolutionSet solve(const std::vector<Equation>& equations, const SolveOptions& op
             out->method = identities_method(ctx, *out) + "; " + names + (parameters.size() == 1 ? " is a parameter" : " are parameters");
             drop_poles(*out, equations, ctx.var, ctx.log);
             drop_undefined(*out, equations[0], ctx.var, ctx.log);
+            include_complex(*out, options, *fs[0]);
             return *out;
         } catch (const NotHandled& e) {
             throw std::invalid_argument("can't solve for " + ctx.var + " with parameters (" + names + "): " + e.what());
@@ -1652,6 +1711,7 @@ SolutionSet solve(const std::vector<Equation>& equations, const SolveOptions& op
     SolutionSet out = one_equation(*equations[0].lhs, *equations[0].rhs, ctx);
     drop_poles(out, equations, vars[0], ctx.log);
     drop_undefined(out, equations[0], ctx.var, ctx.log);
+    include_complex(out, options, *fs[0]);
     return out;
 }
 
@@ -1683,6 +1743,8 @@ SolutionSet one_equation(const core::Expression& lhs, const core::Expression& rh
         const std::size_t k = (c.size() - 1) / 2;
         bool in_power = k > 1 && c.size() == 2 * k + 1 && c[k].sign() != 0;
         for (std::size_t i = 1; in_power && i < c.size() - 1; ++i) in_power = i == k || c[i].sign() == 0;
+        // Not when t would be complex (x^4 + x^2 + 1): factoring then finds every root, the non-real ones included.
+        if (in_power && (c[k] * c[k] - BigRational(4) * c[2 * k] * c[0]).sign() < 0) in_power = false;
         if (in_power)
             if (auto out = by_quadratic(*standard, *b::num(0), ctx)) {
                 out->method = identities_method(ctx, *out);

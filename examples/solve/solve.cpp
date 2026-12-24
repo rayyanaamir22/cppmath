@@ -8,6 +8,7 @@
 //   ./example_solve --assume "a > 0" "a^{x} = b"  only the cases where a > 0 (--assume may be repeated)
 //   ./example_solve --for a "a^{x} = 1"           choose the unknown (x, y, z or t by default)
 //   ./example_solve --steps "x^2 - 5x + 6 = 0"     show the working, step by step
+//   ./example_solve --complex "x^3 = 1"            complex solutions too: all n roots of a polynomial
 //   ./example_solve                               interactive: one problem per line, Ctrl-D to quit
 #include <iostream>
 #include <sstream>
@@ -65,6 +66,9 @@ int main(int argc, char** argv) {
             first += 1;
         } else if (flag == "--steps") {
             show_steps = true;
+            first += 1;
+        } else if (flag == "--complex") {
+            options.domain = solve::Domain::Complex;
             first += 1;
         } else if ((flag == "--assume" || flag == "--for") && first + 1 < argc) {
             (flag == "--assume" ? options.assumptions : options.variables).push_back(argv[first + 1]);

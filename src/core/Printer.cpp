@@ -263,7 +263,9 @@ std::string latex(const Expression& expr) {
                         const bool juxtapose = kids[0].number && !wrap_operand(kids[0], op, false) &&
                                                (std::isalpha(static_cast<unsigned char>(right[0])) || right[0] == '\\') &&
                                                !numeric_fraction;
-                        return Tex{left + (juxtapose ? "" : " \\cdot ") + right, &op, false, false, false};
+                        // ... and anything before the imaginary unit: 2i, \sqrt{3}i, \frac{\sqrt{3}}{2}i
+                        const bool unit = !kids[1].op && kids[1].text == "i" && !wrap_operand(kids[0], op, false);
+                        return Tex{left + (juxtapose || unit ? "" : " \\cdot ") + right, &op, false, false, false};
                     }
                     const auto it = infix_tex().find(sym);
                     return Tex{left + " " + (it != infix_tex().end() ? it->second : sym) + " " + right, &op, false, false, false};

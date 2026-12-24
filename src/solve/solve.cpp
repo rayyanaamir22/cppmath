@@ -295,7 +295,7 @@ void quadratic_formula(const BigInteger& a, const BigInteger& bb, const BigInteg
         log->add("Compute the discriminant", "\\Delta = b^{2} - 4ac = " + disc.toString(),
                  disc.sign() > 0   ? "it is positive, so there are two real roots"
                  : disc.sign() == 0 ? "it is zero, so there is one repeated real root"
-                                    : "it is negative, so there are no real roots: the two roots are complex conjugates");
+                                    : "it is negative, so there are no real roots: the polynomial is irreducible over the reals, and its two roots are complex conjugates");
         const BigInteger minus_b = -bb;
         const std::string top = (minus_b.is_zero() ? "" : minus_b.toString() + " ") + "\\pm \\sqrt{" + disc.toString() + "}";
         log->add("Substitute into the formula", var + " = \\frac{" + top + "}{" + two_a.toString() + "}");
@@ -381,7 +381,7 @@ SolutionSet rational_polynomial(const algebra::RationalPolynomial& p, const std:
     else factorization = algebra::factor_rational(p);
     const bool several = factorization.factors.size() > 1 ||
                          (factorization.factors.size() == 1 && factorization.factors[0].second > 1);
-    if (log && several) log->add("Factor", tex_eq0(*factored_expression(factorization, var)), "over the rationals");
+    if (log && several) log->add("Factor", tex_eq0(*factored_expression(factorization, var)), "into factors irreducible over the rationals");
     for (const auto& factor : factorization.factors) {
         const auto& c = factor.first.coefficients();   // integer coefficients, positive leading
         const unsigned m = factor.second;

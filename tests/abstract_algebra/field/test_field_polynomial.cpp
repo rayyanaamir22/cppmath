@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include "cppmath/abstract_algebra/field/FieldCoefficients.hpp"
 #include "cppmath/algebra/factor.hpp"
+#include "cppmath/algebra/irreducible.hpp"
 #include "cppmath/algebra/roots.hpp"
 
 using namespace cppmath::abstract_algebra::example;
@@ -183,4 +184,15 @@ TEST_CASE("factoring over FiniteField") {
     CHECK(parts[0].second == 7);
     CHECK(parts[1].first == x * x + one);
     CHECK(parts[1].second == 3);
+}
+
+TEST_CASE("Bézout's identity and coprimality over F_p") {
+    auto f = ring(7);
+    const P a = poly(f, {1, 0, 1}), b = poly(f, {3, 1});   // x² + 1 and x + 3 over F_7: 3² + 1 = 10 = 3, not 0
+    auto bz = extended_gcd(a, b);
+    CHECK(bz.s * a + bz.t * b == bz.g);
+    CHECK(bz.g.degree() == 0);
+    CHECK(coprime(a, b));
+    auto g2 = ring(2);   // over F_2, x² + 1 = (x + 1)², so it shares x + 1 with x + 1
+    CHECK_FALSE(coprime(poly(g2, {1, 0, 1}), poly(g2, {1, 1})));
 }

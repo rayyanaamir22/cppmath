@@ -37,6 +37,7 @@ How it is built: [docs/architecture/algebra.md](../../docs/architecture/algebra.
 - [x] **10. Coefficients in run-time fields:** the polynomial carries its ring.
 - [x] **11. Square-free factorisation in characteristic p:** multiplicities that p divides, through p-th roots, for rings that provide `characteristic()` and `pth_root` (F_p does).
 - [x] **12. Factoring over finite fields:** `factor`, `distinct_degree_factors` and `is_irreducible` (`algebra/factor.hpp`), by Cantor–Zassenhaus and Rabin's test. Gives the irreducible polynomials that GF(pⁿ) needs ([abstract_algebra](../abstract_algebra/plan.md) item 3).
+- [x] **15. Irreducible, prime and coprime** (#31): `is_irreducible` and `is_prime` over ℤ, ℚ, ℝ and ℂ; `coprime` and `extended_gcd` (Bézout's identity) over any exact field; `factor_over_reals` (`algebra/irreducible.hpp`).
 - [x] **14. The fundamental theorem of algebra** (#29): `complex_roots` for complex coefficients, and `factor_over_complex`, which writes p as a_n (z − r₁)^m₁ ⋯ with the multiplicities adding up to the degree (checked). `polynomial_coefficients` gives symbolic coefficients as a list.
 - [x] **13. Factoring over ℚ:** `factor_rational` and `is_irreducible_rational` (`algebra/factor_rational.hpp`), by Zassenhaus's algorithm, on [number_theory](../number_theory/plan.md)'s `BigInteger` and `BigRational`.
 

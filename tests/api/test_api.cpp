@@ -98,3 +98,14 @@ TEST_CASE("solve over C with the domain option") {
     CHECK(r.complex_latex.empty());
     CHECK_FALSE(api::run("solve", "x = 1", api::parse_options("{\"domain\": \"quaternion\"}")).ok);
 }
+
+TEST_CASE("simplify writes complex numbers as a + bi, with Euler's formula as a step") {
+    api::Response r = api::run("simplify", "e^{i\\pi} + 1");
+    CHECK(r.ok);
+    CHECK(r.answer_latex == "0");
+    REQUIRE(!r.steps.empty());
+    CHECK(r.steps[0].title == "Use Euler's formula");
+    r = api::run("simplify", "(1 + 2i)(3 - i)", api::parse_options("{\"syntax\": \"latex\"}"));
+    CHECK(r.answer_latex == "5 + 5i");
+    CHECK(api::run("simplify", "\\sin(i)").ok);   // no rectangular form: simplified as usual
+}

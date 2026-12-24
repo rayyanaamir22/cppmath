@@ -161,7 +161,12 @@ An `Interpretation<Carrier>` embeds numerals and gives operators meaning by name
 - **The imaginary unit** is the atom `i`.
   - **Sort:** like every number it has sort Real, since there is one number sort. Only `evaluate_complex` gives it a value: `evaluate_real` throws for it, which is how real-only code (the solver's numerical search, quadrature) rejects it.
   - **Branch cuts:** `evaluate_complex` treats a zero imaginary part as +0 before `sqrt`, `log`, `pow` and the inverse functions. Negation and products produce −0 freely, and on the cut along the negative reals its sign would pick the wrong side: sqrt(−4) would be −2i.
-  - **Simplify** reduces `i^n` by n mod 4, `i·i` to −1, and `x/i` to −x·i.
+  - **Simplify** reduces `i^n` by n mod 4, `i·i` to −1, and `x/i` to −x·i. It applies Euler's formula only where cos b and sin b come out exact (e^{iπ} = −1), so e^{ix} stays compact.
+  - **Rectangular form** (`Complex.hpp`): `complex_parts` splits a tree into a + b i recursively.
+    - Products expand with i² = −1, and quotients are multiplied by the conjugate.
+    - `exp` goes through Euler's formula.
+    - A power of `cos u + i sin u` goes through De Moivre's formula, recognised on the tree as written, before its parts simplify (cos(π/6) would hide the angle).
+    - Anything else holding i (sin(i), 2^i) has no rectangular form here, and `rectangular` throws.
 
 ## Consumers outside core
 

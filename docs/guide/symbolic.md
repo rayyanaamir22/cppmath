@@ -120,6 +120,21 @@ pretty(*combine_like_terms(*parser.parse("x + 2*x*y + x - y*x")));   // "2 * x +
 
 Both treat identities as always valid, so `0 * log(0)` becomes `0`. The result equals the input wherever the input is defined.
 
+**Complex numbers** (`Complex.hpp`): `rectangular(expr)` writes an expression in `i` as a + bi, taking every variable to be real.
+- It multiplies out products and divides by the conjugate.
+- It uses **Euler's formula**, e^{a+bi} = eᵃ(cos b + i sin b), and **De Moivre's formula**, (cos u + i sin u)ⁿ = cos nu + i sin nu.
+- `euler(expr)` applies Euler's formula alone, wherever it fits, and leaves the rest as it is.
+- `simplify` uses Euler's formula only where the value comes out exact, so e^{iπ} = −1.
+
+```cpp
+pretty(*rectangular(*parser.parse("(1 + 2i)(3 - i)")));          // "5 + 5 * i"
+pretty(*rectangular(*parser.parse("exp(i*x) + exp(-i*x)")));     // "2 * cos(x)"
+pretty(*euler(*parser.parse("exp(i*x)")));                       // "cos(x) + i * sin(x)"
+pretty(*simplify(*parser.parse("exp(i*pi)")));                   // "-1": Euler's identity
+```
+
+In the API, `simplify` writes any input with `i` in this form, with the formulas it used as steps.
+
 ## 6. Substituting
 
 A `Substitution` (`Substitution.hpp`) replaces variables, all at once. It never lets a binder capture a variable: it renames the bound one instead.

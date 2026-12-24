@@ -15,6 +15,7 @@
 #include "cppmath/diffeq/solve.hpp"
 #include "cppmath/core/Analysis.hpp"
 #include "cppmath/core/Builders.hpp"
+#include "cppmath/core/Complex.hpp"
 #include "cppmath/core/ComplexInterpretation.hpp"
 #include "cppmath/core/Printer.hpp"
 #include "cppmath/core/Rational.hpp"
@@ -86,6 +87,10 @@ TEST_CASE("the guide's snippets") {
     // 5. Simplifying
     CHECK(pretty(*simplify(*parser.parse("0*y + x*1 + 2/4"))) == "x + 1 / 2");
     CHECK(pretty(*combine_like_terms(*parser.parse("x + 2*x*y + x - y*x"))) == "2 * x + x * y");
+    CHECK(pretty(*rectangular(*parser.parse("(1 + 2i)(3 - i)"))) == "5 + 5 * i");
+    CHECK(pretty(*rectangular(*parser.parse("exp(i*x) + exp(-i*x)"))) == "2 * cos(x)");
+    CHECK(pretty(*euler(*parser.parse("exp(i*x)"))) == "cos(x) + i * sin(x)");
+    CHECK(pretty(*simplify(*parser.parse("exp(i*pi)"))) == "-1");
 
     // 6. Substituting
     Substitution sub;

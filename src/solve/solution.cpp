@@ -1,6 +1,8 @@
 #include "cppmath/solve/solution.hpp"
 #include "cppmath/core/Printer.hpp"
+#include "cppmath/core/Builders.hpp"
 #include "cppmath/core/Constant.hpp"
+#include "cppmath/core/Simplify.hpp"
 #include "cppmath/core/Variable.hpp"
 #include <cmath>
 #include "cppmath/utils/format.hpp"
@@ -14,7 +16,12 @@ std::string value_text(const Value& v) {
     if (v.is_exact()) return " = " + core::pretty(*v.exact);
     char buf[40];
     std::snprintf(buf, sizeof buf, "%.12g", v.numeric);   // 12 digits: what a numerical root is good for
-    return std::string(" ≈ ") + buf;
+    std::string out = std::string(" ≈ ") + buf;
+    if (v.is_complex()) {
+        std::snprintf(buf, sizeof buf, "%.12g", std::fabs(v.imaginary));
+        out += std::string(v.imaginary < 0 ? " - " : " + ") + buf + "i";
+    }
+    return out;
 }
 
 std::string join(const std::vector<std::string>& names) {
@@ -68,14 +75,19 @@ std::string SolutionSet::toString() const {
 }
 
 namespace {
-std::string latex_value(const Value& v) {
-    if (v.is_exact()) return " = " + core::latex(*v.exact);
+std::string latex_number(double x) {
     char buf[40];
-    std::snprintf(buf, sizeof buf, "%.12g", v.numeric);
+    std::snprintf(buf, sizeof buf, "%.12g", x);
     std::string number = buf;
     const std::size_t e = number.find('e');   // 1e-05 -> 1 \times 10^{-5}
     if (e != std::string::npos) number = number.substr(0, e) + " \\times 10^{" + std::to_string(std::stoi(number.substr(e + 1))) + "}";
-    return " \\approx " + number;
+    return number;
+}
+std::string latex_value(const Value& v) {
+    if (v.is_exact()) return " = " + core::latex(*v.exact);
+    std::string out = " \\approx " + latex_number(v.numeric);
+    if (v.is_complex()) out += std::string(v.imaginary < 0 ? " - " : " + ") + latex_number(std::fabs(v.imaginary)) + "i";
+    return out;
 }
 std::string latex_names(const std::vector<std::string>& names) {
     std::string out;
@@ -168,6 +180,28 @@ std::string ComplexValue::toLatex(const std::string& var) const {
     }
     if (multiplicity > 1) out += "\\ \\text{(multiplicity " + std::to_string(multiplicity) + ")}";
     return out;
+}
+
+Value ComplexValue::value() const {
+    Value v;
+    v.numeric = numeric.real();
+    v.imaginary = numeric.imag();
+    v.multiplicity = multiplicity;
+    if (is_exact()) {   // re ± im i, real part first, as written by hand: 1 - sqrt(3) * i, -2 * i, i
+        namespace b = core::build;
+        const bool negative = numeric.imag() < 0;
+        auto* c = dynamic_cast<const core::Constant*>(imag.get());
+        core::ExprPtr im = c && c->value() == 1 ? b::imaginary() : b::mul(imag->clone(), b::imaginary());
+        auto* r = dynamic_cast<const core::Constant*>(real.get());
+        if (r && r->value() == 0) {
+            if (!negative) v.exact = std::move(im);
+            else if (c) v.exact = c->value() == 1 ? b::neg(b::imaginary()) : b::mul(b::num(-c->value()), b::imaginary());
+            else v.exact = b::neg(std::move(im));
+        } else {
+            v.exact = negative ? b::sub(real->clone(), std::move(im)) : b::add(real->clone(), std::move(im));
+        }
+    }
+    return v;
 }
 
 std::string SolutionSet::complexToString() const {

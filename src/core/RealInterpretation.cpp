@@ -163,6 +163,9 @@ Interpretation<double> build_real() {
     r.define("inf", [](const Args&) { return std::numeric_limits<double>::infinity(); });
     r.define("pi", [](const Args&) { return 3.14159265358979323846; });
     r.define("e", [](const Args&) { return 2.71828182845904523536; });
+    r.define("i", [](const Args&) -> double {
+        throw std::invalid_argument("i: the imaginary unit is not a real number (evaluate it with core::evaluate_complex)");
+    });
     return r;
 }
 } // namespace

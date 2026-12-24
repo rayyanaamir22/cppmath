@@ -90,3 +90,11 @@ TEST_CASE("solve reports the non-real roots of a polynomial in LaTeX") {
     CHECK(api::run_json("solve", "x^2 + 4 = 0", "{}").find("\"complex_latex\":\"x = -2i") != std::string::npos);
     CHECK(api::run("solve", "x^2 - 1 = 0").complex_latex.empty());
 }
+
+TEST_CASE("solve over C with the domain option") {
+    const api::Response r = api::run("solve", "x^2 + 4 = 0", api::parse_options("{\"domain\": \"complex\"}"));
+    CHECK(r.ok);
+    CHECK(r.answer_latex == "x = -2i \\quad\\text{or}\\quad x = 2i");
+    CHECK(r.complex_latex.empty());
+    CHECK_FALSE(api::run("solve", "x = 1", api::parse_options("{\"domain\": \"quaternion\"}")).ok);
+}

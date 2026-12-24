@@ -33,7 +33,7 @@ How each finished item works is in the [architecture doc](../../docs/architectur
 - [x] **2. A linalg interpretation:** `linalg/interpretation.hpp` (vectors, matrices, `[[1, 2], [3, 4]]`), through `ValueObject`.
 - [x] **3. More binders:** λ, ∀, ∃, ∫, set-builder.
 - [x] **4. Conditionals:** `if`, lazy operators, short-circuiting `and`/`or`.
-- [ ] **5. Number systems (in part).** Done: `Rational`, `evaluate_exact`, exact fractions in `simplify`. Open: `Integer`/`Rational` as *sorts* (needs subsorting, so that an Integer is accepted where a Real is), arbitrary precision (with [number_theory](../number_theory/plan.md)), complex numbers.
+- [ ] **5. Number systems (in part).** Done: `Rational`, `evaluate_exact`, exact fractions in `simplify`. Complex numbers in part (#31): the imaginary unit `i`, `evaluate_complex`, and powers of i in `simplify`. Open: `Integer`/`Rational`/`Complex` as *sorts* (needs subsorting, so that an Integer is accepted where a Real is; `i` has sort Real for now), arbitrary precision (with [number_theory](../number_theory/plan.md)), and exact complex arithmetic in `simplify` ((1 + 2i)(3 − i) → 5 + 5i, which needs products expanded).
 - [ ] **6. Sets vocabulary (in part).** Done: `\`, `subset`, `cardinality`. Open: Cartesian product, which needs sets of pairs ([sets](../sets/plan.md) items 5–6).
 - [x] **7. Simplification:** `x/x`, logic and set identities, `combine_like_terms`, `pretty`. (`algebra::collect` also collects, through polynomials in one variable: see [algebra](../algebra/plan.md).)
 - [x] **8. Equality and identity:** `equals` and `hash` ignore bound names. (No benchmark asks for hash-consing.)

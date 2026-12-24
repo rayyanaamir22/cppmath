@@ -74,6 +74,13 @@ private:
         return declared == declared_.end() ? Sort::Real() : declared->second;
     }
 
+    /** Whether `name` is bound by an enclosing binder. */
+    bool in_scope(const std::string& name) const {
+        for (const auto& entry : scope_)
+            if (entry.first == name) return true;
+        return false;
+    }
+
     /** Parse an expression in which `var` is bound. */
     ExprPtr parse_in_scope(const std::string& var, const Sort& sort) {
         scope_.emplace_back(var, sort);
@@ -262,7 +269,7 @@ private:
     /** '{' IDENT 'in' expr '|' expr '}' */
     ExprPtr parse_set_builder(const Token& open_token) {
         const Token var = next();
-        if (sig_.is_reserved_word(var.text)) fail("'" + var.text + "' is a reserved word and cannot be bound", var.span);
+        if (!sig_.is_bindable(var.text)) fail("'" + var.text + "' is a reserved word and cannot be bound", var.span);
         next();  // 'in'
         std::vector<ExprPtr> operands;
         operands.push_back(parse_expr(0));
@@ -285,7 +292,7 @@ private:
         next();  // '('
         Token var = next();
         if (var.kind != TokenKind::Identifier) fail("expected the name of the bound variable", var.span);
-        if (sig_.is_reserved_word(var.text)) fail("'" + var.text + "' is a reserved word and cannot be bound", var.span);
+        if (!sig_.is_bindable(var.text)) fail("'" + var.text + "' is a reserved word and cannot be bound", var.span);
         if (peek().kind != TokenKind::Comma) fail("expected ',' after the bound variable", peek().span);
         std::vector<ExprPtr> operands;
         while (peek().kind == TokenKind::Comma) {
@@ -311,6 +318,7 @@ private:
             if (call) args.insert(args.begin(), std::make_unique<Variable>(id.text, Sort::Function()));
             return make_apply(Notation::FunctionCall, call ? "apply" : id.text, std::move(args), id.span);
         }
+        if (in_scope(id.text)) return std::make_unique<Variable>(id.text, variable_sort(id.text));   // a bound i
         if (sig_.find_atom(id.text)) return make_apply(Notation::Atom, id.text, {}, id.span);
         if (sig_.find_function(id.text) || sig_.find_binder(id.text))
             fail("'" + id.text + "' must be followed by '('", id.span);

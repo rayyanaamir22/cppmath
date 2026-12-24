@@ -93,7 +93,12 @@ The solver works over ℝ, but a polynomial of degree n has n complex roots coun
 - **Combining answers:** `unite` merges the lists of both sides, so after a substitution (u³ = 1/3 or u³ = 1/2) every non-real root of the original polynomial is there.
 - **Printing:** `complexToString` and `complexToLatex`; the API returns the LaTeX as `complex_latex`.
 
-Not yet: complex roots as solutions. That needs an imaginary unit in core, and evaluation over ℂ.
+**Over ℂ** (`SolveOptions::domain = Domain::Complex`), `include_complex` turns the list into solutions at the very end, after the real roots.
+- **Why last:** `drop_poles` and `drop_undefined` evaluate over ℝ, where a complex value would look undefined and be dropped.
+- **The value:** `ComplexValue::value()` writes it re ± im·i with the real part first (`1 - 2 * i`, `-2 * i`), using core's atom `i`. Its parts are in `numeric` and `imaginary`.
+- **Symbolic quadratics:** the negative-discriminant case gives (−b ± i√(4ac − b²))/(2a) instead of no solution.
+- **Substitutions:** a substituted quadratic whose t-roots would be complex (x⁴ + x² + 1) is factored instead, so its roots aren't lost. A repeated t-root repeats the solutions it leads to.
+- **Other equations** (eˣ = −1) are still solved over ℝ, with a note: complex logarithms and inverse functions are not in the identities yet.
 
 ## Poles
 

@@ -89,6 +89,30 @@ ExprPtr inner(const Apply* neg_node) { return neg_node->args()[0]->clone(); }
 
 ExprPtr keep(const Operator& op, std::vector<ExprPtr> k) { return std::make_unique<Apply>(op, std::move(k)); }
 
+// The imaginary unit's powers repeat with period 4: i^n is 1, i, -1, -i as n mod 4 is 0, 1, 2, 3.
+ExprPtr power_of_i(long long n) {
+    switch (((n % 4) + 4) % 4) {
+        case 0: return number(1);
+        case 1: return build::imaginary();
+        case 2: return number(-1);
+        default: return build::neg(build::imaginary());
+    }
+}
+
+// x if e is i·x or x·i, with `alone` set when e is i itself; nullptr if i isn't a factor at the top.
+const Expression* times_i(const Expression& e, bool& alone) {
+    alone = false;
+    if (as_op(e, "i")) {
+        alone = true;
+        return &e;
+    }
+    if (auto* m = as_op(e, "mul")) {
+        if (as_op(*m->args()[1], "i")) return m->args()[0].get();
+        if (as_op(*m->args()[0], "i")) return m->args()[1].get();
+    }
+    return nullptr;
+}
+
 // Replace op(k) by the number v, unless v is not finite (then the expression stays as written).
 ExprPtr fold_to(double v, const Operator& op, std::vector<ExprPtr> k) {
     return std::isfinite(v) ? number(v) : keep(op, std::move(k));
@@ -360,6 +384,15 @@ ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k) {
         if (lb && b == -1) return make1("neg", std::move(k[0]));
         auto* na = as_op(*k[0], "neg");
         auto* nb = as_op(*k[1], "neg");
+        bool ia = false, ib = false;                                                            // (x i)(y i) = -(x y)
+        const Expression* xa = times_i(*k[0], ia);
+        const Expression* xb = times_i(*k[1], ib);
+        if (xa && xb) {
+            if (ia && ib) return number(-1);
+            if (ia) return make1("neg", xb->clone());
+            if (ib) return make1("neg", xa->clone());
+            return make1("neg", make2("mul", xa->clone(), xb->clone()));
+        }
         if (na && nb) return make2("mul", inner(na), inner(nb));                               // (-x)(-y) = xy
         if (na) return make1("neg", make2("mul", inner(na), std::move(k[1])));                 // (-x)y = -(xy)
         if (nb) return make1("neg", make2("mul", std::move(k[0]), inner(nb)));
@@ -369,6 +402,7 @@ ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k) {
         if (lb && b == -1) return make1("neg", std::move(k[0]));
         if (la && a == 0 && !(lb && b == 0)) return number(0);                           // 0 / x = 0
         if (!la && k[0]->equals(*k[1])) return number(1);                                      // x / x = 1
+        if (as_op(*k[1], "i")) return make1("neg", make2("mul", std::move(k[0]), build::imaginary()));   // x / i = -x i
         if (auto* d = as_op(*k[1], "div"))                                                    // a / (1 / b) = a b
             if (double one; literal_value(*d->args()[0], one) && one == 1)
                 return simplify(*build::mul(std::move(k[0]), d->args()[1]->clone()));
@@ -387,6 +421,13 @@ ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k) {
         if (ExprPtr exact = exact_power(*k[0], *k[1])) return exact;                          // 4^(3/2) = 8
         if (lb && b == 2)
             if (auto* r = as_op(*k[0], "sqrt")) return inner(r);                               // sqrt(u)^2 = u
+        if (lb && b == std::floor(b) && std::fabs(b) <= 1e15 && as_op(*k[0], "i"))            // i^2 = -1, i^3 = -i, ...
+            return power_of_i(static_cast<long long>(b));
+        if (as_op(*k[0], "i"))                                                                  // i^(-n): a neg literal
+            if (auto* m = as_op(*k[1], "neg"); m && dynamic_cast<const Constant*>(m->args()[0].get())) {
+                const double v = static_cast<const Constant&>(*m->args()[0]).value();
+                if (v == std::floor(v) && v <= 1e15) return power_of_i(-static_cast<long long>(v));
+            }
         if (lb && b >= 1 && b <= 64 && b == std::floor(b))
             if (auto* m = as_op(*k[0], "neg")) {                                                // (-u)^2 = u^2, (-u)^3 = -(u^3)
                 ExprPtr power = make2("pow", inner(m), std::move(k[1]));
@@ -403,6 +444,8 @@ ExprPtr simplify_apply(const Operator& op, std::vector<ExprPtr> k) {
         return power;                                                           // exp(2 log(u)) = u^2, exp(-log(u)) = 1 / u
     } else if (n == "exp" && la && a == 1) {
         return build::euler();                                                  // exp(1) = e
+    } else if (n == "abs" && as_op(*k[0], "i")) {
+        return number(1);                                                       // |i| = 1
     } else if (n == "abs" && (as_op(*k[0], "e") || as_op(*k[0], "pi") || as_op(*k[0], "exp") || as_op(*k[0], "abs"))) {
         return std::move(k[0]);                                                 // |u| = u where u is never negative
     } else if (n == "asin" || n == "acos" || n == "atan") {

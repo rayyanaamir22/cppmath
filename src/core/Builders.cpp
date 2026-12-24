@@ -32,7 +32,7 @@ ExprPtr num(double v) {
 
 namespace {
 ExprPtr make_bind(const char* op_name, const std::string& variable, std::vector<ExprPtr> operands) {
-    if (Signature::standard().is_reserved_word(variable))
+    if (!Signature::standard().is_bindable(variable))
         throw std::invalid_argument("'" + variable + "' is a reserved word and cannot be bound");
     return std::make_unique<Bind>(Signature::standard().get(op_name), variable, std::move(operands));
 }
@@ -68,19 +68,21 @@ ExprPtr make_overloaded(const char* symbol, ExprPtr a, ExprPtr b) {
 } // namespace
 
 ExprPtr var(const std::string& name) {
-    // A reserved word would print as itself but parse as the constant/function/binder.
-    if (Signature::standard().is_reserved_word(name))
+    // A reserved word would print as itself but parse as the constant/function/binder. A name a binder may bind (i)
+    // is allowed, for the bound variable in a body; free, it reads back as the constant.
+    if (!Signature::standard().is_bindable(name))
         throw std::invalid_argument("var: '" + name + "' is a reserved word");
     return std::make_unique<Variable>(name);
 }
 
 ExprPtr var(const std::string& name, Sort sort) {
-    if (Signature::standard().is_reserved_word(name))
+    if (!Signature::standard().is_bindable(name))
         throw std::invalid_argument("var: '" + name + "' is a reserved word");
     return std::make_unique<Variable>(name, std::move(sort));
 }
 
 ExprPtr pi() { return std::make_unique<Apply>(Signature::standard().get("pi"), std::vector<ExprPtr>()); }
+ExprPtr imaginary() { return std::make_unique<Apply>(Signature::standard().get("i"), std::vector<ExprPtr>()); }
 ExprPtr euler() { return std::make_unique<Apply>(Signature::standard().get("e"), std::vector<ExprPtr>()); }
 
 namespace {

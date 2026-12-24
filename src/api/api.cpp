@@ -94,6 +94,9 @@ Response solve_operation(const std::string& input, const Options& options, core:
     o.syntax = latex ? solve::Syntax::Latex : solve::Syntax::Plain;
     if (!options.var.empty()) o.variables = {options.var};
     o.assumptions = options.assumptions;
+    if (options.domain == "complex") o.domain = solve::Domain::Complex;
+    else if (!options.domain.empty() && options.domain != "real")
+        throw std::invalid_argument("domain must be real or complex, not " + options.domain);
     o.steps = &log;
     const auto equations = solve::parse_equations(input, {}, o.syntax);
     for (const auto& e : equations) r.input_latex += (r.input_latex.empty() ? "" : " \\\\ ") + e.toLatex();

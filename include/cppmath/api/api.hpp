@@ -30,6 +30,7 @@ struct Options {
     std::string upper;                     ///< integral: the upper bound
     unsigned order = 5;                    ///< taylor: the degree
     std::vector<std::string> assumptions;  ///< solve: conditions on parameters, e.g. `a > 0`
+    std::string domain;                    ///< solve: `real` (the default) or `complex`, for all n roots of a polynomial
     /// How to read every text: `latex`, `plain`, or `auto` (the default), which takes text for LaTeX only if it has a
     /// command or a braced script. A front end that sends LaTeX should say so: `ax + b` is a·x + b in LaTeX, and the
     /// variable `ax` plus b in the plain syntax.

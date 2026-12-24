@@ -156,3 +156,18 @@ TEST_CASE("round trip: latex() reads back as the same tree, on random expression
         if (back) CHECK(back->equals(*e));
     }
 }
+
+TEST_CASE("the imaginary unit in both syntaxes") {
+    CHECK(P("3 + 2i")->toString() == "(3 + (2 * i))");
+    CHECK(L("3 + 2i")->equals(*P("3 + 2*i")));
+    CHECK(L("3 + 2\\mathrm{i}")->equals(*P("3 + 2*i")));
+    CHECK(latex(*P("3 + 2*i")) == "3 + 2i");
+    CHECK(latex(*P("i ^ 2")) == "i^{2}");
+    // a sum indexed by i still sums over i
+    CHECK(L("\\sum_{i=1}^{n} i^2")->equals(*P("sum(i, 1, n, i^2)")));
+    CHECK(L("\\sum_{i=1}^{3} i \\cdot x")->equals(*P("sum(j, 1, 3, j * x)")));
+    // a sum over i whose body holds the constant i reads back as written
+    const auto e = P("sum(k, 1, 3, k * i)");
+    CHECK(P(e->toString())->equals(*e));
+    CHECK(L(latex(*e))->equals(*e));
+}

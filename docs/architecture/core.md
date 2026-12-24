@@ -151,12 +151,17 @@ An `Interpretation<Carrier>` embeds numerals and gives operators meaning by name
 |---|---|---|
 | `evaluate_real` | `double` | arithmetic, functions, `sum prod integral` (numerical), `!` |
 | `evaluate_exact` | `Rational` (64-bit; overflow throws) | `+ - * / ^` (integer exponents), `abs`, `!`, `sum`, `prod` |
+| `evaluate_complex` | `std::complex<double>` | arithmetic and functions at their principal values, `i`, `sum prod`, `!` |
 | `evaluate_value` | `Value` | the whole standard vocabulary |
 
 - **`Value`** is a checked union of Real, Bool, Set, and `ValueObject`, the base class through which other modules add sorts without core knowing them.
 - **`forall`/`exists`** need a set whose elements can be listed. A set-builder over an infinite set is a lazily tested `sets::PredicateSet`.
 - **`=` on sets** is structural: `{1} = [1, 1]` is false. `subset`, `\` and `cardinality` are set-theoretic.
 - **`Function`** pairs a rule with optional domain and codomain sets, and checks both when called.
+- **The imaginary unit** is the atom `i`.
+  - **Sort:** like every number it has sort Real, since there is one number sort. Only `evaluate_complex` gives it a value: `evaluate_real` throws for it, which is how real-only code (the solver's numerical search, quadrature) rejects it.
+  - **Branch cuts:** `evaluate_complex` treats a zero imaginary part as +0 before `sqrt`, `log`, `pow` and the inverse functions. Negation and products produce −0 freely, and on the cut along the negative reals its sign would pick the wrong side: sqrt(−4) would be −2i.
+  - **Simplify** reduces `i^n` by n mod 4, `i·i` to −1, and `x/i` to −x·i.
 
 ## Consumers outside core
 
@@ -193,6 +198,7 @@ An `Interpretation<Carrier>` embeds numerals and gives operators meaning by name
 | Interpretations keyed by name, not `Operator*` | they work across signatures that share names |
 | No identity element in `Operator::Properties` | an identity is a value in a carrier, not syntax |
 | `π`, `∅`, ... are nullary `Apply`s | no extra node kind |
+| `i` is a constant that binders may bind | `2 + 3i` reads as written, while sums indexed by i (`sum(i, 1, n, i^2)`, `\sum_{i=1}^{n}`) keep working. `Signature::allow_binding` marks it, and inside the body the parsers read `i` as the bound variable. A binder over `i` whose body also holds the constant is renamed when built (`sum(i_1, 1, 3, i_1 * i)`), so the printed text reads back as the same tree. |
 | `Function` has one parameter; λ is Real → Real | sets contain reals only; more needs function sorts (roadmap) |
 | Overloads are resolved bottom-up, without inference | every argument's sort is known when a node is built |
 | No `Expression::children()` | `args()`, `operands()`, `fold` and `transform` cover every use |

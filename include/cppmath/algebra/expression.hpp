@@ -64,6 +64,16 @@ core::ExprPtr to_expression(const Polynomial<number_theory::BigRational>& p, con
 core::ExprPtr collect(const core::Expression& expr, const std::string& var);
 
 /**
+ * @brief The coefficients of `expr` as a polynomial in `var`, lowest degree first: `a x^2 + b x + c` gives c, b, a.
+ *
+ * The coefficients are expressions free of `var` and may hold other symbols, as in `collect`; each is tidied with
+ * `core::simplify`. A coefficient that is zero in disguise (`a b - b a`) is kept as written, so the last one is
+ * nonzero only as far as `simplify` can tell. The zero polynomial has no coefficients.
+ * @throws std::invalid_argument if `expr` is not a polynomial in `var` (as for `from_expression`).
+ */
+std::vector<core::ExprPtr> polynomial_coefficients(const core::Expression& expr, const std::string& var);
+
+/**
  * @brief The exact rational value of an expression without variables: `1/3 + 0.5` is 5/6.
  *
  * Numerals are read as the decimals they are written as (0.1 is 1/10, not the nearest double), and the operations are

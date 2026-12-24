@@ -26,6 +26,7 @@
 #include <cmath>
 #include <functional>
 #include <limits>
+#include <numeric>
 #include <optional>
 #include <set>
 #include <stdexcept>
@@ -51,6 +52,11 @@ ExprPtr shown_polynomial(const algebra::RationalPolynomial& p, const std::string
     return algebra::to_expression(negative ? p * algebra::RationalPolynomial({BigRational(-1)}) : p, var);
 }
 std::string tex_eq0(const core::Expression& f) { return tex_eq(f, *b::num(0)); }
+
+bool is_one_literal(const core::Expression& e) {
+    auto* c = dynamic_cast<const core::Constant*>(&e);
+    return c && c->value() == 1;
+}
 
 std::string capitalized(std::string s) {
     if (!s.empty() && s[0] >= 'a' && s[0] <= 'z') s[0] = static_cast<char>(s[0] - 'a' + 'A');
@@ -246,11 +252,133 @@ ExprPtr factored_expression(const algebra::RationalFactorization& f, const std::
     return out ? std::move(out) : rational(f.unit);
 }
 
+// p scaled to integer coefficients with no common factor and a positive leading coefficient.
+algebra::RationalPolynomial primitive(const algebra::RationalPolynomial& p) {
+    BigInteger denominators(1), common(0);
+    for (const auto& k : p.coefficients()) denominators = denominators / gcd(denominators, k.denominator()) * k.denominator();
+    std::vector<BigRational> c;
+    for (const auto& k : p.coefficients()) {
+        c.push_back(k * BigRational(denominators));
+        common = gcd(common, c.back().numerator());
+    }
+    const BigRational scale(p.coefficients().back().sign() < 0 ? -common : common);
+    for (auto& k : c) k = k / scale;
+    return algebra::RationalPolynomial(std::move(c));
+}
+
+// k sqrt(d) / q as an expression, with k / q in lowest terms: 2 sqrt(3) / 4 is sqrt(3) / 2.
+ExprPtr surd_over(const BigInteger& k, const BigInteger& d, const BigInteger& q) {
+    if (d == BigInteger(1)) return rational(BigRational(k, q));
+    const BigInteger g = gcd(k, q);
+    const BigInteger top = k / g, bottom = q / g;
+    ExprPtr root = b::sqrt(natural(d));
+    ExprPtr num = top == BigInteger(1) ? std::move(root) : b::mul(natural(top), std::move(root));
+    return bottom == BigInteger(1) ? std::move(num) : b::div(std::move(num), natural(bottom));
+}
+
+// re ± im i as LaTeX, for the steps.
+std::string tex_complex(const core::Expression& re, const core::Expression& im, const char* sign) {
+    const std::string i = is_one_literal(im) ? "i" : dynamic_cast<const core::Constant*>(&im) ? tex(im) + "i" : tex(im) + "\\,i";
+    if (auto* c = dynamic_cast<const core::Constant*>(&re); c && c->value() == 0) return std::string(sign) + " " + i;
+    return tex(re) + " " + sign + " " + i;
+}
+
+// The roots of a x² + b x + c (integers, a > 0) by the quadratic formula, each repeated m times, with the steps.
+// Real roots go in `values`; when the discriminant is negative, the two complex conjugate roots go in `complex`.
+void quadratic_formula(const BigInteger& a, const BigInteger& bb, const BigInteger& cc, const std::string& var, unsigned m,
+                       std::vector<Value>& values, std::vector<ComplexValue>& complex, StepLog* log) {
+    const BigInteger disc = bb * bb - BigInteger(4) * a * cc;
+    const BigInteger two_a = BigInteger(2) * a;
+    if (log) {
+        log->add("Use the quadratic formula", var + " = \\frac{-b \\pm \\sqrt{b^{2} - 4ac}}{2a}",
+                 "with $a = " + a.toString() + "$, $b = " + bb.toString() + "$, $c = " + cc.toString() + "$");
+        log->add("Compute the discriminant", "\\Delta = b^{2} - 4ac = " + disc.toString(),
+                 disc.sign() > 0   ? "it is positive, so there are two real roots"
+                 : disc.sign() == 0 ? "it is zero, so there is one repeated real root"
+                                    : "it is negative, so there are no real roots: the two roots are complex conjugates");
+        const BigInteger minus_b = -bb;
+        const std::string top = (minus_b.is_zero() ? "" : minus_b.toString() + " ") + "\\pm \\sqrt{" + disc.toString() + "}";
+        log->add("Substitute into the formula", var + " = \\frac{" + top + "}{" + two_a.toString() + "}");
+    }
+    const std::size_t first = values.size();
+    if (disc.sign() == 0) {
+        values.push_back(exact_value(rational(BigRational(-bb, two_a)), 2 * m));
+    } else if (disc.sign() > 0) {
+        const auto kd = square_part(disc);   // sqrt(Δ) = k sqrt(d)
+        if (kd.second == BigInteger(1)) {     // a perfect square: rational roots
+            for (int sign : {-1, 1})
+                values.push_back(exact_value(rational(BigRational(-bb + (sign < 0 ? -kd.first : kd.first), two_a)), m));
+        } else {
+            const BigInteger g = gcd(gcd(bb, kd.first), two_a);
+            const BigInteger minus_b = -bb / g, k = kd.first / g, denominator = two_a / g;
+            for (int sign : {-1, 1}) {
+                ExprPtr root_d = b::sqrt(natural(kd.second));
+                ExprPtr surd = k == BigInteger(1) ? std::move(root_d) : b::mul(natural(k), std::move(root_d));
+                ExprPtr numerator = minus_b.is_zero()
+                                        ? (sign < 0 ? b::neg(std::move(surd)) : std::move(surd))
+                                        : (sign < 0 ? b::sub(integer(minus_b), std::move(surd)) : b::add(integer(minus_b), std::move(surd)));
+                ExprPtr root = denominator == BigInteger(1) ? std::move(numerator) : b::div(std::move(numerator), natural(denominator));
+                values.push_back(exact_value(std::move(root), m));
+            }
+        }
+    } else {   // (-b ± i sqrt(-Δ)) / (2a)
+        const auto kd = square_part(-disc);
+        const ExprPtr re = rational(BigRational(-bb, two_a));
+        const ExprPtr im = surd_over(kd.first, kd.second, two_a);
+        const double r = core::evaluate_real(*re), i = core::evaluate_real(*im);
+        complex.push_back({ExprRef(re->clone()), ExprRef(im->clone()), {r, -i}, m});
+        complex.push_back({ExprRef(re->clone()), ExprRef(im->clone()), {r, i}, m});
+        if (log) log->add("Simplify", var + " = " + tex_complex(*re, *im, "\\pm"), "$i = \\sqrt{-1}$; these are not real");
+        return;
+    }
+    if (log) {
+        std::vector<std::pair<ExprPtr, double>> shown;
+        for (std::size_t i = first; i < values.size(); ++i) shown.emplace_back(values[i].exact->clone(), 0);
+        log->add("Simplify", tex_values(var, shown));
+    }
+}
+
+// The non-real roots of an irreducible factor without a root formula, numerically.
+void add_non_real(const algebra::RationalPolynomial& factor, unsigned m, std::vector<ComplexValue>& complex) {
+    std::vector<double> d;
+    for (const auto& k : factor.coefficients()) d.push_back(k.to_double());
+    try {
+        for (const auto& r : algebra::complex_roots(algebra::Polynomial<double>(d)))
+            if (r.value.imag() != 0) complex.push_back({nullptr, nullptr, r.value, r.multiplicity * m});
+    } catch (const std::invalid_argument&) {   // too wide a range for a double: leave them out
+    }
+}
+
+// The fundamental theorem of algebra: a polynomial of degree n has n complex roots, counted with multiplicity. The
+// non-real ones are kept in the answer (not as solutions, which are real), and a step accounts for all n.
+void count_roots(SolutionSet& out, std::vector<ComplexValue> complex, std::size_t degree, StepLog* log) {
+    if (complex.empty()) return;
+    std::stable_sort(complex.begin(), complex.end(), [](const ComplexValue& a, const ComplexValue& c) {
+        return a.numeric.real() != c.numeric.real() ? a.numeric.real() < c.numeric.real() : a.numeric.imag() < c.numeric.imag();
+    });
+    out.complex = std::move(complex);
+    std::size_t real = 0, non_real = 0;
+    for (const auto& p : out.points) real += p.values.begin()->second.multiplicity;
+    for (const auto& c : out.complex) non_real += c.multiplicity;
+    if (!log || degree < 3) return;   // a quadratic's two roots are already in its steps
+    const auto count = [](std::size_t n, const char* what) { return std::to_string(n) + " " + what + (n == 1 ? " root" : " roots"); };
+    log->add("Count the roots", out.complexToLatex(),
+             "by the fundamental theorem of algebra, a polynomial of degree " + std::to_string(degree) + " has " +
+                 std::to_string(degree) + " complex roots counted with multiplicity: here " + count(real, "real") + " and " +
+                 count(non_real, "non-real") + ", which are these");
+}
+
 SolutionSet rational_polynomial(const algebra::RationalPolynomial& p, const std::string& var, StepLog* log = nullptr) {
     std::vector<Value> values;
+    std::vector<ComplexValue> complex;
     std::vector<std::string> notes;
     bool numeric = false;
-    const algebra::RationalFactorization factorization = algebra::factor_rational(p);
+    // A quadratic goes straight to the formula, whether or not it factors; higher degrees are factored first, and so
+    // are pure squares.
+    algebra::RationalFactorization factorization;
+    const bool formula = p.degree() == 2 && p.coefficients()[1].sign() != 0;   // x² = 2 is a pure power: take the root
+    if (formula) factorization.factors.emplace_back(primitive(p), 1);
+    else factorization = algebra::factor_rational(p);
     const bool several = factorization.factors.size() > 1 ||
                          (factorization.factors.size() == 1 && factorization.factors[0].second > 1);
     if (log && several) log->add("Factor", tex_eq0(*factored_expression(factorization, var)), "over the rationals");
@@ -266,43 +394,15 @@ SolutionSet rational_polynomial(const algebra::RationalPolynomial& p, const std:
             values.push_back(exact_value(rational(-c[0] / c[1]), m));
             if (log) log->add("Isolate $" + var + "$", tex_eq(*b::var(var), *values.back().exact));
         } else if (factor.first.degree() == 2) {   // a x² + b x + c: (-b ± sqrt(Δ)) / (2a)
-            const BigInteger a = c[2].numerator(), bb = c[1].numerator(), cc = c[0].numerator();
-            const BigInteger disc = bb * bb - BigInteger(4) * a * cc;
-            if (log) {
-                log->add("Use the quadratic formula",
-                         var + " = \\frac{-b \\pm \\sqrt{b^{2} - 4ac}}{2a}",
-                         "with $a = " + a.toString() + "$, $b = " + bb.toString() + "$, $c = " + cc.toString() + "$");
-                log->add("Compute the discriminant", "b^{2} - 4ac = " + disc.toString(),
-                         disc.sign() < 0 ? "it is negative, so there are no real roots" : "");
-            }
-            if (disc.sign() < 0) {
-                notes.push_back("the factor " + polynomial_text(factor.first, var) + " has only complex roots");
-                continue;
-            }
-            const auto kd = square_part(disc);   // sqrt(Δ) = k sqrt(d); d isn't a square, or the factor would split
-            const BigInteger g = gcd(gcd(bb, kd.first), BigInteger(2) * a);
-            const BigInteger minus_b = -bb / g, k = kd.first / g, denominator = BigInteger(2) * a / g;
-            for (int sign : {-1, 1}) {
-                ExprPtr root_d = b::sqrt(natural(kd.second));
-                ExprPtr surd = k == BigInteger(1) ? std::move(root_d) : b::mul(natural(k), std::move(root_d));
-                ExprPtr numerator = minus_b.is_zero()
-                                        ? (sign < 0 ? b::neg(std::move(surd)) : std::move(surd))
-                                        : (sign < 0 ? b::sub(integer(minus_b), std::move(surd)) : b::add(integer(minus_b), std::move(surd)));
-                ExprPtr root = denominator == BigInteger(1) ? std::move(numerator) : b::div(std::move(numerator), natural(denominator));
-                values.push_back(exact_value(std::move(root), m));
-            }
-            if (log) {
-                std::vector<std::pair<ExprPtr, double>> shown;
-                for (std::size_t i = first_value; i < values.size(); ++i) shown.emplace_back(values[i].exact->clone(), 0);
-                log->add("Simplify", tex_values(var, shown));
-            }
+            quadratic_formula(c[2].numerator(), c[1].numerator(), c[0].numerator(), var, m, values, complex, log);
         } else if (std::all_of(c.begin() + 1, c.end() - 1, [](const BigRational& k) { return k.sign() == 0; })) {
             // a x^n + c, a pure power: x^n = -c/a, so the real roots are ±|c/a|^(1/n)
             const BigRational q = -c.front() / c.back();
             const std::ptrdiff_t n = factor.first.degree();
             if (log) log->add("Isolate the power", tex_eq(*b::pow(b::var(var), b::num(static_cast<double>(n))), *rational(q)));
+            add_non_real(factor.first, m, complex);
             if (q.sign() < 0 && n % 2 == 0) {
-                notes.push_back("the factor " + polynomial_text(factor.first, var) + " has only complex roots");
+                if (log) log->add("No real root", "", "an even power is never negative");
                 continue;
             }
             const ExprPtr root = b::pow(rational(q.sign() < 0 ? -q : q), b::div(b::num(1), b::num(static_cast<double>(n))));
@@ -315,6 +415,7 @@ SolutionSet rational_polynomial(const algebra::RationalPolynomial& p, const std:
             }
         } else {   // no root formula used: numerical roots of this factor, which has no repeated roots
             numeric = true;
+            add_non_real(factor.first, m, complex);
             std::vector<double> d;
             for (const auto& k : c) d.push_back(k.to_double());
             const auto roots = algebra::real_roots(algebra::Polynomial<double>(d));
@@ -329,9 +430,11 @@ SolutionSet rational_polynomial(const algebra::RationalPolynomial& p, const std:
                             " of degree " + std::to_string(factor.first.degree()) + " was solved numerically");
         }
     }
-    SolutionSet out = one_variable(var, std::move(values), numeric ? "factored over Q; exact where degree <= 2"
-                                                                    : "exact: factored over Q");
+    SolutionSet out = one_variable(var, std::move(values), formula ? "exact: the quadratic formula"
+                                                           : numeric ? "factored over Q; exact where degree <= 2"
+                                                                     : "exact: factored over Q");
     out.notes = std::move(notes);
+    count_roots(out, std::move(complex), static_cast<std::size_t>(p.degree()), log);
     return out;
 }
 
@@ -711,8 +814,25 @@ ExprPtr as_condition(const SolutionSet& s, const std::string& var) {
     return out ? std::move(out) : b::boolean(false);
 }
 
-// Either answer: the union of two one-variable solution sets.
+SolutionSet unite_solutions(const SolutionSet& a, const SolutionSet& c, const std::string& var);
+
+// Either answer: the union of two one-variable solution sets, with the non-real roots of both (u³ = 1/3 or u³ = 1/2).
 SolutionSet unite(const SolutionSet& a, const SolutionSet& c, const std::string& var) {
+    SolutionSet out = unite_solutions(a, c, var);
+    std::vector<ComplexValue> complex = a.complex;
+    for (const auto& z : c.complex) {
+        bool seen = false;
+        for (const auto& w : complex) seen = seen || std::abs(z.numeric - w.numeric) <= 1e-9 * (1 + std::abs(w.numeric));
+        if (!seen) complex.push_back(z);
+    }
+    std::stable_sort(complex.begin(), complex.end(), [](const ComplexValue& p, const ComplexValue& q) {
+        return p.numeric.real() != q.numeric.real() ? p.numeric.real() < q.numeric.real() : p.numeric.imag() < q.numeric.imag();
+    });
+    out.complex = std::move(complex);
+    return out;
+}
+
+SolutionSet unite_solutions(const SolutionSet& a, const SolutionSet& c, const std::string& var) {
     if (a.kind == Kind::None) return c;
     if (c.kind == Kind::None) return a;
     if (a.kind == Kind::Cases || c.kind == Kind::Cases) {   // distribute over the cases of one side
@@ -979,6 +1099,316 @@ std::optional<SolutionSet> try_rules(const core::Expression& lhs, const core::Ex
     return std::nullopt;
 }
 
+// ---- the quadratic formula, in the unknown or in part of it -----------------------------------------------------
+//
+// a g² + b g + c = 0, with a, b, c free of the unknown and a ≠ 0, where g is the unknown, a power of it (u³), or a
+// function of it (e^x, sin x, 2^x). Solve for g by the formula, with cases on a and on the discriminant when they
+// are symbolic, then solve g = each root.
+
+struct Quadratic {
+    ExprPtr inner;     // g
+    std::string name;  // what stands for g in the steps: the unknown itself, or a new letter
+    ExprPtr a, b, c;   // the coefficients
+};
+
+const core::Apply* as_apply(const core::Expression& e, const char* op) {
+    auto* a = dynamic_cast<const core::Apply*>(&e);
+    return a && a->op().name() == op ? a : nullptr;
+}
+
+// A positive integer literal's value, or 0.
+long long positive_integer(const core::Expression& e) {
+    auto* c = dynamic_cast<const core::Constant*>(&e);
+    if (!c || c->value() < 1 || c->value() > 1000 || c->value() != std::floor(c->value())) return 0;
+    return static_cast<long long>(c->value());
+}
+
+// exp(n u) as exp(u)^n and a^(n u) as (a^u)^n for integers n ≥ 2, so that e^{2x} shows itself as (e^x)².
+ExprPtr split_powers(const core::Expression& e, const std::string& var) {
+    auto* a = dynamic_cast<const core::Apply*>(&e);
+    if (!a || !core::contains_variable(e, var)) return e.clone();
+    std::vector<ExprPtr> args;
+    for (const auto& k : a->args()) args.push_back(split_powers(*k, var));
+    // 4^u as (2^u)^2: an integer base that is a perfect power, so that 4^x - 3 * 2^x + 2 is a quadratic in 2^x.
+    if (a->op().name() == "pow" && core::contains_variable(*args[1], var))
+        if (const long long base = positive_integer(*args[0]); base >= 4) {
+            for (long long root = 2; root * root <= base; ++root) {
+                long long power = root, n = 1;
+                while (power < base) {
+                    power *= root;
+                    ++n;
+                }
+                if (power == base)
+                    return b::pow(split_powers(*b::pow(b::num(static_cast<double>(root)), args[1]->clone()), var),
+                                  b::num(static_cast<double>(n)));
+            }
+        }
+    const core::Expression& exponent = a->op().name() == "exp" ? *args[0] : a->op().name() == "pow" ? *args[1] : e;
+    if (&exponent != &e && core::contains_variable(exponent, var) &&
+        (a->op().name() == "exp" || !core::contains_variable(*args[0], var))) {
+        if (auto* m = as_apply(exponent, "mul"); m && m->args().size() == 2) {
+            for (int side = 0; side < 2; ++side) {
+                const long long n = positive_integer(*m->args()[side]);
+                if (n < 2) continue;
+                ExprPtr rest = m->args()[1 - side]->clone();
+                ExprPtr base = a->op().name() == "exp" ? b::exp(std::move(rest)) : b::pow(args[0]->clone(), std::move(rest));
+                return b::pow(std::move(base), b::num(static_cast<double>(n)));
+            }
+        }
+    }
+    return std::make_unique<core::Apply>(a->op(), std::move(args));
+}
+
+void add_candidate(const core::Expression& e, std::vector<ExprPtr>& out) {
+    for (const auto& c : out)
+        if (c->equals(e)) return;
+    out.push_back(e.clone());
+}
+
+// What the equation might be quadratic in: the functions of the unknown it contains (sin x, e^x, 2^x, ln x).
+void function_candidates(const core::Expression& e, const std::string& var, std::vector<ExprPtr>& out) {
+    if (!core::contains_variable(e, var)) return;
+    auto* a = dynamic_cast<const core::Apply*>(&e);
+    if (!a) return;
+    const std::string& op = a->op().name();
+    if (op == "add" || op == "sub" || op == "mul" || op == "div" || op == "neg") {
+        for (const auto& k : a->args()) function_candidates(*k, var, out);
+        return;
+    }
+    if (op == "pow" && !core::contains_variable(*a->args()[1], var)) {
+        function_candidates(*a->args()[0], var, out);
+        return;
+    }
+    // Square roots are left to the radical method (isolate and square), which writes x = (3 + sqrt(5)) / 2 where the
+    // substitution t = sqrt(x) would give ((1 + sqrt(5)) / 2)^2.
+    if (op == "sqrt") return;
+    add_candidate(e, out);
+}
+
+// The gcd of the exponents of the unknown: 3 in u^6 - 3 u^3 + 2, so that it is a quadratic in u^3.
+long long exponent_gcd(const core::Expression& e, const std::string& var) {
+    if (auto* v = dynamic_cast<const core::Variable*>(&e)) return v->name() == var ? 1 : 0;
+    auto* a = dynamic_cast<const core::Apply*>(&e);
+    if (!a) return 0;
+    if (a->op().name() == "pow") {
+        auto* v = dynamic_cast<const core::Variable*>(a->args()[0].get());
+        const long long n = positive_integer(*a->args()[1]);
+        if (v && v->name() == var && n > 0) return n;
+    }
+    long long g = 0;
+    for (const auto& k : a->args()) {
+        const long long h = exponent_gcd(*k, var);
+        g = std::gcd(g, h);
+    }
+    return g;
+}
+
+// e with g replaced by the variable t, and u^(n k) by t^n when g = u^k.
+ExprPtr in_terms_of(const core::Expression& e, const core::Expression& g, const std::string& t) {
+    if (e.equals(g)) return b::var(t);
+    const core::Apply* power = as_apply(g, "pow");
+    const long long k = power && dynamic_cast<const core::Variable*>(power->args()[0].get()) ? positive_integer(*power->args()[1]) : 0;
+    auto* a = dynamic_cast<const core::Apply*>(&e);
+    if (!a) return e.clone();
+    if (k > 1 && a->op().name() == "pow" && a->args()[0]->equals(*power->args()[0])) {
+        const long long n = positive_integer(*a->args()[1]);
+        if (n > 0 && n % k == 0) return n == k ? b::var(t) : b::pow(b::var(t), b::num(static_cast<double>(n / k)));
+    }
+    std::vector<ExprPtr> args;
+    for (const auto& c : a->args()) args.push_back(in_terms_of(*c, g, t));
+    return std::make_unique<core::Apply>(a->op(), std::move(args));
+}
+
+// f as a g² + b g + c with b ≠ 0, for the first g that works. (With b = 0 it is a pure square, u² = c, which the
+// identities solve more neatly.)
+std::optional<Quadratic> find_quadratic(const core::Expression& f_in, const Context& ctx) {
+    const std::string& var = ctx.var;
+    const ExprPtr f = split_powers(f_in, var);
+    std::string name;
+    for (const char* n : {"t", "u", "w", "s", "z"})
+        if (n != var && !ctx.taken.count(n)) {
+            name = n;
+            break;
+        }
+    std::vector<ExprPtr> candidates;
+    const long long k = exponent_gcd(*f, var);
+    if (k > 1) candidates.push_back(b::pow(b::var(var), b::num(static_cast<double>(k))));
+    candidates.push_back(b::var(var));
+    function_candidates(*f, var, candidates);
+    for (const auto& g : candidates) {
+        const bool plain = g->equals(core::Variable(var));
+        if (!plain && name.empty()) continue;
+        const std::string t = plain ? var : name;
+        const ExprPtr in_t = plain ? f->clone() : in_terms_of(*f, *g, t);
+        if (!plain && core::contains_variable(*in_t, var)) continue;
+        std::vector<ExprPtr> c;
+        try {
+            c = algebra::polynomial_coefficients(*in_t, t);
+        } catch (const std::invalid_argument&) {
+            continue;
+        }
+        if (c.size() != 3 || is_zero_literal(*c[1])) continue;
+        return Quadratic{g->clone(), t, std::move(c[2]), std::move(c[1]), std::move(c[0])};
+    }
+    return std::nullopt;
+}
+
+// a t² + b t + c, for the steps.
+ExprPtr quadratic_expression(const Quadratic& q) {
+    return core::simplify(*b::add(b::add(b::mul(q.a->clone(), b::pow(b::var(q.name), b::num(2))), b::mul(q.b->clone(), b::var(q.name))),
+                                  q.c->clone()));
+}
+
+// One case of an answer: nested cases get both conditions.
+void add_case(SolutionSet& out, ExprPtr condition, SolutionSet answer) {
+    if (answer.kind == Kind::Cases) {
+        for (const auto& br : answer.cases)
+            out.cases.push_back({ExprRef(core::simplify(*b::logical_and(condition->clone(), br.condition->clone()))), br.answer});
+        return;
+    }
+    out.cases.push_back({ExprRef(std::move(condition)), std::make_shared<SolutionSet>(std::move(answer))});
+}
+
+std::optional<SolutionSet> by_quadratic(const core::Expression& lhs, const core::Expression& rhs, Context& ctx) {
+    const std::string& var = ctx.var;
+    std::optional<Quadratic> q = find_quadratic(*core::simplify(*b::sub(lhs.clone(), rhs.clone())), ctx);
+    if (!q) return std::nullopt;
+    ctx.rules.push_back("quadratic formula");
+    StepLog* log = ctx.log;
+    const bool plain = q->name == var;
+    if (log && !plain)
+        log->add("Substitute $" + q->name + " = " + tex(*q->inner) + "$", tex_eq0(*quadratic_expression(*q)),
+                 "the equation is quadratic in $" + tex(*q->inner) + "$");
+
+    // Solve g = r for each root r (for the unknown itself this just records the value).
+    auto back = [&](const std::vector<ExprPtr>& roots) {
+        SolutionSet out = with_kind(Kind::None, var);
+        for (const auto& r : roots) {
+            StepLog::Group group(plain ? nullptr : log, "Substitute back", tex_eq(*q->inner, *r));
+            out = unite(out, solve_for(*q->inner, *r, ctx), var);
+        }
+        return out;
+    };
+
+    // Rational coefficients: the exact formula, as for polynomials.
+    try {
+        const BigRational a = algebra::exact_value(*q->a), bq = algebra::exact_value(*q->b), c = algebra::exact_value(*q->c);
+        const algebra::RationalPolynomial p = primitive(algebra::RationalPolynomial({c, bq, a}));
+        std::vector<Value> values;
+        std::vector<ComplexValue> complex;
+        quadratic_formula(p.coefficients()[2].numerator(), p.coefficients()[1].numerator(), p.coefficients()[0].numerator(),
+                          q->name, 1, values, complex, log);
+        if (plain) {
+            SolutionSet out = one_variable(var, std::move(values), "");
+            out.complex = std::move(complex);
+            return out;
+        }
+        std::vector<ExprPtr> roots;
+        for (const auto& v : values) roots.push_back(v.exact->clone());
+        return back(roots);
+    } catch (const std::invalid_argument&) {   // not rational: symbolic below
+    }
+
+    const ExprPtr& A = q->a;
+    const ExprPtr& B = q->b;
+    const ExprPtr& C = q->c;
+    const ExprPtr disc = core::simplify(*b::sub(b::pow(B->clone(), b::num(2)), b::mul(b::mul(b::num(4), A->clone()), C->clone())));
+    if (log) {
+        log->add("Use the quadratic formula", q->name + " = \\frac{-b \\pm \\sqrt{b^{2} - 4ac}}{2a}",
+                 "with $a = " + tex(*A) + "$, $b = " + tex(*B) + "$, $c = " + tex(*C) + "$");
+        log->add("Compute the discriminant", "\\Delta = b^{2} - 4ac = " + tex(*disc));
+    }
+    const ExprPtr two_a = b::mul(b::num(2), A->clone());
+    auto roots_for = [&](int sign) {   // sign 0: the repeated root
+        std::vector<ExprPtr> roots;
+        if (sign == 0) roots.push_back(neat(*b::div(b::neg(B->clone()), two_a->clone())));
+        else   // simplify only, so the discriminant under the root reads as it did in its own step
+            for (int s : {-1, 1})
+                roots.push_back(core::simplify(*b::div(s < 0 ? b::sub(b::neg(B->clone()), b::sqrt(disc->clone()))
+                                                   : b::add(b::neg(B->clone()), b::sqrt(disc->clone())),
+                                             two_a->clone())));
+        return roots;
+    };
+    const char* const why[3] = {"a negative discriminant: no real roots", "a zero discriminant: one repeated root",
+                                "a positive discriminant: two real roots"};
+
+    // The discriminant is a number: one case.
+    if (core::free_variables(*disc).empty() && core::free_variables(*A).empty()) {
+        const int sign = comparator(*disc)(0);
+        if (sign < 0) {
+            SolutionSet out = with_kind(Kind::None, var);
+            if (plain) {   // (-b ± i sqrt(-Δ)) / (2a)
+                const ExprPtr re = neat(*b::div(b::neg(B->clone()), two_a->clone()));
+                const ExprPtr im = neat(*b::div(b::sqrt(b::neg(disc->clone())), b::abs(two_a->clone())));
+                const double r = core::evaluate_real(*re), i = core::evaluate_real(*im);
+                out.complex.push_back({ExprRef(re->clone()), ExprRef(im->clone()), {r, -i}, 1});
+                out.complex.push_back({ExprRef(re->clone()), ExprRef(im->clone()), {r, i}, 1});
+                if (log) log->add("No real roots", q->name + " = " + tex_complex(*re, *im, "\\pm"), why[0]);
+            } else if (log) {
+                log->add("No real roots", "\\Delta < 0", why[0]);
+            }
+            return out;
+        }
+        std::vector<ExprPtr> roots = roots_for(sign);
+        if (log) {
+            std::vector<std::pair<ExprPtr, double>> shown;
+            for (const auto& r : roots) shown.emplace_back(r->clone(), 0);
+            log->add("Simplify", tex_values(q->name, shown), why[sign + 1]);
+        }
+        SolutionSet out = back(roots);
+        if (plain && sign == 0)
+            for (auto& p : out.points) p.values.at(var).multiplicity = 2;
+        return out;
+    }
+
+    // Symbolic: one case per sign of the discriminant, and a ≠ 0 unless a is a number (a = 0 leaves b g + c = 0).
+    SolutionSet out = with_kind(Kind::Cases, var);
+    const bool a_symbolic = !core::free_variables(*A).empty();
+    auto solve_case = [&](ExprPtr condition, const std::function<SolutionSet()>& solve) {
+        StepLog::Group group(log, "Case", tex(*condition), "the answer depends on the parameters");
+        const std::set<std::string> taken = ctx.taken;
+        SolutionSet answer;
+        try {
+            answer = solve();
+        } catch (const NotHandled& e) {
+            answer = with_kind(Kind::Finite, var);
+            answer.notes.push_back(e.what());
+            out.notes.push_back("not solved when " + core::pretty(*condition) + ": " + e.what());
+        }
+        ctx.taken = taken;
+        add_case(out, std::move(condition), std::move(answer));
+    };
+    auto with_a = [&](ExprPtr condition) {
+        return a_symbolic ? core::simplify(*b::logical_and(b::ne(A->clone(), b::num(0)), std::move(condition))) : std::move(condition);
+    };
+    const bool disc_symbolic = !core::free_variables(*disc).empty();
+    for (int sign : {1, 0, -1}) {
+        if (!disc_symbolic && comparator(*disc)(0) != sign) continue;
+        ExprPtr condition = sign > 0 ? b::gt(disc->clone(), b::num(0)) : sign == 0 ? b::eq(disc->clone(), b::num(0)) : b::lt(disc->clone(), b::num(0));
+        solve_case(with_a(core::simplify(*condition)), [&]() {
+            if (sign < 0) {
+                if (log) log->add("No real roots", "", why[0]);
+                return with_kind(Kind::None, var);
+            }
+            std::vector<ExprPtr> roots = roots_for(sign);
+            if (log) {
+                std::vector<std::pair<ExprPtr, double>> shown;
+                for (const auto& r : roots) shown.emplace_back(r->clone(), 0);
+                log->add("Simplify", tex_values(q->name, shown), why[sign + 1]);
+            }
+            return back(roots);
+        });
+    }
+    if (a_symbolic)
+        solve_case(core::simplify(*b::eq(A->clone(), b::num(0))), [&]() {
+            const ExprPtr linear = b::add(b::mul(B->clone(), q->inner->clone()), C->clone());
+            if (log) log->add("Not quadratic", tex_eq0(*core::simplify(*linear)), "with $a = 0$ the square term drops out");
+            return solve_for(*linear, *b::num(0), ctx);
+        });
+    if (out.cases.size() == 1) return *out.cases[0].answer;
+    return out;
+}
+
 std::optional<SolutionSet> by_identities(const core::Expression& lhs_in, const core::Expression& rhs_in, Context& ctx) {
     ExprPtr lhs = core::simplify(lhs_in), rhs = core::simplify(rhs_in);
     bool in_lhs = core::contains_variable(*lhs, ctx.var), in_rhs = core::contains_variable(*rhs, ctx.var);
@@ -1004,6 +1434,11 @@ std::optional<SolutionSet> by_identities(const core::Expression& lhs_in, const c
         ~Leave() { --d; }
     } leave{ctx.depth};
 
+    // The quadratic formula first (a x² + b x + c = 0, sin² x - sin x = 0); a product equal to zero is left to the
+    // rule "u v = 0", which gives its factors' roots directly.
+    const core::Apply* product = as_apply(*lhs, "mul");
+    if (!(product && is_zero_literal(*rhs)))
+        if (auto r = by_quadratic(*lhs, *rhs, ctx)) return r;
     if (auto r = try_rules(*lhs, *rhs, ctx)) return r;
     if (in_rhs) {   // the unknown on both sides: try the sides swapped (x = |x|), then lhs - rhs = 0
         if (auto r = try_rules(*rhs, *lhs, ctx)) return r;
@@ -1243,6 +1678,16 @@ SolutionSet one_equation(const core::Expression& lhs, const core::Expression& rh
         const ExprPtr standard = shown_polynomial(p, var);
         if (log && !(rhs_zero && core::simplify(lhs)->equals(*standard)))
             log->add(rhs_zero ? "Expand and collect like terms" : "Move everything to one side", tex_eq0(*standard));
+        // Only the powers 0, k and 2k (k > 1): a quadratic in x^k, solved by substituting t = x^k.
+        const auto& c = p.coefficients();
+        const std::size_t k = (c.size() - 1) / 2;
+        bool in_power = k > 1 && c.size() == 2 * k + 1 && c[k].sign() != 0;
+        for (std::size_t i = 1; in_power && i < c.size() - 1; ++i) in_power = i == k || c[i].sign() == 0;
+        if (in_power)
+            if (auto out = by_quadratic(*standard, *b::num(0), ctx)) {
+                out->method = identities_method(ctx, *out);
+                return *out;
+            }
         return rational_polynomial(p, var, log);
     } catch (const std::invalid_argument&) {
     }

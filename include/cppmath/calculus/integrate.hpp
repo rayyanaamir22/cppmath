@@ -50,12 +50,16 @@ struct IntegralResult {
  *     if the quadrature agrees. The fundamental theorem needs F continuous on [a, b], and a singularity inside the
  *     interval breaks that silently (it would give ∫₋₁¹ dx/x² = −2).
  *  3. **Otherwise** the numerical value is the answer (`exact = false`), as for e^(−x²).
+ *
+ * **Symbolic bounds or parameters** (∫₀ˣ sin t dt = 1 − cos x, ∫₀¹ a t dt = a/2): F(b) − F(a) by substitution, which
+ * is the fundamental theorem of calculus. Nothing can be checked numerically then, so the answer holds where f is
+ * continuous between the bounds; `numeric` is NaN unless the value is a number.
  * @code
  *   definite_integral(*parse("x * exp(-x)"), "x", *parse("0"), *parse("inf")).value;   // 1
  * @endcode
  * @param steps if not null: the antiderivative's steps, the evaluation at the bounds and the numerical check.
- * @throws std::invalid_argument if f has a free variable other than `var`, or a bound is not a closed expression;
- *         std::domain_error if the integral diverges (an infinite limit of F, or a quadrature that doesn't converge,
+ * @throws std::invalid_argument if the bounds or f have other symbols and no antiderivative is found, or a bound is
+ *         infinite; std::domain_error if the integral diverges (an infinite limit of F, or a quadrature that doesn't converge,
  *         as for ∫₋₁¹ dx/x²).
  */
 IntegralResult definite_integral(const core::Expression& f, const std::string& var, const core::Expression& a,

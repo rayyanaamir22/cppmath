@@ -79,7 +79,10 @@ TEST_CASE("step_latex drops the brackets around a negated product only") {
 }
 
 TEST_CASE("solve records the method it used") {
-    auto t = titles(solve_steps("x^2 - 5x + 6 = 0"));
+    auto t = titles(solve_steps("x^2 - 5x + 6 = 0"));        // a quadratic: the formula, even though it factors
+    CHECK(t == std::vector<std::string>{"Use the quadratic formula", "Compute the discriminant", "Substitute into the formula",
+                                        "Simplify"});
+    t = titles(solve_steps("x^3 - 6x^2 + 11x - 6 = 0"));      // higher degrees are factored
     CHECK(has(t, "Factor"));
     CHECK(has(t, "Set a factor to zero"));
     t = titles(solve_steps("x^2 + x + 1 = 0"));
@@ -179,4 +182,40 @@ TEST_CASE("differential equations record their method") {
     CHECK(has(t, "Find a particular solution"));
     t = ode("y'' = -sin(y); y(0) = 1; y'(0) = 0");
     CHECK(t == std::vector<std::string>{"Integrate numerically"});   // nothing left from the methods that didn't apply
+}
+
+TEST_CASE("the fundamental theorems and the quadratic formula are named in the steps") {
+    auto diff_titles = [](const char* f) {
+        core::StepLog log;
+        calculus::differentiate(*P(f), "x", calculus::DerivativeRules::standard(), &log);
+        return titles(log.steps());
+    };
+    CHECK(diff_titles("integral(t, 1, x, 1/t)").front() == "Fundamental theorem of calculus");
+    auto t = diff_titles("integral(t, 0, x^2, sin(t))");
+    CHECK(t.front() == "Fundamental theorem of calculus, with the chain rule");
+    CHECK(has(t, "Power rule"));   // g'(x), nested
+    CHECK(diff_titles("integral(t, x, x^2, exp(t))").front() == "Fundamental theorem of calculus at both bounds");
+    CHECK(diff_titles("integral(t, 0, 1, x * t)").front() == "Leibniz's integral rule");
+
+    core::StepLog n;   // symbolic bounds: the evaluation theorem, by substitution
+    calculus::definite_integral(*P("sin(t)"), "t", *P("0"), *P("x"), &n);
+    t = titles(n.steps());
+    CHECK(t.front() == "Find an antiderivative");
+    CHECK(has(t, "Evaluate at the bounds"));
+    CHECK(n.steps()[1].detail.find("fundamental theorem of calculus") != std::string::npos);
+
+    t = titles(solve_steps("exp(2*x) - 3*exp(x) + 2 = 0"));
+    CHECK(t.front() == "Substitute $t = e^{x}$");
+    CHECK(has(t, "Use the quadratic formula"));
+    CHECK(std::count(t.begin(), t.end(), "Substitute back") == 2);
+    t = titles(solve_steps("a*x^2 + b*x + c = 0"));
+    CHECK(t[0] == "Use the quadratic formula");
+    CHECK(t[1] == "Compute the discriminant");
+    CHECK(std::count(t.begin(), t.end(), "Case") >= 4);
+
+    const auto steps = solve_steps("x^5 - x - 1 = 0");   // 1 real root: the other 4 are counted by the FTA
+    REQUIRE(!steps.empty());
+    CHECK(steps.back().title == "Count the roots");
+    CHECK(steps.back().detail.find("fundamental theorem of algebra") != std::string::npos);
+    CHECK(steps.back().detail.find("1 real root and 4 non-real roots") != std::string::npos);
 }

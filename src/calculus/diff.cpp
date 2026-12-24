@@ -241,23 +241,63 @@ public:
     }
 
 private:
-    // Leibniz's rule: d/dx of the integral of f(t) from a to b is f(b) b' - f(a) a' + the integral of df/dx.
+    // The fundamental theorem of calculus: if f is continuous, F(x) = ∫_a^x f(t) dt has F'(x) = f(x). With the chain
+    // rule, an upper bound g(x) gives f(g(x)) g'(x), and a lower bound h(x) subtracts f(h(x)) h'(x) (split the integral
+    // at a constant). When f itself depends on x this is Leibniz's rule, which adds the integral of ∂f/∂x.
     ExprPtr differentiate_integral(const core::Bind& bind) {
         const std::string& t = bind.variable().name();
         const core::Expression& lo = *bind.operands()[0];
         const core::Expression& hi = *bind.operands()[1];
+        const bool body_free = t == var_ || !core::contains_variable(bind.body(), var_);
+        const bool lo_moves = core::contains_variable(lo, var_), hi_moves = core::contains_variable(hi, var_);
+        std::unique_ptr<core::StepLog::Group> group;
+        if (log_ && (lo_moves || hi_moves || !body_free)) {
+            auto* upper_is_var = dynamic_cast<const core::Variable*>(&hi);
+            std::string title, detail;
+            if (!body_free) {
+                title = "Leibniz's integral rule";
+                detail = "$\\frac{d}{dx}\\int_{a(x)}^{b(x)} f(x, t)\\,dt = f(x, b)\\,b' - f(x, a)\\,a' + \\int_{a}^{b} "
+                         "\\frac{\\partial f}{\\partial x}\\,dt$";
+            } else if (!lo_moves && upper_is_var && upper_is_var->name() == var_) {
+                title = "Fundamental theorem of calculus";
+                detail = "$\\frac{d}{dx}\\int_{a}^{x} f(t)\\,dt = f(x)$ wherever $f$ is continuous";
+            } else if (!lo_moves) {
+                title = "Fundamental theorem of calculus, with the chain rule";
+                detail = "$\\frac{d}{dx}\\int_{a}^{g(x)} f(t)\\,dt = f(g(x))\\,g'(x)$ wherever $f$ is continuous";
+            } else {
+                title = "Fundamental theorem of calculus at both bounds";
+                detail = "split at a constant $c$: $\\int_{h(x)}^{g(x)} f = \\int_{c}^{g(x)} f - \\int_{c}^{h(x)} f$, so the "
+                         "derivative is $f(g(x))\\,g'(x) - f(h(x))\\,h'(x)$ wherever $f$ is continuous";
+            }
+            group = std::make_unique<core::StepLog::Group>(log_, title, "", detail);
+        }
         auto body_at = [&](const core::Expression& point) {
             core::Substitution s;
             s.bind(t, point);
             return s.apply(bind.body());
         };
-        ExprPtr ends = b::sub(b::mul(body_at(hi), differentiate_child(hi)), b::mul(body_at(lo), differentiate_child(lo)));
-        if (t == var_) return ends;   // var is rebound inside, so the body doesn't depend on the outer one
-        std::vector<ExprPtr> operands;
-        operands.push_back(lo.clone());
-        operands.push_back(hi.clone());
-        operands.push_back(differentiate_child(bind.body()));
-        return b::add(std::move(ends), std::make_unique<core::Bind>(bind.op(), t, std::move(operands)));
+        // Terms for a fixed bound are left out rather than multiplied by 0, so the steps show only what applies.
+        ExprPtr ends;
+        if (hi_moves) ends = b::mul(body_at(hi), differentiate_child(hi));
+        if (lo_moves) {
+            ExprPtr term = b::mul(body_at(lo), differentiate_child(lo));
+            ends = ends ? b::sub(std::move(ends), std::move(term)) : b::neg(std::move(term));
+        }
+        if (!ends) ends = b::num(0);
+        ExprPtr out;
+        if (body_free) {
+            out = std::move(ends);
+        } else {
+            std::vector<ExprPtr> operands;
+            operands.push_back(lo.clone());
+            operands.push_back(hi.clone());
+            operands.push_back(differentiate_child(bind.body()));
+            out = b::add(std::move(ends), std::make_unique<core::Bind>(bind.op(), t, std::move(operands)));
+        }
+        if (group)
+            group->result("\\frac{d}{d" + var_ + "}\\left(" + core::step_latex(bind) + "\\right) = " +
+                          core::step_latex(*core::simplify(*out)));
+        return out;
     }
 
     ExprPtr differentiate_child(const core::Expression& e, bool in_sum = false) {

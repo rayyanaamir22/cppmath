@@ -41,6 +41,7 @@ void run(const std::string& text) {
         }
         std::cout << "  => " << (tex ? answer.toLatex() : answer.toString()) << "\n";
         std::cout << "     (" << answer.method << ")\n";
+        if (!answer.complex.empty()) std::cout << "     non-real roots: " << answer.complexToString() << "\n";
         for (const auto& note : answer.notes) std::cout << "     note: " << note << "\n";
     } catch (const core::parse::ParseError& error) {
         // Point at the problem: the caret goes under the column the parser reports (bytes, so ASCII lines line up).

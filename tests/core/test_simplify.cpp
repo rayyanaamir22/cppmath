@@ -38,6 +38,9 @@ TEST_CASE("powers") {
     CHECK(S("2 ^ 10") == "1024");
     CHECK(S("2 ^ (-1)") == "(2 ^ (-1))"); // not folded: would be inexact
     CHECK(S("0 ^ (-1)") == "(0 ^ (-1))"); // undefined, left alone
+    CHECK(S("(-x) ^ 2") == "(x ^ 2)");    // an even power drops the sign
+    CHECK(S("(-x) ^ 3") == "(-(x ^ 3))"); // an odd one pulls it out
+    CHECK(S("(-pi) ^ 2 - 4") == "((pi ^ 2) - 4)");
 }
 
 TEST_CASE("signs are pulled outward and cancelled") {

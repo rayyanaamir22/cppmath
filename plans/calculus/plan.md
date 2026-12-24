@@ -1,6 +1,6 @@
 # calculus plan
 
-_Last updated 2026-12-22 · status: **active** · roadmap items 1–7 and 9 done_
+_Last updated 2026-12-24 · status: **active** · roadmap items 1–7, 9 and 11 done_
 
 Calculus on symbolic expressions: derivatives (one and several variables), antiderivatives, Taylor polynomials and limits. It is the main consumer of [core](../core/plan.md)'s AST, and the "manipulate" step of the root plan's parse → manipulate → solve pipeline.
 
@@ -32,7 +32,7 @@ How it is built: [docs/architecture/calculus.md](../../docs/architecture/calculu
   - 1^∞ is recognised directly: u^v → e^L when L = lim (u − 1)·v follows from the limit laws without L'Hôpital's rule, so (1 + 2/x)^(3x) → e^6 is one step. The rewrite as e^(v ln u) is the fallback (cos(x)^(1/x²)).
 - [ ] **8. Series arithmetic** *(proposed)*: truncated power series as coefficient lists (add, multiply, divide, compose with exp, log, sin), so long Taylor series cost O(n²) instead of exponential repeated differentiation; also asymptotic expansions for limits where L'Hôpital cycles (sqrt(x² + x) − x).
 - [ ] **10. More antiderivatives** (found testing the UI): `e^{x} \sin x` (by parts twice, then solved for), `\sec x`, `\sin^{3} x` and higher powers, `\sqrt{1 - x^{2}}` (trigonometric substitution), and repeated irreducible quadratics (`\frac{1}{(x^{2} + 1)^{2}}`).
-- [ ] **11. Definite integrals with symbolic bounds or parameters:** `\int_{0}^{a} x \, dx` is refused, since the numerical check needs numbers.
+- [x] **11. Definite integrals with symbolic bounds or parameters** (#29): F(b) − F(a) by substitution, the fundamental theorem of calculus; `\int_{0}^{x} \sin t \, dt = 1 - \cos x`. *Later:* check that the integrand is continuous between symbolic bounds (now stated as a condition in the method), and infinite bounds with parameters (∫₀^∞ e^{−at} dt for a > 0).
 - [x] **9. Multiple integrals:** `double_integral` over rectangles, iterated exactly where antiderivatives exist, and numerically by nested quadrature (`numerics::integrate2d`). *Later:* non-rectangular regions (bounds depending on the outer variable), and triple integrals.
 - [x] **5. Integration** (`calculus/integrate.hpp`): antiderivatives, and `definite_integral`, exact by the antiderivative and limits at the bounds, checked by [numerics](../numerics/plan.md) quadrature, which is also the fallback. Squares of sin, cos and tan go through an identity, and the inverse trigonometric functions by parts. Still open: item 10.
   - The binder `integral(x, a, b, f)` exists in core, with numerical evaluation and a derivative. Still to do: `antiderivative(f, x)`.
@@ -40,7 +40,7 @@ How it is built: [docs/architecture/calculus.md](../../docs/architecture/calculu
   - A numerical fallback through [numerics](../numerics/plan.md) quadrature when no symbolic rule applies.
   - *Done when:* d/dx of every symbolic antiderivative matches the integrand (differentiate as the checker), and numerical integrals match closed forms.
 - [x] **6. ODEs:** now their own module, [diffeq](../diffeq/plan.md), on top of `antiderivative`, dependencies in `differentiate`, and [numerics](../numerics/plan.md)' integrators.
-- [x] **7. Conditional functions:** `if` is differentiated branch by branch. Leibniz's rule for `integral` is also done.
+- [x] **7. Conditional functions:** `if` is differentiated branch by branch. Leibniz's rule for `integral` is also done, with steps named by the fundamental theorem of calculus (#29): F′(x) = f(x), the chain-rule corollary f(g(x)) g′(x), and moving lower bounds.
 
 ## Performance
 

@@ -41,15 +41,17 @@ Two notes on the instrumentation:
 { "ok": true,
   "input_latex": "x^{2} - 5x + 6 = 0",
   "answer_latex": "x = 2 \\quad\\text{or}\\quad x = 3",
-  "method": "exact: factored over Q",
+  "complex_latex": "",
+  "method": "exact: the quadratic formula",
   "notes": [],
-  "steps": [ { "title": "Factor", "latex": "…", "detail": "over the rationals", "substeps": [] }, … ],
+  "steps": [ { "title": "Use the quadratic formula", "latex": "…", "detail": "with $a = 1$, $b = -5$, $c = 6$", "substeps": [] }, … ],
   "error": "" }
 ```
 
 - **Operations:** `solve`, `simplify`, `derivative`, `integral` (definite when given bounds), `limit`, `taylor` and `ode`.
 - **Input:** plain text or LaTeX. The `syntax` option says which. Without it `looks_like_latex` decides, and takes text with no command or braced script for plain: there `ax + b` has one variable called `ax`, so a front end that sends LaTeX should set `"syntax": "latex"`.
 - **Options:** a flat JSON object (`var`, `point`, `side`, `lower`, `upper`, `order`, `assumptions`, `syntax`).
+- **Non-real roots:** for a polynomial equation, `complex_latex` lists its non-real roots (`x = -2i \quad\text{or}\quad x = 2i` for x² + 4 = 0), empty if there are none. They aren't solutions over ℝ, so `answer_latex` stays "no solution"; a UI can show them underneath.
 - **Long numerical answers** (a search of sin x = cos x finds 64 roots) are cut to the 12 nearest 0, with a note.
 - **No exceptions:** `run` catches every error and reports it in `error`, so a UI never has to unwind C++ exceptions across the WebAssembly boundary.
 - **`run_json`:** strings in, JSON out. It is the one function the WebAssembly build exposes.

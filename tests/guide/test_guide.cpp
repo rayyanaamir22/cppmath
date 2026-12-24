@@ -3,6 +3,7 @@
 #include "doctest.h"
 #include "cppmath/algebra/expression.hpp"
 #include "cppmath/algebra/factor_rational.hpp"
+#include "cppmath/algebra/roots.hpp"
 #include "cppmath/api/api.hpp"
 #include "cppmath/core/Steps.hpp"
 #include "cppmath/calculus/diff.hpp"
@@ -91,6 +92,8 @@ TEST_CASE("the guide's snippets") {
     CHECK(pretty(*calculus::differentiate(*parser.parse("x^3 * sin(x)"), "x")) == "3 * x ^ 2 * sin(x) + x ^ 3 * cos(x)");
     CHECK(pretty(*calculus::antiderivative(*parser.parse("x * exp(x)"), "x")) == "x * exp(x) - exp(x)");
     CHECK(pretty(*calculus::antiderivative(*parser.parse("2*x*cos(x^2)"), "x")) == "sin(x ^ 2)");
+    CHECK(pretty(*calculus::differentiate(*parser.parse("integral(t, 0, x^2, sin(t))"), "x")) == "sin(x ^ 2) * (2 * x)");
+    CHECK(pretty(*calculus::definite_integral(*parser.parse("sin(t)"), "t", *parser.parse("0"), *parser.parse("x")).value) == "1 - cos(x)");
     CHECK_THROWS_AS(calculus::antiderivative(*parser.parse("exp(x^2)"), "x"), std::invalid_argument);
     CHECK(calculus::differentiate(*parser.parse("x * y"), "x", {{"y", {"x"}}})->toString() == "(y + (x * diff(y, x)))");
     {
@@ -121,10 +124,22 @@ TEST_CASE("the guide's snippets") {
     CHECK(algebra::real_roots(p) == std::vector<double>{-2, 1});
     CHECK(pretty(*algebra::collect(*parser.parse("a*x + b*x + x^2"), "x")) == "x ^ 2 + (a + b) * x");
     CHECK(algebra::factor_rational(algebra::to_rational_polynomial(*parser.parse("x^4 - 1"), "x")).factors.size() == 3);
+    {
+        const auto f = algebra::factor_over_complex(algebra::Polynomial<double>({1, 0, 0, 1}));
+        CHECK(f.degree() == 3);
+        CHECK(f.roots[0].value.real() == doctest::Approx(-1));
+        CHECK(f.roots[2].value.imag() == doctest::Approx(std::sqrt(3) / 2));
+        const auto r = algebra::complex_roots(algebra::Polynomial<std::complex<double>>({{0, -1}, 0, 1}));
+        REQUIRE(r.size() == 2);
+        CHECK(r[1].value.real() == doctest::Approx(std::sqrt(2) / 2));
+        CHECK(r[1].value.imag() == doctest::Approx(std::sqrt(2) / 2));
+    }
 
     // 9. Solving
     CHECK(solve::solve("x^2 - x - 1 = 0").toString() == "x = (1 - sqrt(5)) / 2 or x = (1 + sqrt(5)) / 2");
     CHECK(solve::solve("2x + y = 1; x - y = 2").toString() == "x = 1, y = -1");
+    CHECK(solve::solve("x^2 + 4 = 0").complexToString() == "x = -2i or x = 2i");
+    CHECK(solve::solve("x^2 + 4 = 0").toString() == "no solution");
     CHECK_THROWS_AS(solve::solve("x < 1"), std::invalid_argument);
     CHECK_THROWS_AS(solve::solve("x^2 + y^2 = 1; x = y"), std::invalid_argument);
 
@@ -158,6 +173,10 @@ TEST_CASE("the guide's snippets") {
           "x = pi / 6 + 2 * k * pi or x = 5 * pi / 6 + 2 * k * pi (k an integer)");
     CHECK(solve::solve("3 \\cdot 2^{x} - 3 = 0").toString() == "x = 0");
     CHECK(solve::solve("2^{x} = 8").toString() == "x = 3");
+    CHECK(solve::solve("x^{2} + b x + 1 = 0").toString() ==
+          "if b ^ 2 - 4 > 0: x = (-b - sqrt(b ^ 2 - 4)) / 2 or x = (sqrt(b ^ 2 - 4) - b) / 2; if b ^ 2 - 4 = 0: x = -(b / 2); "
+          "if b ^ 2 - 4 < 0: no solution");
+    CHECK(solve::solve("e^{2x} - 3e^{x} + 2 = 0").toString() == "x = 0 or x = log(2)");
 
     // 12. Differential equations
     CHECK(diffeq::solve_ode("y' = -2y; y(0) = 1").toString() == "y = exp(-(2 * x))");
@@ -176,7 +195,7 @@ TEST_CASE("the guide's snippets") {
     solve::SolveOptions with_steps;
     with_steps.steps = &log;
     solve::solve("x^2 - 5x + 6 = 0", with_steps);
-    CHECK(log.steps()[0].title == "Factor");
+    CHECK(log.steps()[0].title == "Use the quadratic formula");
     CHECK(api::run("limit", "\\frac{\\sin x}{x}", api::parse_options("{\"point\": \"0\"}")).answer_latex == "1");
 }
 

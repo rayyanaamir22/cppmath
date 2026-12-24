@@ -2,6 +2,7 @@
 #include "doctest.h"
 #include "cppmath/core/Constant.hpp"
 #include <cmath>
+#include <random>
 #include <stdexcept>
 #include "cppmath/algebra/expression.hpp"
 #include "cppmath/core/RealInterpretation.hpp"
@@ -39,7 +40,9 @@ void check_solutions(const std::string& text, const solve::SolutionSet& s) {
             const double residual = core::evaluate_real(*f, env);
             CHECK(std::fabs(residual) <= 1e-9 * (1 + std::fabs(p.values.begin()->second.numeric)));
             if (exact) {
-                const auto substituted = core::simplify(*sub.apply(*f));
+                core::Substitution integers;   // after the values, which contain them
+                for (const auto& k : s.integers) integers.bind(k, core::Constant(0));
+                const auto substituted = core::simplify(*integers.apply(*sub.apply(*f)));
                 CHECK(std::fabs(core::evaluate_real(*substituted)) <= 1e-12);
                 bool rational = true;   // rational answers must give exactly zero; surds were evaluated above
                 number_theory::BigRational value;
@@ -82,10 +85,9 @@ TEST_CASE("exact roots of polynomial equations") {
     s = check("x^2 = 0.5");                                   // decimals are exact
     CHECK(s.is_exact());
 
-    s = check("x^2 + 1 = 0");
+    s = check("x^2 + 1 = 0");                                 // no real roots; the complex ones are reported
     CHECK(s.kind == Kind::None);
-    REQUIRE(s.notes.size() == 1);
-    CHECK(s.notes[0].find("complex") != std::string::npos);
+    CHECK(s.complexToString() == "x = -i or x = i");
 
     s = check("(x^3 - x - 1) * (x - 5) = 0");                 // an irreducible cubic factor
     CHECK(s.points.size() == 2);
@@ -112,8 +114,13 @@ TEST_CASE("polynomials with irrational coefficients, and other equations, numeri
     CHECK(s.points[0].values.at("x").numeric == doctest::Approx(1 / M_PI));
     CHECK(s.toString() == "x = 1 / pi");
 
-    s = check("pi * x^2 + x = 1");                            // a real polynomial: numeric roots
-    CHECK(s.points.size() == 2);
+    s = check("pi * x^2 + x = 1");                            // the quadratic formula, with a numeric discriminant
+    REQUIRE(s.points.size() == 2);
+    CHECK(s.is_exact());
+    CHECK(s.points[1].values.at("x").numeric == doctest::Approx((-1 + std::sqrt(1 + 4 * M_PI)) / (2 * M_PI)));
+
+    s = check("pi * x^3 + x = 1");                            // a real polynomial: numeric roots
+    CHECK(s.points.size() == 1);
     CHECK_FALSE(s.is_exact());
 
     s = check("cos(x) = x");
@@ -292,4 +299,82 @@ TEST_CASE("absolute values with the unknown on both sides, and inverse functions
     CHECK(solve::solve("sinh(x) = 1").is_exact());
     CHECK(solve::solve("exp(2*x) - 3*exp(x) + 2 = 0").points[0].values.at("x").numeric == 0);   // not 1e-16
     CHECK(answer("5 = 5") == "always true");
+}
+
+TEST_CASE("the quadratic formula, by the sign of the discriminant") {
+    auto s = check("x^2 - 5x + 6 = 0");                       // factors, but a quadratic goes to the formula
+    CHECK(s.toString() == "x = 2 or x = 3");
+    CHECK(s.method == "exact: the quadratic formula");
+    s = check("4x^2 - 4x + 1 = 0");                           // a zero discriminant: one double root
+    REQUIRE(s.points.size() == 1);
+    CHECK(s.toString() == "x = 1 / 2 (multiplicity 2)");
+    s = check("x^2 + x + 1 = 0");                             // negative: the complex roots are reported
+    CHECK(s.kind == Kind::None);
+    REQUIRE(s.complex.size() == 2);
+    CHECK(s.complex[1].numeric.imag() == doctest::Approx(std::sqrt(3) / 2));
+    CHECK(s.complexToString() == "x = -(1 / 2) - (sqrt(3) / 2)*i or x = -(1 / 2) + (sqrt(3) / 2)*i");
+    CHECK(s.complexToLatex() == "x = -\\frac{1}{2} - \\frac{\\sqrt{3}}{2}\\,i \\quad\\text{or}\\quad x = -\\frac{1}{2} + \\frac{\\sqrt{3}}{2}\\,i");
+
+    std::mt19937 rng(25);   // random integer quadratics: the roots the formula gives make the equation 0
+    for (int t = 0; t < 60; ++t) {
+        const int a = 1 + static_cast<int>(rng() % 6), b = static_cast<int>(rng() % 21) - 10, c = static_cast<int>(rng() % 21) - 10;
+        const std::string text = std::to_string(a) + "x^2 + " + std::to_string(b) + "x + " + std::to_string(c) + " = 0";
+        if (b == 0) continue;
+        s = check(text);
+        const long long disc = 1LL * b * b - 4LL * a * c;
+        INFO(text);
+        CHECK(s.is_exact());
+        CHECK(s.points.size() == (disc > 0 ? 2u : disc == 0 ? 1u : 0u));
+        CHECK(s.complex.size() == (disc < 0 ? 2u : 0u));
+    }
+}
+
+TEST_CASE("the quadratic formula with symbolic coefficients: cases on a and the discriminant") {
+    auto s = solve::solve("a x^{2} + b x + c = 0");
+    REQUIRE(s.kind == Kind::Cases);
+    CHECK(s.cases.size() == 6);   // Δ > 0, Δ = 0, Δ < 0 with a ≠ 0; and b ≠ 0, b = c = 0, b = 0 ≠ c with a = 0
+    CHECK(s.cases[0].condition->toString() == "((a != 0) and (((b ^ 2) - ((4 * a) * c)) > 0))");
+    CHECK(s.cases[2].answer->kind == Kind::None);
+    // the roots of the first case, at a = 1, b = -3, c = 2, are 1 and 2
+    for (const auto& p : s.cases[0].answer->points) {
+        core::Environment<double> env;
+        env.bind("a", 1);
+        env.bind("b", -3);
+        env.bind("c", 2);
+        const double x = core::evaluate_real(*p.values.at("x").exact, env);
+        CHECK((x == doctest::Approx(1) || x == doctest::Approx(2)));
+    }
+    s = solve::solve("x^{2} + b x + 1 = 0");                  // a is a number: no case for a = 0
+    CHECK(s.cases.size() == 3);
+    s = check("x^2 - pi*x + 1 = 0");                          // a number for the discriminant: one case
+    CHECK(s.toString() == "x = (pi - sqrt(pi ^ 2 - 4)) / 2 or x = (pi + sqrt(pi ^ 2 - 4)) / 2");
+    s = check("x^2 + pi*x + 3 = 0");                          // negative: complex roots, exactly
+    CHECK(s.kind == Kind::None);
+    REQUIRE(s.complex.size() == 2);
+    CHECK(s.complex[0].numeric.real() == doctest::Approx(-M_PI / 2));
+}
+
+TEST_CASE("the quadratic formula after a substitution") {
+    auto s = check("36u^6 - 30u^3 + 6 = 0");                  // quadratic in u^3
+    CHECK(s.toString() == "u = (1 / 3) ^ (1 / 3) or u = (1 / 2) ^ (1 / 3)");
+    CHECK(s.complex.size() == 4);                             // degree 6: 2 real roots and 4 non-real
+    s = check("x^4 - 4x^2 + 1 = 0");                          // irreducible over Q, so exact only by substituting
+    CHECK(s.points.size() == 4);
+    CHECK(s.is_exact());
+    s = check("x^4 - 5x^2 + 4 = 0");
+    CHECK(s.toString() == "x = -2 or x = -1 or x = 1 or x = 2");
+    s = check("x^4 + 3x^2 + 2 = 0");                          // t = -1, -2: no real x, and the four roots ±i, ±√2 i
+    CHECK(s.kind == Kind::None);
+    CHECK(s.complex.size() == 4);
+
+    CHECK(check("exp(2*x) - 3*exp(x) + 2 = 0").toString() == "x = 0 or x = log(2)");
+    CHECK(check("e^{2x} + e^{x} - 6 = 0").toString() == "x = log(2)");        // e^x = -3 has no solution
+    CHECK(check("4^x - 3*2^x + 2 = 0").toString() == "x = 0 or x = 1");      // 4^x = (2^x)^2
+    CHECK(check("log(x)^2 - 3*log(x) + 2 = 0").toString() == "x = e or x = exp(2)");
+    s = check("sin(x)^2 - sin(x) = 0");
+    CHECK(s.toString() == "x = k * pi or x = pi / 2 + 2 * m * pi (k, m integers)");
+    s = check("2*cos(x)^2 + cos(x) - 1 = 0");
+    REQUIRE(s.points.size() == 3);
+    CHECK(s.is_exact());
+    CHECK(check("x - 3*sqrt(x) + 2 = 0").toString() == "x = 1 or x = 4");    // square roots: the radical method
 }

@@ -1,6 +1,8 @@
 #include "cppmath/solve/solution.hpp"
 #include "cppmath/core/Printer.hpp"
+#include "cppmath/core/Constant.hpp"
 #include "cppmath/core/Variable.hpp"
+#include <cmath>
 #include "cppmath/utils/format.hpp"
 #include <cstdio>
 
@@ -113,6 +115,72 @@ std::string SolutionSet::toLatex() const {
         out += (out.empty() ? "" : " \\quad\\text{or}\\quad ") + one;
     }
     if (!integers.empty()) out += ",\\quad " + latex_names(integers) + " \\in \\mathbb{Z}";
+    return out;
+}
+
+namespace {
+bool is_one(const core::Expression& e) {
+    auto* c = dynamic_cast<const core::Constant*>(&e);
+    return c && c->value() == 1;
+}
+bool is_constant(const core::Expression& e) { return dynamic_cast<const core::Constant*>(&e) != nullptr; }
+bool is_zero(const core::Expression& e) {
+    auto* c = dynamic_cast<const core::Constant*>(&e);
+    return c && c->value() == 0;
+}
+std::string number(double x) {
+    char buf[40];
+    std::snprintf(buf, sizeof buf, "%.12g", x);
+    return buf;
+}
+} // namespace
+
+std::string ComplexValue::toString(const std::string& var) const {
+    const bool negative = numeric.imag() < 0;
+    std::string out;
+    if (is_exact()) {
+        // 2i, i, sqrt(3)*i; the real part is left out when it is 0
+        const std::string size = core::pretty(*imag);
+        const std::string im = is_one(*imag)        ? "i"
+                               : is_constant(*imag) ? size + "i"
+                               : size.find(' ') == std::string::npos ? size + "*i"
+                                                                     : "(" + size + ")*i";   // (sqrt(3) / 2)*i
+        out = var + " = ";
+        if (!is_zero(*real)) out += core::pretty(*real) + (negative ? " - " : " + ") + im;
+        else out += (negative ? "-" : "") + im;
+    } else {
+        out = var + " ≈ " + number(numeric.real()) + (negative ? " - " : " + ") + number(std::fabs(numeric.imag())) + "i";
+    }
+    if (multiplicity > 1) out += " (multiplicity " + std::to_string(multiplicity) + ")";
+    return out;
+}
+
+std::string ComplexValue::toLatex(const std::string& var) const {
+    const bool negative = numeric.imag() < 0;
+    std::string out = core::latex(core::Variable(var));
+    if (is_exact()) {
+        const std::string im = is_one(*imag) ? "i" : is_constant(*imag) ? core::latex(*imag) + "i" : core::latex(*imag) + "\\,i";
+        out += " = ";
+        if (!is_zero(*real)) out += core::latex(*real) + (negative ? " - " : " + ") + im;
+        else out += (negative ? "-" : "") + im;
+    } else {
+        out += " \\approx " + number(numeric.real()) + (negative ? " - " : " + ") + number(std::fabs(numeric.imag())) + "i";
+    }
+    if (multiplicity > 1) out += "\\ \\text{(multiplicity " + std::to_string(multiplicity) + ")}";
+    return out;
+}
+
+std::string SolutionSet::complexToString() const {
+    std::string out;
+    const std::string var = variables.empty() ? "x" : variables[0];
+    for (const auto& c : complex) out += (out.empty() ? "" : " or ") + c.toString(var);
+    return out;
+}
+
+std::string SolutionSet::complexToLatex() const {
+    std::string out;
+    const std::string var = variables.empty() ? "x" : variables[0];
+    for (const auto& c : complex) out += (out.empty() ? "" : " \\quad\\text{or}\\quad ") + c.toLatex(var);
     return out;
 }
 

@@ -1,6 +1,6 @@
 # identities plan
 
-_Last updated 2026-12-05 · status: **first stage done** (branch `identities`)_
+_Last updated 2026-12-24 · status: **first stage done**, with the quadratic formula and fundamental theorems (#29)_
 
 Stored identities for solving equations, with **every case** of their parameters: `a^{x} = 1` gives x = 0 when a > 0 and a ≠ 1, every x when a = 1, x = 2k when a = −1, and so on. This is a cross-module feature: the pattern matcher and the inverse trigonometric functions go in [core](../core/plan.md), and the rule book and its use in the solver go in [solve](../solve/plan.md). It is the first step of solve items 4 (symbolic parameters) and 7 (transcendental equations).
 
@@ -53,10 +53,22 @@ Stored identities for solving equations, with **every case** of their parameters
   - a guide section, "Parameters and identities";
   - `bench_identities`, which compares table lookup with evaluating every condition.
 
+- [x] **8. The quadratic formula and the fundamental theorems** (issue #29):
+  - **The quadratic formula** (solve): a g² + b g + c = 0 for g the unknown, a power of it or a function of it, by the sign of the discriminant, with cases when the coefficients are symbolic. See [the solve architecture](../../docs/architecture/solve.md#the-quadratic-formula).
+  - **The fundamental theorem of algebra** (algebra, solve): `factor_over_complex`, and the solver's non-real roots with a step that counts all n.
+  - **The fundamental theorem of calculus** (calculus): d/dx ∫ₐ^{g(x)} f = f(g(x)) g′(x), named in the steps; the evaluation theorem for definite integrals, also with symbolic bounds.
+
 ## Later
 
 - More identities: `\log_{a} u = \log_{a} v`, `a^{u} = b^{v}` (take logarithms), `\sin u = \sin v`, and quadratics in `e^{u}` (`e^{2x} - 3e^{x} + 2 = 0`, by substituting t = e^{x}).
 - Inverse-function rules for `\arcsin u = b` and friends (b in the principal range).
+- **More fundamental theorems** (issue #29), each in its own module, the ones the solver can use first:
+  - number_theory: the fundamental theorem of arithmetic (`prime_factorization` exists; uniqueness, and factorisation of `BigInteger`);
+  - linalg: the fundamental theorem of linear algebra (rank–nullity, the four subspaces and their orthogonality, from the SVD);
+  - calculus: the gradient theorem for line integrals, then Green's, Stokes' and the divergence theorem;
+  - abstract_algebra: finitely generated abelian groups as products of cyclic groups; later the fundamental theorem of Galois theory (track 3);
+  - diffeq: existence and uniqueness (Picard–Lindelöf), to say when an initial value problem's answer is the only one;
+  - the FTC's hypothesis: checking that f is continuous on [a, b] symbolically rather than by quadrature.
 - Solving for a base (`a^{x} = 1` for a): `u^{c} = b` with a symbolic exponent.
 - Conditional rewrite identities for `simplify` (`\sqrt{u^{2}} = |u|`, `\ln(a^{u}) = u \ln a` for a > 0), using the same matcher and tables.
 - Conditions that couple parameters (a = b), which need more than axis-aligned cells.

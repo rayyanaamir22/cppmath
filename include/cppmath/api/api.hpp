@@ -48,6 +48,9 @@ struct Response {
     bool ok = false;                  ///< whether the operation succeeded
     std::string input_latex;          ///< the input as understood, in LaTeX (to show back to the user)
     std::string answer_latex;         ///< the answer, in LaTeX
+    /// solve: the non-real roots of a polynomial equation, in LaTeX (`x = -2i \quad\text{or}\quad x = 2i`); empty if none.
+    /// They are not solutions over the reals, but complete the count of roots (the fundamental theorem of algebra).
+    std::string complex_latex;
     std::string method;               ///< how it was found, e.g. "exact: factored over Q"
     std::vector<std::string> notes;   ///< caveats
     std::vector<core::Step> steps;    ///< the working (see `core::Step`; titles and details may hold `$…$` inline maths)

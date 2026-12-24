@@ -129,7 +129,7 @@ pretty(*sub.apply(*e));   // "2 * (t + 1) ^ 2 - 3 * (t + 1) + 1"
 
 ## 7. Differentiating and integrating
 
-`calculus::differentiate(expr, var)` (`calculus/diff.hpp`) returns the derivative, already simplified. It handles the chain rule, `sum`, `integral` (by Leibniz's rule) and `if`.
+`calculus::differentiate(expr, var)` (`calculus/diff.hpp`) returns the derivative, already simplified. It handles the chain rule, `sum`, `if`, and `integral`: by the **fundamental theorem of calculus** (d/dx ∫ₐˣ f(t) dt = f(x), and f(g(x)) g'(x) for an upper bound g(x)), or by Leibniz's rule when the integrand depends on x too.
 
 `calculus::antiderivative(expr, var)` (`calculus/integrate.hpp`) goes the other way, without the constant.
 - **Rules,** tried in order: linearity, a table of standard integrals, partial fractions for rational functions, substitution (f = g(u)·u'), and integration by parts.
@@ -139,6 +139,7 @@ pretty(*sub.apply(*e));   // "2 * (t + 1) ^ 2 - 3 * (t + 1) + 1"
 pretty(*calculus::differentiate(*parser.parse("x^3 * sin(x)"), "x"));   // "3 * x ^ 2 * sin(x) + x ^ 3 * cos(x)"
 pretty(*calculus::antiderivative(*parser.parse("x * exp(x)"), "x"));     // "x * exp(x) - exp(x)"
 pretty(*calculus::antiderivative(*parser.parse("2*x*cos(x^2)"), "x"));   // "sin(x ^ 2)"
+pretty(*calculus::differentiate(*parser.parse("integral(t, 0, x^2, sin(t))"), "x"));   // "sin(x ^ 2) * (2 * x)"
 ```
 
 For differential equations, a third argument says which variables are unknown functions of which, so d/dx y is y'.
@@ -152,6 +153,12 @@ calculus::differentiate(*parser.parse("x * y"), "x", {{"y", {"x"}}})->toString()
 ```cpp
 pretty(*calculus::definite_integral(*parser.parse("x * exp(-x)"), "x", *parser.parse("0"), *parser.parse("inf")).value);   // "1"
 calculus::definite_integral(*parser.parse("exp(-x^2)"), "x", *parser.parse("0"), *parser.parse("1")).numeric;            // 0.746824..., numerically
+```
+
+Bounds or an integrand with other letters give F(b) − F(a) by substitution (the fundamental theorem again), valid where the integrand is continuous between the bounds:
+
+```cpp
+pretty(*calculus::definite_integral(*parser.parse("sin(t)"), "t", *parser.parse("0"), *parser.parse("x")).value);   // "1 - cos(x)"
 ```
 
 ### Several variables
@@ -202,7 +209,14 @@ pretty(*algebra::collect(*parser.parse("a*x + b*x + x^2"), "x"));        // "x ^
 
 - **Exact coefficients:** `algebra::to_rational_polynomial` keeps them exact (`BigRational`).
 - **Factoring:** `algebra::factor_rational` factors over ℚ; `factor_rational` of x⁴ − 1 has 3 irreducible factors.
-- **Roots:** `algebra/roots.hpp` gives complex roots and multiplicities.
+- **Roots:** `algebra/roots.hpp` gives complex roots and multiplicities, for real or complex coefficients.
+- **The fundamental theorem of algebra:** `algebra::factor_over_complex(p)` writes p as a_n (z − r₁)^m₁ ⋯ (z − r_k)^m_k, numerically. The multiplicities add up to the degree, and that is checked.
+
+```cpp
+auto f = algebra::factor_over_complex(algebra::Polynomial<double>({1, 0, 0, 1}));   // z³ + 1
+f.degree();   // 3: the roots -1 and 1/2 ± (√3/2) i
+algebra::complex_roots(algebra::Polynomial<std::complex<double>>({{0, -1}, 0, 1}));   // z² - i: ±(√2/2)(1 + i)
+```
 
 ## 9. Solving
 
@@ -211,12 +225,14 @@ pretty(*algebra::collect(*parser.parse("a*x + b*x + x^2"), "x"));        // "x ^
 ```cpp
 solve::solve("x^2 - x - 1 = 0").toString();      // "x = (1 - sqrt(5)) / 2 or x = (1 + sqrt(5)) / 2"
 solve::solve("2x + y = 1; x - y = 2").toString(); // "x = 1, y = -1"
+solve::solve("x^2 + 4 = 0").complexToString();    // "x = -2i or x = 2i" (and toString() is "no solution")
 ```
 
 | Shape | Method | Answer |
 |---|---|---|
 | linear in the unknowns, any number of equations | Gaussian elimination over ℚ | exact: a point, none, all, or a family with free variables |
-| one polynomial equation, rational coefficients | factoring over ℚ | exact for linear and quadratic factors; numeric for higher degrees |
+| one quadratic equation, rational coefficients | the quadratic formula, by the sign of the discriminant | exact |
+| one polynomial equation, rational coefficients | factoring over ℚ (a quadratic in x^k is substituted first) | exact for linear and quadratic factors; numeric for higher degrees |
 | one rational equation, rational coefficients | denominators cleared, then factoring | exact; poles left out |
 | one equation the identities can undo (`2^x = 8`, `sin(x) = 1/2`, `\|2x - 1\| = 3`) | identities, case by case (section 11) | exact, including periodic families |
 | one polynomial equation, other real coefficients | polynomial root finding | numeric |
@@ -226,7 +242,8 @@ The returned `SolutionSet` holds:
 - `kind`: `None`, `Finite`, `All`, `Parametric`, `Cases` (the answer depends on parameters) or `Condition` (an inequality left unsolved);
 - `points`: each variable's value as an exact `Expression` (when there is one), its `numeric` value, and its `multiplicity`;
 - `method`: how the answer was found;
-- `notes`: caveats, such as complex roots left out or a numerical search that can miss roots;
+- `notes`: caveats, such as a numerical search that can miss roots;
+- `complex`: for a polynomial equation, its non-real roots. They aren't solutions (the solver works over the reals), but by the fundamental theorem of algebra they and the real roots make up the degree, and a step says so;
 - `integers`: names such as `k` in a periodic family (`x = 2k`), which range over the integers;
 - `cases`: for `Cases`, a condition on the parameters and the answer under it.
 
@@ -287,6 +304,14 @@ These come from a book of **identities** (`solve/identities.hpp`), written in La
 | `u^{2} = b`, `u^{n} = b`, `\sqrt{u} = b`, `\left\|u\right\| = b`, `\left\|u\right\| = \left\|v\right\|`, `u v = 0` | the sign of b, the parity of n |
 | `\sin u = b`, `\cos u = b`, `\tan u = b` | \|b\| > 1, b = ±1, b = 0, the rest; periodic families |
 | `u + c = b`, `u - c = b`, `c - u = b`, `-u = b`, `c u = b`, `\frac{u}{c} = b`, `\frac{c}{u} = b` | isolation moves; c = 0 is its own case |
+
+**The quadratic formula** comes before the identities. An equation a g² + b g + c = 0 is solved for g by the formula, then g = each root is solved in turn. Here g is the unknown, a power of it (`u^{6} - 3u^{3} + 2 = 0` is quadratic in u³), or a function of it (eˣ, sin x, 2ˣ; 4ˣ counts as (2ˣ)²). Square roots are left to the radical method. With symbolic coefficients there is a case for each sign of the discriminant, and one for a = 0:
+
+```cpp
+solve::solve("x^{2} + b x + 1 = 0").toString();
+// "if b ^ 2 - 4 > 0: x = (-b - sqrt(b ^ 2 - 4)) / 2 or x = (sqrt(b ^ 2 - 4) - b) / 2; if b ^ 2 - 4 = 0: x = -(b / 2); if b ^ 2 - 4 < 0: no solution"
+solve::solve("e^{2x} - 3e^{x} + 2 = 0").toString();   // "x = 0 or x = log(2)", with t = e^x
+```
 
 - **How it works:** the solver matches the equation against the patterns, where `u` and `v` stand for anything containing the unknown and other letters for anything free of it. It takes the case that holds, and solves the resulting equation again, so `3 \cdot 2^{x} - 3 = 0` becomes `2^{x} = 1`, then `x = 0`.
 - **Numbers or symbols:** when the parameters are numbers, one case applies (`2^{x} = 8` gives `x = 3`). When they are letters, every case is listed, and `SolveOptions::assumptions` (`"a > 0"`, in either syntax) removes the cases it rules out.
@@ -365,7 +390,7 @@ core::StepLog log;
 solve::SolveOptions options;
 options.steps = &log;
 solve::solve("x^2 - 5x + 6 = 0", options);
-log.steps()[0].title;   // "Factor"
+log.steps()[0].title;   // "Use the quadratic formula"
 ```
 
 **One entry point.** `api::run(operation, input, options)` (`api/api.hpp`) answers any of `solve`, `simplify`, `derivative`, `integral`, `limit`, `taylor` or `ode`, with the steps. `run_json` does the same with strings, for the web front end. It never throws: errors come back in the response. If the text is always LaTeX, pass `{"syntax": "latex"}`: a short input such as `ax + b` has nothing that marks it as LaTeX.

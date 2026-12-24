@@ -100,6 +100,7 @@ Response solve_operation(const std::string& input, const Options& options, core:
     solve::SolutionSet s = solve::solve(equations, o);
     shorten(s);
     r.answer_latex = core::drop_negation_brackets(s.toLatex());
+    r.complex_latex = core::drop_negation_brackets(s.complexToLatex());
     r.method = s.method;
     r.notes = s.notes;
     return r;

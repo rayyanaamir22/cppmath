@@ -10,6 +10,7 @@
 #include "cppmath/numerics/quadrature.hpp"
 #include "cppmath/utils/format.hpp"
 #include <cmath>
+#include <limits>
 #include <optional>
 #include <set>
 #include <stdexcept>
@@ -88,7 +89,9 @@ std::optional<Exact> by_antiderivative(const core::Expression& f, const std::str
         log->add("Evaluate at the bounds",
                  "F\\left(" + core::step_latex(b) + "\\right) - F\\left(" + core::step_latex(a) + "\\right) = " +
                      core::step_latex(*upper.value) + " - " + bracketed(core::step_latex(*lower.value)),
-                 improper ? "an infinite bound means a limit of F there" : "the fundamental theorem of calculus");
+                 improper ? "an infinite bound means a limit of F there"
+                          : "the evaluation theorem (fundamental theorem of calculus): $\\int_{a}^{b} f = F(b) - F(a)$ "
+                            "when $f$ is continuous on $[a, b]$");
     }
     core::ExprPtr value = tidy(*build::sub(std::move(upper.value), std::move(lower.value)));
     return Exact{std::move(value), upper.numeric - lower.numeric};
@@ -122,9 +125,56 @@ IntegralResult combine(std::optional<Exact> exact, const std::optional<numerics:
 }
 } // namespace
 
+namespace {
+// Bounds or an integrand with other symbols (∫₀ˣ sin t dt, ∫₀¹ a t dt): F(b) − F(a), substituted rather than taken as
+// limits, since nothing can be checked numerically. This is the fundamental theorem of calculus: as a function of
+// its upper bound x, ∫ₐˣ f is the antiderivative of f that is 0 at a.
+IntegralResult symbolic_integral(const core::Expression& f, const std::string& var, const core::Expression& a,
+                                 const core::Expression& b, core::StepLog* log) {
+    for (const auto* bound : {&a, &b})
+        if (core::free_variables(*bound).empty() && std::isinf(core::evaluate_real(*bound)))
+            throw std::invalid_argument("definite_integral: an infinite bound with parameters in the integrand is not supported yet");
+    core::ExprPtr F;
+    {
+        core::StepLog::Group group(log, "Find an antiderivative");
+        try {
+            F = antiderivative(f, var, log);
+        } catch (const std::invalid_argument& e) {
+            throw std::invalid_argument(std::string("definite_integral: with symbolic bounds or parameters an antiderivative is "
+                                                    "needed, and none was found (") + e.what() + ")");
+        }
+        group.result("F\\left(" + var + "\\right) = " + core::step_latex(*F));
+    }
+    auto at = [&](const core::Expression& point) {
+        core::Substitution s;
+        s.bind(var, point);
+        return tidy(*s.apply(*F));
+    };
+    core::ExprPtr upper = at(b), lower = at(a);
+    if (log)
+        log->add("Evaluate at the bounds",
+                 "F\\left(" + core::step_latex(b) + "\\right) - F\\left(" + core::step_latex(a) + "\\right) = " +
+                     core::step_latex(*upper) + " - " + bracketed(core::step_latex(*lower)),
+                 "the fundamental theorem of calculus: $\\int_{a}^{b} f = F(b) - F(a)$ when $f$ is continuous between the bounds");
+    core::ExprPtr value = tidy(*build::sub(std::move(upper), std::move(lower)));
+    if (log) log->add("Simplify", core::step_latex(*value));
+    double numeric = std::numeric_limits<double>::quiet_NaN();
+    if (core::free_variables(*value).empty()) {
+        try {
+            numeric = core::evaluate_real(*value);
+        } catch (const std::exception&) {
+        }
+    }
+    return {std::move(value), numeric, 0, true,
+            "antiderivative (fundamental theorem of calculus); valid where the integrand is continuous between the bounds"};
+}
+} // namespace
+
 IntegralResult definite_integral(const core::Expression& f, const std::string& var, const core::Expression& a,
                                  const core::Expression& b, core::StepLog* log) {
-    require_variables(f, {var}, "definite_integral");
+    bool symbolic = !core::free_variables(a).empty() || !core::free_variables(b).empty();
+    for (const auto& v : core::free_variables(f)) symbolic = symbolic || v != var;
+    if (symbolic) return symbolic_integral(f, var, a, b, log);
     const double lo = bound_value(a, "definite_integral"), hi = bound_value(b, "definite_integral");
     if (lo == hi) return {build::num(0), 0, 0, true, "empty interval"};
     if (lo > hi) {   // ∫ₐᵇ = −∫ᵇₐ

@@ -62,7 +62,7 @@ Stored identities for solving equations, with **every case** of their parameters
 
 - More identities: `\log_{a} u = \log_{a} v`, `a^{u} = b^{v}` (take logarithms), `\sin u = \sin v`, and quadratics in `e^{u}` (`e^{2x} - 3e^{x} + 2 = 0`, by substituting t = e^{x}).
 - Inverse-function rules for `\arcsin u = b` and friends (b in the principal range).
-- **More fundamental theorems** (issue #29), each in its own module, the ones the solver can use first:
+- **More fundamental theorems** (issue #31), each in its own module, the ones the solver can use first:
   - number_theory: the fundamental theorem of arithmetic (`prime_factorization` exists; uniqueness, and factorisation of `BigInteger`);
   - linalg: the fundamental theorem of linear algebra (rank–nullity, the four subspaces and their orthogonality, from the SVD);
   - calculus: the gradient theorem for line integrals, then Green's, Stokes' and the divergence theorem;

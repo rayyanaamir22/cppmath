@@ -63,7 +63,23 @@ TEST_CASE("the JSON response has every field, and nested steps") {
     for (const char* field : {"\"ok\":true", "\"input_latex\":", "\"answer_latex\":", "\"complex_latex\":\"\"", "\"method\":", "\"notes\":[",
                               "\"steps\":[{\"title\":", "\"substeps\":[{", "\"error\":\"\""})
         CHECK(json.find(field) != std::string::npos);
-    CHECK(api::operations().size() == 7);
+    CHECK(api::operations().size() == 8);
+}
+
+TEST_CASE("factor: the prime factorisation of an integer, with a step per prime") {
+    api::Response r = api::run("factor", "360");
+    CHECK(r.ok);
+    CHECK(r.answer_latex == "360 = 2^{3} \\cdot 3^{2} \\cdot 5");
+    REQUIRE(r.steps.size() == 3);
+    CHECK(r.steps[0].latex == "360 = 2^{3} \\cdot 45");
+    CHECK(r.steps[2].title == "What is left is prime");
+    r = api::run("factor", "97");
+    CHECK(r.notes == std::vector<std::string>{"97 is prime"});
+    CHECK(api::run("factor", "18446744073709551617").answer_latex == "18446744073709551617 = 274177 \\cdot 67280421310721");
+    CHECK(api::run("factor", "-12").answer_latex == "-12 = -2^{2} \\cdot 3");
+    CHECK(api::run("factor", "1\\,000").answer_latex == "1000 = 2^{3} \\cdot 5^{3}");
+    CHECK_FALSE(api::run("factor", "x^2 - 1").ok);
+    CHECK_FALSE(api::run("factor", "0").ok);
 }
 
 TEST_CASE("the syntax option decides how text without a command is read") {

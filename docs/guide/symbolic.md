@@ -199,7 +199,7 @@ r.method;           // "L'Hôpital's rule (1 time)"
 pretty(*calculus::limit(*parser.parse("(1 + 1/x)^x"), "x", *parser.parse("inf")).value);   // "e"
 ```
 
-## 8. Polynomials
+## 8. Integers and polynomials
 
 `algebra/expression.hpp` turns expressions in one variable into `Polynomial`s, and back.
 
@@ -210,6 +210,16 @@ algebra::real_roots(p);                                                   // {-2
 pretty(*algebra::collect(*parser.parse("a*x + b*x + x^2"), "x"));        // "x ^ 2 + (a + b) * x"
 ```
 
+**Integers: the fundamental theorem of arithmetic** (`number_theory/factorization.hpp`).
+- **The theorem:** every integer n > 1 is a product of primes, uniquely up to order. `number_theory::factorize(n)` gives that product for a `BigInteger` of any size.
+- **Corollaries:** `divisors`, `divisor_count` (τ), `divisor_sum` (σ), `totient` (φ), and `power_part(n, k)`, which writes n = aᵏ·b with b free of k-th powers. The solver uses it to write √48 as 4√3, with the factorisation as a step.
+
+```cpp
+number_theory::factorize(number_theory::BigInteger(360)).toString();   // "2^3 * 3^2 * 5"
+number_theory::power_part(number_theory::BigInteger(72), 2);           // (6, 2): √72 = 6√2
+```
+
+**Polynomials:**
 - **Exact coefficients:** `algebra::to_rational_polynomial` keeps them exact (`BigRational`).
 - **Factoring:** `algebra::factor_rational` factors over ℚ; `factor_rational` of x⁴ − 1 has 3 irreducible factors.
 - **Roots:** `algebra/roots.hpp` gives complex roots and multiplicities, for real or complex coefficients.
@@ -400,7 +410,7 @@ solve::solve("x^2 - 5x + 6 = 0", options);
 log.steps()[0].title;   // "Use the quadratic formula"
 ```
 
-**One entry point.** `api::run(operation, input, options)` (`api/api.hpp`) answers any of `solve`, `simplify`, `derivative`, `integral`, `limit`, `taylor` or `ode`, with the steps. `run_json` does the same with strings, for the web front end. It never throws: errors come back in the response. If the text is always LaTeX, pass `{"syntax": "latex"}`: a short input such as `ax + b` has nothing that marks it as LaTeX.
+**One entry point.** `api::run(operation, input, options)` (`api/api.hpp`) answers any of `solve`, `simplify`, `derivative`, `integral`, `limit`, `taylor`, `ode` or `factor` (the prime factorisation of an integer), with the steps. `run_json` does the same with strings, for the web front end. It never throws: errors come back in the response. If the text is always LaTeX, pass `{"syntax": "latex"}`: a short input such as `ax + b` has nothing that marks it as LaTeX.
 
 ```cpp
 api::run("limit", "\\frac{\\sin x}{x}", api::parse_options("{\"point\": \"0\"}")).answer_latex;   // "1"

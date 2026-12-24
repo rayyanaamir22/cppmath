@@ -42,8 +42,8 @@ core::ExprPtr to_expression(const number_theory::BigRational& q);
  * @brief The square root of a non-negative rational, simplified: sqrt(3/4) is sqrt(3) / 2, sqrt(8) is 2 * sqrt(2),
  *        and sqrt(9/4) is 3/2.
  *
- * Square factors are found by trial division up to 10^4, so a huge square factor may stay under the root (the value
- * is still right). @throws std::invalid_argument if q is negative.
+ * Square factors come from the prime factorisation (`number_theory::power_part`). @throws std::invalid_argument if q
+ * is negative.
  */
 core::ExprPtr sqrt_expression(const number_theory::BigRational& q);
 

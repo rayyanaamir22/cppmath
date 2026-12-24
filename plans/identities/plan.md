@@ -64,7 +64,7 @@ Stored identities for solving equations, with **every case** of their parameters
 - Inverse-function rules for `\arcsin u = b` and friends (b in the principal range).
 - **Complex numbers** (issue #31): the imaginary unit `i` in core with `evaluate_complex`, and complex solutions of polynomial equations (`Domain::Complex`) are done. Next: Euler's formula e^{iθ} = cos θ + i sin θ as an identity, and irreducible, prime and coprime polynomials.
 - **More fundamental theorems** (issue #31), each in its own module, the ones the solver can use first:
-  - number_theory: the fundamental theorem of arithmetic (`prime_factorization` exists; uniqueness, and factorisation of `BigInteger`);
+  - number_theory: the fundamental theorem of arithmetic: done (`number_theory::factorize`, see [number_theory](../number_theory/plan.md) item 6);
   - linalg: the fundamental theorem of linear algebra (rank–nullity, the four subspaces and their orthogonality, from the SVD);
   - calculus: the gradient theorem for line integrals, then Green's, Stokes' and the divergence theorem;
   - abstract_algebra: finitely generated abelian groups as products of cyclic groups; later the fundamental theorem of Galois theory (track 3);

@@ -3,6 +3,7 @@
  * @brief Conversions between polynomials and core expressions.
  */
 #include "cppmath/algebra/expression.hpp"
+#include "cppmath/number_theory/factorization.hpp"
 #include "cppmath/core/Analysis.hpp"
 #include "cppmath/core/Apply.hpp"
 #include "cppmath/core/Builders.hpp"
@@ -382,17 +383,10 @@ core::ExprPtr sqrt_expression(const number_theory::BigRational& q) {
     using number_theory::BigInteger;
     using number_theory::BigRational;
     if (q.sign() < 0) throw std::invalid_argument("sqrt_expression: negative argument");
-    // sqrt(p/q) = sqrt(p q) / q, and p q = k^2 d with d free of small square factors: k sqrt(d) / q.
-    BigInteger n = q.numerator() * q.denominator();
-    BigInteger k(1);
-    for (long long f = 2; f <= 10000; ++f) {
-        const BigInteger sq(f * f);
-        if (sq > n) break;
-        while (n.divmod(sq).second.is_zero()) {
-            n = n.divmod(sq).first;
-            k = k * BigInteger(f);
-        }
-    }
+    if (q.sign() == 0) return b::num(0);
+    // sqrt(p/q) = sqrt(p q) / q, and p q = k^2 d with d square-free (from its prime factorisation): k sqrt(d) / q.
+    const auto kd = number_theory::power_part(q.numerator() * q.denominator(), 2);
+    const BigInteger k = kd.first, n = kd.second;
     const BigRational outside(k, q.denominator());
     if (n == BigInteger(1)) return to_expression(outside);
     core::ExprPtr root = b::sqrt(to_expression(BigRational(n)));

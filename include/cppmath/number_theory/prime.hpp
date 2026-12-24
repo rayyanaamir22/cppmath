@@ -58,6 +58,9 @@ std::pair<unsigned long long, unsigned long long> gcd_lcm(const std::vector<unsi
 
 /**
  * @brief Computes the prime factorization of a number.
+ *
+ * Trial division by the primes below 1000, then Pollard's rho (Brent's variant) on what is left, which needs about
+ * n^(1/4) steps per factor rather than n^(1/2). For integers of any size see `factorize` (`factorization.hpp`).
  * @param n The number to factorize.
  * @return Prime factors with multiplicity, ascending; empty for n = 1.
  * @throws std::invalid_argument if n is 0.

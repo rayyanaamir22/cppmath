@@ -10,9 +10,11 @@
 #include "cppmath/core/parse/LatexParser.hpp"
 #include "cppmath/core/parse/Parser.hpp"
 #include "cppmath/diffeq/solve.hpp"
+#include "cppmath/number_theory/factorization.hpp"
 #include "cppmath/solve/solve.hpp"
 #include "cppmath/utils/format.hpp"
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <stdexcept>
 #include <string>
@@ -211,10 +213,57 @@ Response ode_operation(const std::string& input, const Options& options, core::S
     r.notes = s.notes;
     return r;
 }
+
+// An integer, written with digits and an optional sign (spaces and LaTeX thin spaces \, allowed): 360, -1 000 000.
+number_theory::BigInteger integer_input(std::string text) {
+    std::string digits;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const char c = text[i];
+        if (c == ' ' || c == '{' || c == '}') continue;
+        if (c == '\\' && i + 1 < text.size() && (text[i + 1] == ',' || text[i + 1] == ' ')) {
+            ++i;
+            continue;
+        }
+        if (!(std::isdigit(static_cast<unsigned char>(c)) || ((c == '-' || c == '+') && digits.empty())))
+            throw std::invalid_argument("factor: give an integer, such as 360");
+        if (c != '+') digits += c;
+    }
+    if (digits.empty() || digits == "-") throw std::invalid_argument("factor: give an integer, such as 360");
+    return number_theory::BigInteger(digits);
+}
+
+// The prime factorisation, one prime at a time: 360 = 2^3 · 45, 45 = 3^2 · 5, 5 is prime.
+Response factor_operation(const std::string& input, core::StepLog& log) {
+    Response r;
+    const number_theory::BigInteger n = integer_input(input);
+    r.input_latex = n.toString();
+    const number_theory::Factorization f = number_theory::factorize(n);
+    number_theory::BigInteger rest = n < number_theory::BigInteger(0) ? -n : n;
+    for (std::size_t k = 0; k < f.powers.size(); ++k) {
+        const auto& p = f.powers[k];
+        number_theory::BigInteger power(1);
+        for (unsigned e = 0; e < p.exponent; ++e) power *= p.prime;
+        const number_theory::BigInteger after = rest / power;
+        const std::string pe = p.prime.toString() + (p.exponent > 1 ? "^{" + std::to_string(p.exponent) + "}" : "");
+        if (after == number_theory::BigInteger(1)) {
+            log.add(k == 0 ? "It is prime" : "What is left is prime", pe == rest.toString() ? pe : rest.toString() + " = " + pe,
+                    k == 0 ? "no prime up to its square root divides it" : "");
+        } else {
+            log.add("Divide by $" + p.prime.toString() + "$", rest.toString() + " = " + pe + " \\cdot " + after.toString(),
+                    p.exponent > 1 ? "$" + p.prime.toString() + "$ divides it " + std::to_string(p.exponent) + " times" : "");
+        }
+        rest = after;
+    }
+    r.answer_latex = n.toString() + " = " + f.toLatex();
+    if (f.powers.empty()) r.answer_latex = n.toString() + " \\text{ is a unit (no prime factors)}";
+    r.method = "prime factorisation, unique by the fundamental theorem of arithmetic";
+    if (f.powers.size() == 1 && f.powers[0].exponent == 1) r.notes.push_back(f.powers[0].prime.toString() + " is prime");
+    return r;
+}
 } // namespace
 
 const std::vector<std::string>& operations() {
-    static const std::vector<std::string> names = {"solve", "simplify", "derivative", "integral", "limit", "taylor", "ode"};
+    static const std::vector<std::string> names = {"solve", "simplify", "derivative", "integral", "limit", "taylor", "ode", "factor"};
     return names;
 }
 
@@ -230,6 +279,7 @@ Response run(const std::string& operation, const std::string& input, const Optio
         else if (operation == "limit") r = limit_operation(input, options, log);
         else if (operation == "taylor") r = taylor_operation(input, options, log);
         else if (operation == "ode") r = ode_operation(input, options, log);
+        else if (operation == "factor") r = factor_operation(input, log);
         else throw std::invalid_argument("unknown operation '" + operation + "'");
         r.ok = true;
         r.steps = log.steps();

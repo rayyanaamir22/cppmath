@@ -48,7 +48,7 @@ Two notes on the instrumentation:
   "error": "" }
 ```
 
-- **Operations:** `solve`, `simplify`, `derivative`, `integral` (definite when given bounds), `limit`, `taylor` and `ode`.
+- **Operations:** `solve`, `simplify`, `derivative`, `integral` (definite when given bounds), `limit`, `taylor`, `ode` and `factor` (an integer's prime factorisation, with a step per prime).
 - **Input:** plain text or LaTeX. The `syntax` option says which. Without it `looks_like_latex` decides, and takes text with no command or braced script for plain: there `ax + b` has one variable called `ax`, so a front end that sends LaTeX should set `"syntax": "latex"`.
 - **Options:** a flat JSON object (`var`, `point`, `side`, `lower`, `upper`, `order`, `assumptions`, `syntax`, `domain`). `"domain": "complex"` makes `solve` list every root of a polynomial equation, complex ones after the real ones.
 - **Non-real roots:** for a polynomial equation, `complex_latex` lists its non-real roots (`x = -2i \quad\text{or}\quad x = 2i` for x² + 4 = 0), empty if there are none. They aren't solutions over ℝ, so `answer_latex` stays "no solution"; a UI can show them underneath.

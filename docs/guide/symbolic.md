@@ -191,6 +191,23 @@ calculus::ExpressionMatrix J = calculus::jacobian(F, {"x", "y"});   // [[2 * x, 
 pretty(*calculus::laplacian(*parser.parse("x^2 - y^2"), {"x", "y"}));   // "0": harmonic
 ```
 
+**Line integrals** (`calculus/line_integral.hpp`) run along a `Curve`: components x_i(t) for t from a to b.
+- **`line_integral(F, vars, C)`** is ∫_C F·dr.
+  - When F has a potential f (`potential`, which checks that the Jacobian is symmetric), it is the **gradient theorem**: f(end) − f(start), exactly, whatever the path. The answer is checked against the parametrised integral, which catches a field like (−y, x)/(x² + y²) whose potential breaks around a hole.
+  - Otherwise it is ∫ₐᵇ F(r(t))·r′(t) dt.
+- **`scalar_line_integral(f, vars, C)`** is ∫_C f ds; with f = 1 it is the curve's length.
+- **`green_rectangle`** gives the circulation around a rectangle by **Green's theorem**: ∬ (∂Q/∂x − ∂P/∂y) dA.
+
+```cpp
+calculus::ExpressionVector G;
+G.push_back(parser.parse("2*x*y"));
+G.push_back(parser.parse("x^2 + 3*y^2"));
+calculus::Curve C{{}, "t", parser.parse("0"), parser.parse("1")};
+C.point.push_back(parser.parse("t^2"));
+C.point.push_back(parser.parse("2*t^3"));
+pretty(*calculus::line_integral(G, {"x", "y"}, C).value);   // "10": f = x²y + y³, so f(1, 2) - f(0, 0)
+```
+
 ### Taylor polynomials
 
 `calculus::taylor(f, var, point, n)` (`calculus/taylor.hpp`) gives the Taylor polynomial of degree n, with exact coefficients. `taylor_coefficients` gives the coefficients alone, and `taylor_polynomial` gives them as an exact `algebra::Polynomial`.

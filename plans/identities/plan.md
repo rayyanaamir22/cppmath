@@ -66,7 +66,7 @@ Stored identities for solving equations, with **every case** of their parameters
 - **More fundamental theorems** (issue #31), each in its own module, the ones the solver can use first:
   - number_theory: the fundamental theorem of arithmetic (`prime_factorization` exists; uniqueness, and factorisation of `BigInteger`);
   - linalg: the fundamental theorem of linear algebra (rank–nullity, the four subspaces and their orthogonality, from the SVD);
-  - calculus: the gradient theorem for line integrals, then Green's, Stokes' and the divergence theorem;
+  - calculus: the gradient theorem for line integrals and Green's theorem on rectangles: done (`calculus/line_integral.hpp`, [calculus](../calculus/plan.md) item 12); Stokes' and the divergence theorem need surface integrals;
   - abstract_algebra: finitely generated abelian groups as products of cyclic groups; later the fundamental theorem of Galois theory (track 3);
   - diffeq: existence and uniqueness (Picard–Lindelöf), to say when an initial value problem's answer is the only one;
   - the FTC's hypothesis: checking that f is continuous on [a, b] symbolically rather than by quadrature.

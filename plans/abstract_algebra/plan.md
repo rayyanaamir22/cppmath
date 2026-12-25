@@ -1,6 +1,6 @@
 # abstract_algebra plan
 
-_Last updated 2026-12-24 · status: **active**_
+_Last updated 2026-12-25 · status: **active**_
 
 Models algebraic structures the way the coursework defines them. A structure is a carrier set together with operations: groups, rings, fields, vector spaces and Lie algebras, each with its element type. It is the "faithful mathematics" pillar of cppmath, and the place where concrete carriers for core's interpretations come from (F_p today).
 
@@ -18,22 +18,19 @@ How it is built (CRTP hierarchy, operations as objects): [docs/architecture/abst
 - **Tests:** `test_finite_field`, `test_structures`, `test_group`, `test_lie`, `test_field_interpretation`, `test_field_polynomial`, `test_quaternion`, `test_abelian`. Examples: `example_field`, `example_group`, `example_ring`, `example_vector_space`, `example_lie` (Heisenberg algebra and group), `example_rotation` (so(3), exp, integrating through gimbal lock), `example_adjoint` (BCH, Killing forms, the double cover), `example_quaternion` (the algebra) and `example_gimbal_lock` (rotations against Euler angles).
 
 **Known issues**
-- `field/Field.hpp` and `field/FieldElement.hpp` include each other. It compiles only because of include guards and include order.
-- `AlgebraicElement::value()` returns `int`, which bakes "elements are integers" into the base. Permutations, vectors and Lie elements return a meaningless 0.
-- Example structures hand out elements whose parent is a *copy* of the structure (`make_shared(*this)`), not the structure itself.
-- `src/abstract_algebra/**.cpp` include headers through `../../../include/...` relative paths, against the CLAUDE.md include rule.
-- `*Element.cpp` files contain only a comment.
+- `FiniteField` checks primality and computes inverses itself instead of using [number_theory](../number_theory/plan.md)'s (see the dependency decision).
 - `linalg::Vector` is disconnected from `VectorSpace`. This is shared with [linalg](../linalg/plan.md): it used to inherit `VectorElement`.
 
 ## Roadmap
 
-- [ ] **1. Clean-up.**
-  - Switch to `#include "cppmath/..."`.
-  - Break the `Field.hpp` ↔ `FieldElement.hpp` cycle by forward-declaring, and move each `example::` type into its own header (`field/FiniteField.hpp`, ...).
-  - Delete or fill the empty `*Element.cpp`.
-  - Replace `int value()` with a per-type representation (decision below).
-  - Hand out elements whose parent is the real structure (`enable_shared_from_this`, or structures always held by `shared_ptr`).
-  - *Done when:* every header compiles on its own (`clang++ -fsyntax-only` per header) and the tests pass unchanged.
+- [x] **1. Clean-up** (#43):
+  - `#include "cppmath/..."` everywhere;
+  - the abstract headers (`Field.hpp`, `FieldElement.hpp`, `Ring.hpp`, …) hold only abstract classes, and each example has its own header and source: `field/FiniteField`, `ring/IntegerMod4`, `vector/R2VectorSpace`, `vector/NumericVectorSpace`;
+  - the empty `.cpp` files are gone;
+  - `AlgebraicElement` has no `value()`: each element exposes what it holds (`residue()` for F_p and Z/4Z, `permutation()`, coordinates);
+  - example structures derive from `std::enable_shared_from_this` and hand out elements that point to themselves (`self()`), so structures are made with `std::make_shared`.
+
+  Every header compiles on its own.
 - [ ] **2. Polynomial rings** (the elements are ready: `FiniteFieldPolynomial`). `PolynomialRing<R>`: a `Ring` whose elements are [algebra](../algebra/plan.md)'s `Polynomial<T>` over a ring or field R. Tests: the ring axioms on samples, and division with remainder over a field.
 - [ ] **3. Quotient structures.**
   - Z/nZ as a quotient of Z, replacing the hard-coded `IntegerMod4` with `IntegerMod<n>` or a runtime n.
@@ -77,7 +74,8 @@ How it is built (CRTP hierarchy, operations as objects): [docs/architecture/abst
 
 ## Decisions needed
 
-- **Element representation:** replace `int value()` with what? A template value type, or no common accessor at all? Quaternions already use plain values, which works with the existing structure templates.
+- **Decided (#43):** no common element accessor. Generic code uses `equals()` and the structure's operations; each element type exposes its own representation.
+- **Decided (#43):** structures that hand out elements are owned by `std::shared_ptr` (`enable_shared_from_this`), so an element keeps its structure alive. A structure on the stack still offers its operations, but asking it for elements throws `std::logic_error`.
 - **Library vs examples:** which structures graduate from `example::` into the library proper (Z/nZ, GF(pⁿ), Sₙ)?
 - **Dependency direction with number_theory:** `abstract_algebra` → `number_theory` seems natural (fields need primality and inverses).
 - **Decided:** `LieGroup` and `FiniteGroup` both refine an element-agnostic `Group`; discrete structures keep `AlgebraicElement` elements, continuous ones use plain values (see the architecture doc).

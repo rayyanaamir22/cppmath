@@ -11,17 +11,13 @@ namespace abstract_algebra {
  * @tparam Derived       the concrete element class (CRTP).
  * @tparam StructureType the group class it belongs to.
  *
- * Stores an integer `value_`; the default `equals()` compares it. Elements that
- * aren't integers (e.g. permutations) override `equals()`.
+ * It holds no value itself: each concrete element type stores what it is (a permutation for S₃) and defines
+ * `equals()` for it.
  */
 template<typename Derived, typename StructureType>
 class GroupElement : public AlgebraicElement<Derived, StructureType> {
-protected:
-    int value_;
 public:
-    /** @param value integer representative (ignored by non-integer groups). */
-    GroupElement(std::shared_ptr<const StructureType> parent_structure = nullptr, int value = 0)
-        : AlgebraicElement<Derived, StructureType>(parent_structure), value_(value) {}
+    using AlgebraicElement<Derived, StructureType>::AlgebraicElement;
     virtual ~GroupElement() = default;
     /** @brief The inverse g^{-1}, with g * g^{-1} = identity. */
     virtual Derived inverse(const StructureType& structure) const = 0;
@@ -29,9 +25,6 @@ public:
     virtual Derived identity(const StructureType& structure) const = 0;
     /** @brief The group operation `*this * other`. */
     virtual Derived operate(const Derived& other, const StructureType& structure) const override = 0;
-    virtual int value() const override { return value_; }
-    /** @brief Compares integer values; override for non-integer elements. */
-    virtual bool equals(const Derived& other) const override { return value_ == other.value(); }
 };
 
 } // namespace abstract_algebra

@@ -76,7 +76,7 @@ A Symbolab-style web calculator over the engine:
 
 ### 5. Correctness backlog
 Small fixes worth clearing before building on the modules, each listed in its module's plan:
-- **abstract_algebra:** relative includes and a header cycle; its private copies of primality and modular inverse.
+- **abstract_algebra:** its private copies of primality and modular inverse (the relative includes and the header cycle are fixed, #43).
 - **sets:** `FiniteSet::elements` is public and mutable.
 
 ### 6. Infrastructure

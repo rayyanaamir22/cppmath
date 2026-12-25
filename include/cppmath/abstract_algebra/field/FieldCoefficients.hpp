@@ -1,5 +1,5 @@
 #pragma once
-#include "cppmath/abstract_algebra/field/Field.hpp"
+#include "cppmath/abstract_algebra/field/FiniteField.hpp"
 #include "cppmath/algebra/polynomial.hpp"
 #include <memory>
 #include <stdexcept>
@@ -32,7 +32,7 @@ public:
     /// n mod p.
     FiniteFieldElement integer(int n) const { return FiniteFieldElement(field_, n); }
     /// Whether a is 0.
-    bool is_zero(const FiniteFieldElement& a) const { return a.int_value() == 0; }
+    bool is_zero(const FiniteFieldElement& a) const { return a.residue() == 0; }
     /// Whether a and b are the same element.
     bool equal(const FiniteFieldElement& a, const FiniteFieldElement& b) const { return a.equals(b); }
     /// a + b
@@ -42,7 +42,7 @@ public:
     /// a * b
     FiniteFieldElement mul(const FiniteFieldElement& a, const FiniteFieldElement& b) const { return a.multiply(b, *field_); }
     /// -a
-    FiniteFieldElement neg(const FiniteFieldElement& a) const { return integer(-a.int_value()); }
+    FiniteFieldElement neg(const FiniteFieldElement& a) const { return integer(-a.residue()); }
     /** @brief a / b. @throws std::invalid_argument if b is 0. */
     FiniteFieldElement div(const FiniteFieldElement& a, const FiniteFieldElement& b) const { return mul(a, b.inverse(*field_)); }
     /** @brief Checks that a belongs to this field. @throws std::invalid_argument if it has another modulus. */

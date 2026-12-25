@@ -1,5 +1,5 @@
 #pragma once
-#include "cppmath/abstract_algebra/field/Field.hpp"   // first: Field.hpp and FieldElement.hpp include each other
+#include "cppmath/abstract_algebra/field/FiniteField.hpp"
 #include "cppmath/core/Interpretation.hpp"
 #include <memory>
 

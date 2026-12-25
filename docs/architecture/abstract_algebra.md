@@ -39,6 +39,15 @@ The structures are element-agnostic; elements come in two styles, matching discr
 
 A finite group of plain values is fine too: `example::QuaternionGroup` (Q₈) is a `FiniteGroup` that overrides `inverse` and `equal`.
 
+**What an element holds.** `AlgebraicElement` has no accessor for it. Each element type exposes its own: `residue()` for F_p and Z/4Z, `permutation()` for S₃, `x()`/`y()` or `data()` for vectors. Generic code goes through `equals()` and the structure's operations. The abstract element bases (`FieldElement`, `RingElement`, `GroupElement`, `VectorElement`) store nothing.
+
+**Ownership.** An element's parent is the structure itself, held by `shared_ptr`.
+- **How:** the example structures derive from `std::enable_shared_from_this`, and `self()` returns `shared_from_this()`. So they are created with `std::make_shared`, and an element keeps its structure alive, as `FiniteFieldElement kept = make_shared<FiniteField>(5)->element(2)` shows.
+- **On the stack:** a structure there still has its modulus and operations, but asking it for elements throws `std::logic_error` (rather than `std::bad_weak_ptr`), with a message that says to use `make_shared`.
+- **Before #43:** each structure handed out elements whose parent was a fresh copy of itself.
+
+**Files.** The abstract classes are in `Field.hpp`, `FieldElement.hpp`, `Ring.hpp`, `RingElement.hpp`, `VectorSpace.hpp` and so on. Each example has its own header (`field/FiniteField.hpp`, `ring/IntegerMod4.hpp`, `vector/R2VectorSpace.hpp`, `vector/NumericVectorSpace.hpp`), so no header includes another that includes it back.
+
 ## Groups
 
 - **`Group`** is what every group provides: `operation()`, `identity()`, `inverse(a)`, `equal(a, b)` and `compose(a, b)`.

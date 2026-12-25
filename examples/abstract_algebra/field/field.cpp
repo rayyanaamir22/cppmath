@@ -1,4 +1,4 @@
-#include "cppmath/abstract_algebra/field/Field.hpp"
+#include "cppmath/abstract_algebra/field/FiniteField.hpp"
 #include <iostream>
 #include <memory>
 
@@ -14,10 +14,10 @@ int main() {
     auto prod = a.multiply(b, *field);
     auto inv = a.inverse(*field);
 
-    std::cout << "a = " << a.int_value() << std::endl;
-    std::cout << "b = " << b.int_value() << std::endl;
-    std::cout << "a + b = " << sum.int_value() << std::endl;
-    std::cout << "a * b = " << prod.int_value() << std::endl;
-    std::cout << "a^-1 = " << inv.int_value() << std::endl;
+    std::cout << "a = " << a.residue() << std::endl;
+    std::cout << "b = " << b.residue() << std::endl;
+    std::cout << "a + b = " << sum.residue() << std::endl;
+    std::cout << "a * b = " << prod.residue() << std::endl;
+    std::cout << "a^-1 = " << inv.residue() << std::endl;
     return 0;
 } 

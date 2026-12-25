@@ -1,38 +1,41 @@
-// Implementation for Field class
-
-#include "../../../include/cppmath/abstract_algebra/field/Field.hpp"
+/**
+ * @file FiniteField.cpp
+ * @brief The example field F_p: arithmetic mod a prime p.
+ */
+#include "cppmath/abstract_algebra/field/FiniteField.hpp"
 #include <memory>
 #include <vector>
 #include <stdexcept>
+#include <string>
 
 using namespace cppmath::abstract_algebra;
 using namespace cppmath::abstract_algebra::example;
 
 // --- Addition ---
-Addition::Addition() : cppmath::abstract_algebra::AlgebraicOperation<FiniteFieldElement, FiniteField>("Addition", 2) {} // base class AlgebraicOperation constructor for Addition
-FiniteFieldElement Addition::operate(const FiniteFieldElement& a, const FiniteFieldElement& b, const FiniteField& field) const { // Implements operate for Addition
+Addition::Addition() : cppmath::abstract_algebra::AlgebraicOperation<FiniteFieldElement, FiniteField>("Addition", 2) {}
+FiniteFieldElement Addition::operate(const FiniteFieldElement& a, const FiniteFieldElement& b, const FiniteField& field) const {
     // In long long: for large p the sum or product of two representatives doesn't fit an int.
-    int sum = static_cast<int>((static_cast<long long>(a.int_value()) + b.int_value()) % field.modulus());
-    return FiniteFieldElement(a.parent_structure(), sum); // Returns new FiniteFieldElement with computed sum
+    int sum = static_cast<int>((static_cast<long long>(a.residue()) + b.residue()) % field.modulus());
+    return FiniteFieldElement(a.parent_structure(), sum);
 }
 bool Addition::is_associative(const FiniteField&) const { return true; }
 bool Addition::is_commutative(const FiniteField&) const { return true; }
 bool Addition::has_identity(const FiniteField&) const { return true; }
 FiniteFieldElement Addition::identity(const FiniteField& field) const {
-    return FiniteFieldElement(std::make_shared<FiniteField>(field), 0);
+    return FiniteFieldElement(field.self(), 0);
 }
 
 // --- Multiplication ---
 Multiplication::Multiplication() : cppmath::abstract_algebra::AlgebraicOperation<FiniteFieldElement, FiniteField>("Multiplication", 2) {}
 FiniteFieldElement Multiplication::operate(const FiniteFieldElement& a, const FiniteFieldElement& b, const FiniteField& field) const {
-    int prod = static_cast<int>(static_cast<long long>(a.int_value()) * b.int_value() % field.modulus());
+    int prod = static_cast<int>(static_cast<long long>(a.residue()) * b.residue() % field.modulus());
     return FiniteFieldElement(a.parent_structure(), prod);
 }
 bool Multiplication::is_associative(const FiniteField&) const { return true; }
 bool Multiplication::is_commutative(const FiniteField&) const { return true; }
 bool Multiplication::has_identity(const FiniteField&) const { return true; }
 FiniteFieldElement Multiplication::identity(const FiniteField& field) const {
-    return FiniteFieldElement(std::make_shared<FiniteField>(field), 1);
+    return FiniteFieldElement(field.self(), 1);
 }
 
 // --- FiniteField ---
@@ -59,22 +62,27 @@ int FiniteField::modulus() const { return p_; }
 const AlgebraicOperation<FiniteFieldElement, FiniteField>& FiniteField::addition_op() const { return add_op_; }
 const AlgebraicOperation<FiniteFieldElement, FiniteField>& FiniteField::multiplication_op() const { return mul_op_; }
 bool FiniteField::contains(const FiniteFieldElement& element) const {
-    int v = element.int_value();
+    int v = element.residue();
     return v >= 0 && v < p_;
 }
 std::vector<FiniteFieldElement> FiniteField::elements() const {
     std::vector<FiniteFieldElement> elems;
-    auto self = std::make_shared<FiniteField>(*this);
-    for (int i = 0; i < p_; ++i) {
-        elems.emplace_back(self, i);
-    }
+    const auto me = self();
+    for (int i = 0; i < p_; ++i) elems.emplace_back(me, i);
     return elems;
+}
+FiniteFieldElement FiniteField::element(int value) const { return FiniteFieldElement(self(), value); }
+std::shared_ptr<const FiniteField> FiniteField::self() const {
+    try {
+        return shared_from_this();
+    } catch (const std::bad_weak_ptr&) {   // not owned by a shared_ptr: elements would have nothing to point to
+        throw std::logic_error("FiniteField: create it with std::make_shared<FiniteField>(p) to take elements from it");
+    }
 }
 
 // --- FiniteFieldElement ---
 FiniteFieldElement::FiniteFieldElement(std::shared_ptr<const FiniteField> parent, int value)
-    : FieldElement(parent, reduce_mod(parent, value)) {}
-int FiniteFieldElement::int_value() const { return value_; }
+    : FieldElement(parent), residue_(reduce_mod(parent, value)) {}
 FiniteFieldElement FiniteFieldElement::add(const FiniteFieldElement& other, const FiniteField& field) const {
     return field.addition_op().operate(*this, other, field);
 }
@@ -82,7 +90,7 @@ FiniteFieldElement FiniteFieldElement::multiply(const FiniteFieldElement& other,
     return field.multiplication_op().operate(*this, other, field);
 }
 FiniteFieldElement FiniteFieldElement::inverse(const FiniteField& field) const {
-    int a = int_value(), m = field.modulus();
+    int a = residue_, m = field.modulus();
     int t = 0, newt = 1, r = m, newr = a;
     while (newr != 0) {
         int quotient = r / newr;

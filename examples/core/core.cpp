@@ -37,14 +37,14 @@ int main() {
         Environment<FiniteFieldElement> f7_env;
         f7_env.bind("x", FiniteFieldElement(f7, x));
         std::cout << std::setw(2) << x << " | " << std::setw(6) << evaluate_real(*expr, real_env) << " | "
-                  << std::setw(4) << evaluate(*expr, in_f7, f7_env).int_value() << "\n";
+                  << std::setw(4) << evaluate(*expr, in_f7, f7_env).residue() << "\n";
     }
 
     // Division only makes sense where the algebra allows it.
     auto inverse = parse::Parser().parse("1 / x");
     Environment<FiniteFieldElement> env;
     env.bind("x", FiniteFieldElement(f7, 3));
-    std::cout << "\n1/3 in F_7 = " << evaluate(*inverse, in_f7, env).int_value() << " (since 3*5 = 15 = 1 mod 7)\n";
+    std::cout << "\n1/3 in F_7 = " << evaluate(*inverse, in_f7, env).residue() << " (since 3*5 = 15 = 1 mod 7)\n";
     env.bind("x", FiniteFieldElement(f7, 0));
     try {
         evaluate(*inverse, in_f7, env);

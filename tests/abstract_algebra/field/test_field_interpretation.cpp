@@ -17,7 +17,7 @@ ExprPtr P(const std::string& s) { return parse::Parser().parse(s); }
 int eval_mod(const Expression& e, const std::shared_ptr<const FiniteField>& f, int x) {
     Environment<FiniteFieldElement> env;
     env.bind("x", FiniteFieldElement(f, x));
-    return evaluate(e, finite_field_interpretation(f), env).int_value();
+    return evaluate(e, finite_field_interpretation(f), env).residue();
 }
 }
 

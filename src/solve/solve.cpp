@@ -7,6 +7,7 @@
 #include "cppmath/algebra/expression.hpp"
 #include "cppmath/algebra/factor_rational.hpp"
 #include "cppmath/algebra/roots.hpp"
+#include "cppmath/number_theory/factorization.hpp"
 #include "cppmath/core/Analysis.hpp"
 #include "cppmath/core/Builders.hpp"
 #include "cppmath/core/Constant.hpp"
@@ -97,17 +98,21 @@ std::string polynomial_text(const algebra::RationalPolynomial& p, const std::str
     return out ? core::pretty(*out) : "0";
 }
 
-// n = k² d with d having no square factor below the trial bound: so sqrt(n) = k sqrt(d).
-std::pair<BigInteger, BigInteger> square_part(BigInteger n) {
-    BigInteger k(1);
-    for (long long p = 2; p < 100000 && BigInteger(p * p) <= n; ++p) {
-        const BigInteger square(p * p);
-        while ((n % square).is_zero()) {
-            n = n / square;
-            k *= BigInteger(p);
-        }
-    }
-    return {k, n};
+// n = k² d with d square-free, from the prime factorisation of n > 0: so sqrt(n) = k sqrt(d).
+std::pair<BigInteger, BigInteger> square_part(const BigInteger& n) { return number_theory::power_part(n, 2); }
+
+// A step for sqrt(n) = k sqrt(d) when the root simplifies, showing the factorisation it comes from:
+// sqrt(12) = sqrt(2^2 · 3) = 2 sqrt(3).
+void root_step(StepLog* log, const BigInteger& n) {
+    if (!log || n <= BigInteger(1)) return;
+    const auto kd = square_part(n);
+    if (kd.first == BigInteger(1)) return;   // no square factor: nothing to take out
+    const std::string simplified = kd.second == BigInteger(1) ? kd.first.toString()
+                                                               : kd.first.toString() + "\\sqrt{" + kd.second.toString() + "}";
+    log->add("Simplify the root",
+             "\\sqrt{" + n.toString() + "} = \\sqrt{" + number_theory::factorize(n).toLatex() + "} = " + simplified,
+             "from the prime factorisation of $" + n.toString() + "$ (the fundamental theorem of arithmetic): each pair "
+             "of equal primes comes out of the root");
 }
 
 Value exact_value(ExprPtr e, unsigned multiplicity) {
@@ -305,6 +310,7 @@ void quadratic_formula(const BigInteger& a, const BigInteger& bb, const BigInteg
         values.push_back(exact_value(rational(BigRational(-bb, two_a)), 2 * m));
     } else if (disc.sign() > 0) {
         const auto kd = square_part(disc);   // sqrt(Δ) = k sqrt(d)
+        root_step(log, disc);
         if (kd.second == BigInteger(1)) {     // a perfect square: rational roots
             for (int sign : {-1, 1})
                 values.push_back(exact_value(rational(BigRational(-bb + (sign < 0 ? -kd.first : kd.first), two_a)), m));
@@ -323,6 +329,7 @@ void quadratic_formula(const BigInteger& a, const BigInteger& bb, const BigInteg
         }
     } else {   // (-b ± i sqrt(-Δ)) / (2a)
         const auto kd = square_part(-disc);
+        root_step(log, -disc);
         const ExprPtr re = rational(BigRational(-bb, two_a));
         const ExprPtr im = surd_over(kd.first, kd.second, two_a);
         const double r = core::evaluate_real(*re), i = core::evaluate_real(*im);

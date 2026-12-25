@@ -35,7 +35,8 @@ API_SRC = src/api/api.cpp src/api/json.cpp src/calculus/limit.cpp src/calculus/d
 DIFFEQ_SRC = src/diffeq/problem.cpp src/diffeq/solution.cpp src/diffeq/solve.cpp src/diffeq/pde.cpp src/diffeq/pde_solution.cpp src/diffeq/pde_solve.cpp src/diffeq/pde_exact.cpp src/numerics/stencil.cpp src/linalg/banded.cpp src/calculus/integrate.cpp src/numerics/ode.cpp src/linalg/vector.cpp $(SOLVE_SRC)
 SOLVE_SRC = src/solve/problem.cpp src/solve/solution.cpp src/solve/solve.cpp src/solve/identities.cpp src/solve/rules.cpp $(NUMERICS_SRC) $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
 NUMBER_THEORY_SRC = src/number_theory/prime.cpp src/number_theory/modular.cpp
-BIG_NUMBER_SRC = src/number_theory/big_integer.cpp src/number_theory/big_rational.cpp
+BIG_NUMBER_SRC = src/number_theory/big_integer.cpp src/number_theory/big_rational.cpp src/number_theory/factorization.cpp $(NUMBER_THEORY_SRC)
+TESTS += test_factorization
 
 # Examples: examples/<module>/[<part>/]<name>.cpp builds ./example_<name>, so the binaries sort together.
 EXAMPLES = example_field example_group example_lie example_ring example_adjoint example_rotation example_vector_space example_quaternion example_gimbal_lock example_core example_graph example_calculus example_matrix example_decomposition example_eigen example_ml_pipeline example_vector example_set example_solve example_ode example_pde
@@ -189,6 +190,9 @@ test_prime: $(call obj,tests/number_theory/test_prime.cpp $(NUMBER_THEORY_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_big_integer: $(call obj,tests/number_theory/test_big_integer.cpp $(BIG_NUMBER_SRC))
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_factorization: $(call obj,tests/number_theory/test_factorization.cpp $(BIG_NUMBER_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_modular: $(call obj,tests/number_theory/test_modular.cpp $(NUMBER_THEORY_SRC))

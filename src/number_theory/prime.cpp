@@ -4,6 +4,7 @@
  */
 #include "cppmath/number_theory/prime.hpp"
 #include "cppmath/number_theory/modular.hpp"
+#include <algorithm>
 #include <limits>
 #include <stdexcept>
 
@@ -96,21 +97,69 @@ std::pair<unsigned long long, unsigned long long> gcd_lcm(const std::vector<unsi
     return {g, l};
 }
 
+namespace {
+// x² + c mod n without overflow: x and c are below n.
+unsigned long long step(unsigned long long x, unsigned long long c, unsigned long long n) {
+    const unsigned long long r = mul_mod(x, x, n);
+    return r >= n - c ? r - (n - c) : r + c;
+}
+
+unsigned long long distance(unsigned long long a, unsigned long long b) { return a > b ? a - b : b - a; }
+
+// A nontrivial factor of an odd composite n, by Pollard's rho with Brent's cycle finding. The sequence x -> x² + c
+// mod n is eventually periodic mod every prime p dividing n, after about √p steps (the birthday paradox), and
+// gcd(x - y, n) catches that. Products of 128 differences share one gcd, which is the expensive part.
+unsigned long long pollard_brent(unsigned long long n) {
+    for (unsigned long long c = 1;; ++c) {
+        unsigned long long y = 2, x = 2, ys = 2, q = 1, g = 1;
+        const unsigned long long batch = 128;
+        for (unsigned long long r = 1; g == 1; r *= 2) {
+            x = y;
+            for (unsigned long long i = 0; i < r; ++i) y = step(y, c, n);
+            for (unsigned long long k = 0; k < r && g == 1; k += batch) {
+                ys = y;
+                for (unsigned long long i = 0; i < batch && i < r - k; ++i) {
+                    y = step(y, c, n);
+                    q = mul_mod(q, distance(x, y), n);
+                }
+                g = gcd(q, n);
+            }
+        }
+        if (g == n) {   // the batch overshot: walk it again one step at a time
+            do {
+                ys = step(ys, c, n);
+                g = gcd(distance(x, ys), n);
+            } while (g == 1);
+        }
+        if (g != n) return g;   // otherwise this c cycled mod n itself: try the next
+    }
+}
+
+void split(unsigned long long n, std::vector<unsigned long long>& out) {
+    if (n == 1) return;
+    if (is_prime(n)) {
+        out.push_back(n);
+        return;
+    }
+    const unsigned long long d = pollard_brent(n);
+    split(d, out);
+    split(n / d, out);
+}
+} // namespace
+
 std::vector<unsigned long long> prime_factorization(unsigned long long n) {
     if (n < 1) throw std::invalid_argument("prime_factorization: n must be at least 1");
     std::vector<unsigned long long> factors;
-    while (n % 2 == 0) {
-        factors.push_back(2);
-        n /= 2;
-    }
-    // `i <= n / i` rather than `i * i <= n`: the product overflows for n near 2^64.
-    for (unsigned long long i = 3; i <= n / i; i += 2) {
-        while (n % i == 0) {
-            factors.push_back(i);
-            n /= i;
+    // Small primes by trial division (most numbers are mostly made of them), then Pollard's rho for the rest, which
+    // takes about n^(1/4) steps instead of trial division's n^(1/2).
+    for (unsigned long long p = 2; p < 1000 && p <= n / p; p += (p == 2 ? 1 : 2)) {
+        while (n % p == 0) {
+            factors.push_back(p);
+            n /= p;
         }
     }
-    if (n > 1) factors.push_back(n);  // what is left is prime
+    split(n, factors);
+    std::sort(factors.begin(), factors.end());
     return factors;
 }
 

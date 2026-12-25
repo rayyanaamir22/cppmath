@@ -27,6 +27,7 @@
 #include "cppmath/core/parse/ParseError.hpp"
 #include "cppmath/core/parse/LatexParser.hpp"
 #include "cppmath/core/parse/Parser.hpp"
+#include "cppmath/number_theory/factorization.hpp"
 #include "cppmath/linalg/decomposition.hpp"
 #include "cppmath/linalg/eigen.hpp"
 #include "cppmath/linalg/interpretation.hpp"
@@ -154,6 +155,9 @@ TEST_CASE("the guide's snippets") {
         CHECK(r[1].value.real() == doctest::Approx(std::sqrt(2) / 2));
         CHECK(r[1].value.imag() == doctest::Approx(std::sqrt(2) / 2));
     }
+
+    CHECK(number_theory::factorize(number_theory::BigInteger(360)).toString() == "2^3 * 3^2 * 5");
+    CHECK(number_theory::power_part(number_theory::BigInteger(72), 2) == std::make_pair(number_theory::BigInteger(6), number_theory::BigInteger(2)));
 
     // 9. Solving
     CHECK(solve::solve("x^2 - x - 1 = 0").toString() == "x = (1 - sqrt(5)) / 2 or x = (1 + sqrt(5)) / 2");

@@ -77,6 +77,7 @@ const std::vector<std::string>& operations();
  * | `limit` | an expression | `calculus::limit` at `point` from `side`, with L'Hôpital steps |
  * | `taylor` | an expression | `calculus::taylor` about `point` to degree `order` |
  * | `ode` | an ODE and its conditions, `;`-separated | `diffeq::solve_ode`, with the method's steps |
+ * | `factor` | an integer | its prime factorisation (`number_theory::factorize`), one prime at a time |
  *
  * Never throws for bad input: a parse error, an unknown operation, or a problem the engine can't solve comes back
  * as `ok = false` with the message in `error`.

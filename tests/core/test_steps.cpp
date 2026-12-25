@@ -172,7 +172,10 @@ TEST_CASE("differential equations record their method") {
     CHECK(t.front() == "Write it in the standard form");
     CHECK(has(t, "Find the integrating factor"));
     CHECK(has(t, "Find the constants from the conditions"));
-    CHECK(t.back() == "Check by substitution");
+    CHECK(has(t, "Check by substitution"));
+    CHECK(t.back() == "The solution is unique");   // Picard–Lindelöf, for an initial value problem
+    t = ode("y' = sqrt(abs(y)); y(0) = 0");
+    CHECK(t.back() == "A solution exists, perhaps not the only one");
     t = ode("y' = y^2");
     CHECK(t.front() == "Separate the variables");
     t = ode("2*x*y + (x^2 + 3*y^2)*y' = 0");

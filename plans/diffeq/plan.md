@@ -26,6 +26,7 @@ How it is built: [docs/architecture/diffeq.md](../../docs/architecture/diffeq.md
   - constants fitted to initial conditions;
   - a numerical fallback. Every answer is checked by substitution.
 - [x] **6. Answers, `example_ode`, guide and architecture docs.**
+- [x] **6b. Existence and uniqueness** (#31): `existence_uniqueness` (`existence.hpp`) checks Picard–Lindelöf (f and ∂f/∂y continuous on a rectangle, with h = min(a, b/M)) and Peano, and finds the interval for linear equations. `solve_ode` adds a step, and a note when the answer may not be unique (y′ = √|y|, y(0) = 0). *Later:* systems and higher orders, through the first-order system.
 - [ ] **7. Boundary value problems** by shooting (`numerics::brent` on the endpoint mismatch).
 - [ ] **8. Stiff equations:** backward Euler, BDF2 or implicit RK, with Newton steps. Both prerequisites are done: `calculus::jacobian` ([calculus](../calculus/plan.md) item 1) and LU ([linalg](../linalg/plan.md) item 5).
 - [ ] **9. Linear systems x' = Ax + f:** x(t) = exp(tA) x₀ + ∫ exp((t − s)A) f(s) ds; `linalg::expm` is done ([linalg](../linalg/plan.md) item 10).

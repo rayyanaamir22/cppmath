@@ -64,6 +64,15 @@ From the residual f(x, y, y', …, y⁽ⁿ⁾):
   - **Explicit answers:** y and its derivatives replace y, y', …, and the residual must simplify to 0, or vanish at sample points (with the constants at sample values).
   - **Implicit answers** R(x, y) = 0: the slope −R_x/R_y must equal y' = g(x, y) at sample points.
 
+## Existence and uniqueness (existence.hpp)
+
+`existence_uniqueness` checks the hypotheses of Picard–Lindelöf for y′ = f(x, y), y(x₀) = y₀.
+- **The rectangle:** f and ∂f/∂y must be continuous, hence bounded, on R = [x₀ − a, x₀ + a] × [y₀ − b, y₀ + b]. Then exactly one solution exists on |x − x₀| ≤ h = min(a, b/M).
+- **How it is checked:** numerically, on a 21 × 21 grid, and by `calculus::discontinuities` along the lines through (x₀, y₀). R starts at a = b = 1 and shrinks to 0.01 if f misbehaves.
+- **Peano:** if f is continuous but ∂f/∂y isn't bounded, only Peano's theorem applies: a solution exists, but may not be unique (y′ = √|y| from 0).
+- **Linear equations** y′ = p y + q get the global statement: uniqueness on the whole interval around x₀ where p and q are continuous, searched within ±100.
+- **In `solve_ode`:** a first-order initial value problem gets a step saying which theorem applies, and a note when the answer may not be the only one.
+
 ## Numerical integrators (numerics/ode.hpp)
 
 - **Methods:** `euler` and `rk4` take fixed steps; `dormand_prince` takes adaptive 5(4) steps.

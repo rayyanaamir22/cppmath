@@ -116,6 +116,24 @@ f is sampled at a ± h_k (at ±1/h_k for ±∞) with h_k = 0.1 / 2ᵏ, k < 20. F
 
 Evaluation goes through the real interpretation, and falls back to the general value interpretation for operators it lacks, such as the comparisons inside `if`.
 
+## Continuity, the fundamental theorem's hypothesis
+
+`discontinuities(f, x, a, b)` (`continuity.hpp`) finds where f fails to be continuous. The elementary functions are continuous wherever they are defined, so it collects the conditions for f to be defined from its tree:
+- **Must not be 0:** denominators, and bases of negative integer powers.
+- **Must be positive:** arguments of `log`, and bases with a variable or negative fractional exponent.
+- **Must not be negative:** arguments of `sqrt`, and bases of other fractional powers.
+- **Must lie in [−1, 1]:** arguments of `asin` and `acos`.
+- **Must not be 0, for `tan`:** cos of its argument.
+- **Jumps of `if`:** where the condition switches and the branches differ.
+
+Each condition's zeros come from 2000 samples, refined by Brent's method. Zeros where the function only touches 0, as x² does, come from minimising |g| near the smallest samples. The sign between zeros then decides the intervals where the condition fails.
+
+`definite_integral` runs it on f, and on its antiderivative F, before using F(b) − F(a).
+- **Points:** an isolated discontinuity inside the interval splits it. Each piece takes F's limits at its ends, so ∫₋₁¹ dx/x² is reported as divergent at 0 rather than as −2, and ∫₋₁¹ dx/√|x| = 4.
+- **Why F too:** F can jump where f is continuous, as an antiderivative built from tan(x/2) does.
+- **Intervals:** where f is undefined on a whole interval, that is an error.
+- **The quadrature check** still runs on each piece.
+
 ## Definite integrals
 
 `definite_integral(f, x, a, b)` (in `src/calculus/definite.cpp`, apart from `integrate.cpp` so that `antiderivative` alone doesn't link limits and quadrature):

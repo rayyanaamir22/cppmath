@@ -172,7 +172,7 @@ For differential equations, a third argument says which variables are unknown fu
 calculus::differentiate(*parser.parse("x * y"), "x", {{"y", {"x"}}})->toString();   // "(y + (x * diff(y, x)))"
 ```
 
-`calculus::definite_integral(f, x, a, b)` integrates over an interval: exactly through the antiderivative, with limits at the bounds (so `inf` and singular ends work), and always checked by numerical quadrature, which is also the fallback. `double_integral` does rectangles.
+`calculus::definite_integral(f, x, a, b)` integrates over an interval. It first splits the interval where the integrand, or its antiderivative, is not continuous (`calculus/continuity.hpp`), since the fundamental theorem needs continuity. Then each piece is integrated: exactly through the antiderivative, with limits at the bounds (so `inf` and singular ends work), and always checked by numerical quadrature, which is also the fallback. `double_integral` does rectangles.
 
 ```cpp
 pretty(*calculus::definite_integral(*parser.parse("x * exp(-x)"), "x", *parser.parse("0"), *parser.parse("inf")).value);   // "1"
@@ -401,7 +401,15 @@ diffeq::solve_ode("y'' + y = sin(x)").toString();
 // "y = C₁ * cos(x) + C₂ * sin(x) - 1 / 2 * x * cos(x)"
 diffeq::solve_ode("y' = y^2").toString();                          // "y = -(1 / (x + C₁))"
 diffeq::solve_ode("\\frac{dy}{dx} = 3y \\\\ y(0) = 2").toLatex();   // "y = 2e^{3x}"
+diffeq::existence_uniqueness(diffeq::parse_problem("y' = sqrt(abs(y)); y(0) = 0")).verdict;   // Verdict::Exists: not unique
 ```
+
+**Existence and uniqueness** (`diffeq/existence.hpp`): `existence_uniqueness` checks Picard–Lindelöf for a first-order initial value problem.
+- **Unique:** f and ∂f/∂y are continuous near the initial point, so there is exactly one solution, on an interval it reports.
+- **Exists:** only f is continuous, so by Peano there is a solution, but perhaps more than one: y′ = √|y| with y(0) = 0 has y = 0 and y = x²/4.
+- **Unknown:** neither theorem applies.
+
+`solve_ode` adds a note when the answer may not be the only one.
 
 - **Writing derivatives:** `y'` and `y''` in both syntaxes, `diff(y, x)` in plain text, and `\frac{dy}{dx}`, `\frac{d^{2}y}{dx^{2}}` in LaTeX. `y(x)` may be written for y.
   - **The variable** is the one in a derivative or in `y(t)`, or else x, or else t; `ProblemOptions` can name it.

@@ -1,6 +1,7 @@
 // Definite integrals: exactly by an antiderivative and limits at the bounds, checked by quadrature, which is also the
 // fallback. Kept apart from integrate.cpp so that code needing only antiderivative() doesn't link limits and quadrature.
 #include "cppmath/calculus/integrate.hpp"
+#include "cppmath/calculus/continuity.hpp"
 #include "cppmath/calculus/limit.hpp"
 #include "cppmath/core/Analysis.hpp"
 #include "cppmath/core/Builders.hpp"
@@ -9,6 +10,7 @@
 #include "cppmath/core/Substitution.hpp"
 #include "cppmath/numerics/quadrature.hpp"
 #include "cppmath/utils/format.hpp"
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <optional>
@@ -170,6 +172,50 @@ IntegralResult symbolic_integral(const core::Expression& f, const std::string& v
 }
 } // namespace
 
+namespace {
+// A point found numerically, written exactly when it is a simple rational or rational multiple of π (0, 1/2, π/2).
+core::ExprPtr exact_point(double x) {
+    const double pi = 3.14159265358979323846;
+    for (int q = 1; q <= 12; ++q) {
+        const double n = std::round(x * q);
+        if (std::fabs(x * q - n) <= 1e-9 * std::max(1.0, std::fabs(x * q)))
+            return tidy(*build::div(build::num(n), build::num(q)));
+        const double m = std::round(x / pi * q);
+        if (m != 0 && std::fabs(x / pi * q - m) <= 1e-9 * std::max(1.0, std::fabs(x / pi * q)))
+            return tidy(*build::div(build::mul(build::num(m), build::pi()), build::num(q)));
+    }
+    return build::num(x);
+}
+
+// The points strictly inside (lo, hi) where f, or its antiderivative F, is not continuous: the fundamental theorem
+// holds on each piece between them, not across. Throws std::domain_error where f is undefined on a whole interval.
+std::vector<double> breaks(const core::Expression& f, const std::string& var, double lo, double hi) {
+    std::vector<double> out;
+    auto inside = [&](double x) {
+        const double margin = 1e-9 * std::max(1.0, std::max(std::fabs(lo), std::fabs(hi)));
+        return x > lo + margin && x < hi - margin;
+    };
+    for (const Discontinuity& d : discontinuities(f, var, lo, hi)) {
+        if (!d.is_point())
+            throw std::domain_error("definite_integral: the integrand is not defined on [" + utils::format_number(d.from) + ", " +
+                                    utils::format_number(d.to) + "] (" + d.reason + ")");
+        if (inside(d.from)) out.push_back(d.from);
+    }
+    // F can jump where f is continuous: an antiderivative built from tan(x/2) does at x = π. Each piece takes F's
+    // limits at its ends, so splitting there gives the right value.
+    try {
+        const core::ExprPtr F = antiderivative(f, var);
+        for (const Discontinuity& d : discontinuities(*F, var, lo, hi))
+            if (d.is_point() && inside(d.from)) out.push_back(d.from);
+    } catch (const std::exception&) {
+    }
+    std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end(), [](double x, double y) { return std::fabs(x - y) <= 1e-9 * std::max(1.0, std::fabs(x)); }),
+              out.end());
+    return out;
+}
+} // namespace
+
 IntegralResult definite_integral(const core::Expression& f, const std::string& var, const core::Expression& a,
                                  const core::Expression& b, core::StepLog* log) {
     bool symbolic = !core::free_variables(a).empty() || !core::free_variables(b).empty();
@@ -183,6 +229,40 @@ IntegralResult definite_integral(const core::Expression& f, const std::string& v
         r.value = tidy(*build::neg(std::move(r.value)));
         r.numeric = -r.numeric;
         return r;
+    }
+    // The fundamental theorem needs f continuous on [a, b]: split at the points where it isn't, and add the pieces,
+    // each with limits of F at its ends (so a piece that diverges is reported as such).
+    if (std::isfinite(lo) && std::isfinite(hi)) {
+        const std::vector<double> cuts = breaks(f, var, lo, hi);
+        if (!cuts.empty()) {
+            std::vector<core::ExprPtr> points;
+            points.push_back(a.clone());
+            for (double x : cuts) points.push_back(exact_point(x));
+            points.push_back(b.clone());
+            if (log) {
+                std::string where;
+                for (std::size_t i = 1; i + 1 < points.size(); ++i) where += (where.empty() ? "" : ", ") + core::step_latex(*points[i]);
+                log->add("Split the interval", var + " = " + where,
+                         "the integrand or its antiderivative is not continuous there, and the fundamental theorem of calculus "
+                         "needs continuity: integrate each piece, with limits at its ends");
+            }
+            core::ExprPtr total;
+            double numeric = 0, error = 0;
+            bool exact = true;
+            for (std::size_t i = 0; i + 1 < points.size(); ++i) {
+                core::StepLog::Group group(log, "Integrate from $" + core::step_latex(*points[i]) + "$ to $" +
+                                                    core::step_latex(*points[i + 1]) + "$");
+                IntegralResult piece = definite_integral(f, var, *points[i], *points[i + 1], log);
+                numeric += piece.numeric;
+                error += piece.error;
+                exact = exact && piece.exact;
+                total = total ? build::add(std::move(total), std::move(piece.value)) : std::move(piece.value);
+            }
+            core::ExprPtr value = exact ? tidy(*total) : build::num(numeric);
+            if (log) log->add("Add the pieces", core::step_latex(*value));
+            return {std::move(value), numeric, error, exact,
+                    std::string("split where the integrand is not continuous; ") + (exact ? "exact on each piece" : "numerical on some piece")};
+        }
     }
     std::optional<Exact> exact = by_antiderivative(f, var, a, b, log);
     std::optional<numerics::QuadratureResult> numeric;

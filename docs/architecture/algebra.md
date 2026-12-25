@@ -66,6 +66,19 @@ A finite-field coefficient ring provides `size()` and `element(k)` on top of `ch
 
 The tests check it on x^n − 1 for n ≤ 36, which must split into the cyclotomic polynomials Φ_d of degree φ(d), and on polynomials that split modulo every prime but not over ℚ (x⁴ + 1, Swinnerton-Dyer).
 
+## Irreducible, prime and coprime
+
+`algebra/irreducible.hpp` holds the divisibility definitions, written for the ring R[x]: units, irreducibles, primes and coprime pairs.
+- **Primes and irreducibles agree.** F[x] is a principal ideal domain and ℤ[x] a unique factorisation domain, so primes and irreducibles are the same elements, and `is_prime` is `is_irreducible`. They differ in rings without unique factorisation, which the library doesn't model.
+- **Irreducibility depends on R**, so `is_irreducible` takes an `Over` argument and decides it exactly for rational coefficients:
+  - **ℂ:** degree 1 (the fundamental theorem of algebra).
+  - **ℝ:** degree 1, or degree 2 with a negative discriminant. Any higher degree has a real root or a conjugate pair, which gives a real quadratic factor.
+  - **ℚ:** `is_irreducible_rational`.
+  - **ℤ:** a constant is irreducible when it is ± a prime. A non-constant polynomial is irreducible when it is primitive and irreducible over ℚ (Gauss's lemma). So 2x + 2 is reducible over ℤ, as 2(x + 1), where 2 is not a unit.
+- **Coprimality does not depend on the field.** Euclid's algorithm runs inside the smallest field holding the coefficients, so the gcd stays the same in any extension. That is why `coprime` takes no `Over`.
+- **Bézout's identity:** `extended_gcd` keeps s·a + t·b = r alongside each remainder, then scales the last nonzero remainder to be monic. It is the same computation Hensel lifting uses for σh + τg ≡ e above.
+- **Factoring over ℝ:** `factor_over_reals` builds the real factorisation from `complex_roots`. A real root gives a linear factor, and each conjugate pair a ± bi gives the quadratic x² − 2a x + (a² + b²).
+
 ## SIMD
 
 `evaluate_many` runs Horner's rule for a different point in each lane, because the steps for one point depend on each other. It keeps four registers in flight to hide the latency of each multiply-add. NEON (with fused multiply-add) and AVX paths both exist next to the scalar one; results may differ in the last bit. See [benchmarks.md](../../benchmarks/benchmarks.md).

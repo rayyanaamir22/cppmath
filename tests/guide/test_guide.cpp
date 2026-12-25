@@ -3,6 +3,7 @@
 #include "doctest.h"
 #include "cppmath/algebra/expression.hpp"
 #include "cppmath/algebra/factor_rational.hpp"
+#include "cppmath/algebra/irreducible.hpp"
 #include "cppmath/algebra/roots.hpp"
 #include "cppmath/api/api.hpp"
 #include "cppmath/core/Steps.hpp"
@@ -133,6 +134,16 @@ TEST_CASE("the guide's snippets") {
     CHECK(algebra::real_roots(p) == std::vector<double>{-2, 1});
     CHECK(pretty(*algebra::collect(*parser.parse("a*x + b*x + x^2"), "x")) == "x ^ 2 + (a + b) * x");
     CHECK(algebra::factor_rational(algebra::to_rational_polynomial(*parser.parse("x^4 - 1"), "x")).factors.size() == 3);
+    {
+        const auto x2m2 = algebra::to_rational_polynomial(*parser.parse("x^2 - 2"), "x");
+        CHECK(algebra::is_irreducible(x2m2, algebra::Over::Rationals));
+        CHECK_FALSE(algebra::is_irreducible(x2m2, algebra::Over::Reals));
+        const auto a = algebra::to_rational_polynomial(*parser.parse("x^2 - 1"), "x");
+        const auto b = algebra::to_rational_polynomial(*parser.parse("x - 2"), "x");
+        CHECK(algebra::coprime(a, b));
+        const auto bz = algebra::extended_gcd(a, b);
+        CHECK(bz.s * a + bz.t * b == bz.g);
+    }
     {
         const auto f = algebra::factor_over_complex(algebra::Polynomial<double>({1, 0, 0, 1}));
         CHECK(f.degree() == 3);

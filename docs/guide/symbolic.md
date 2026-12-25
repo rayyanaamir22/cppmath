@@ -236,6 +236,24 @@ f.degree();   // 3: the roots -1 and 1/2 ± (√3/2) i
 algebra::complex_roots(algebra::Polynomial<std::complex<double>>({{0, -1}, 0, 1}));   // z² - i: ±(√2/2)(1 + i)
 ```
 
+**Irreducible, prime and coprime** (`algebra/irreducible.hpp`):
+- **Irreducible** means p is not a unit and has no factorisation into two non-units. Which polynomials are irreducible depends on the coefficients: `algebra::is_irreducible(p, Over::Integers | Rationals | Reals | Complex)` decides it exactly for rational coefficients.
+  - Over ℝ, degree 1, or degree 2 with a negative discriminant.
+  - Over ℂ, degree 1.
+  - Over ℤ, a common integer factor counts too, since 2 is not a unit there.
+- **Prime** is the same as irreducible in these rings: `is_prime`.
+- **Coprime** means the gcd is a nonzero constant, which no larger field changes: `coprime(a, b)`.
+- **Bézout's identity:** `extended_gcd(a, b)` gives `s`, `t` with s·a + t·b = gcd(a, b), over any exact field (ℚ, F_p).
+- **Factoring over ℝ:** `factor_over_reals` splits p into linear factors and irreducible quadratics, numerically.
+
+```cpp
+auto p = algebra::to_rational_polynomial(*parser.parse("x^2 - 2"), "x");
+algebra::is_irreducible(p, algebra::Over::Rationals);   // true
+algebra::is_irreducible(p, algebra::Over::Reals);       // false: (x - √2)(x + √2)
+auto a = algebra::to_rational_polynomial(*parser.parse("x^2 - 1"), "x"), b = algebra::to_rational_polynomial(*parser.parse("x - 2"), "x");
+algebra::coprime(a, b);                                 // true; extended_gcd(a, b) gives s a + t b = 1
+```
+
 ## 9. Solving
 
 `solve::solve(text)` (`solve/solve.hpp`) is the entry point. It takes one equation, or several separated by `;` or new lines, and picks a method by the equations' shape.

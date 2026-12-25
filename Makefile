@@ -29,7 +29,7 @@ SETS_SRC = src/sets/IntervalSet.cpp src/sets/FiniteSet.cpp src/sets/UnionSet.cpp
 QUATERNION_SRC = src/abstract_algebra/quaternion/Quaternion.cpp
 LIE_SRC = src/abstract_algebra/lie/Rotation.cpp src/abstract_algebra/lie/Heisenberg.cpp src/abstract_algebra/lie/DoubleCover.cpp $(QUATERNION_SRC) $(GEOMETRY_SRC)
 GEOMETRY_SRC = src/geometry/rotation.cpp src/linalg/vector.cpp
-ALGEBRA_SRC = src/algebra/polynomial.cpp src/algebra/roots.cpp src/algebra/expression.cpp src/algebra/factor_rational.cpp $(BIG_NUMBER_SRC)
+ALGEBRA_SRC = src/algebra/polynomial.cpp src/algebra/roots.cpp src/algebra/expression.cpp src/algebra/factor_rational.cpp src/algebra/irreducible.cpp $(BIG_NUMBER_SRC)
 NUMERICS_SRC = src/numerics/root.cpp src/numerics/expression.cpp src/calculus/diff.cpp
 API_SRC = src/api/api.cpp src/api/json.cpp src/calculus/limit.cpp src/calculus/definite.cpp src/calculus/taylor.cpp src/numerics/quadrature.cpp $(DIFFEQ_SRC)
 DIFFEQ_SRC = src/diffeq/problem.cpp src/diffeq/solution.cpp src/diffeq/solve.cpp src/diffeq/pde.cpp src/diffeq/pde_solution.cpp src/diffeq/pde_solve.cpp src/diffeq/pde_exact.cpp src/numerics/stencil.cpp src/linalg/banded.cpp src/calculus/integrate.cpp src/numerics/ode.cpp src/linalg/vector.cpp $(SOLVE_SRC)
@@ -39,6 +39,8 @@ BIG_NUMBER_SRC = src/number_theory/big_integer.cpp src/number_theory/big_rationa
 
 # Examples: examples/<module>/[<part>/]<name>.cpp builds ./example_<name>, so the binaries sort together.
 EXAMPLES = example_field example_group example_lie example_ring example_adjoint example_rotation example_vector_space example_quaternion example_gimbal_lock example_core example_graph example_calculus example_matrix example_decomposition example_eigen example_ml_pipeline example_vector example_set example_solve example_ode example_pde
+
+TESTS += test_irreducible
 
 all: $(TESTS) $(EXAMPLES)
 
@@ -271,6 +273,9 @@ test_pde: $(call obj,tests/diffeq/test_pde.cpp $(DIFFEQ_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_roots: $(call obj,tests/algebra/test_roots.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_irreducible: $(call obj,tests/algebra/test_irreducible.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_field_polynomial: $(call obj,tests/abstract_algebra/field/test_field_polynomial.cpp src/abstract_algebra/field/Field.cpp)

@@ -14,6 +14,8 @@ How the numerical linear algebra module is built. What to do next is in [plans/l
 | `linalg/decomposition.hpp` | `LUDecomposition`, `QRDecomposition`, `CholeskyDecomposition`, and the one-shot `solve`, `determinant`, `inverse`, `least_squares` |
 | `linalg/eigen.hpp` | `power_iteration`, `inverse_iteration`, `eigenvalues` (Francis QR), `symmetric_eigen` (Jacobi) |
 | `linalg/matrix_functions.hpp` | `expm`, `sqrtm`, `logm` |
+| `linalg/svd.hpp` | `svd` (one-sided Jacobi), `SVD::rank`, `pseudo_inverse` |
+| `linalg/subspaces.hpp` | the fundamental theorem of linear algebra: `row_echelon` and `fundamental_subspaces` (exact), `orthonormal_subspaces` (from the SVD) |
 | `linalg/interpretation.hpp` | vectors and matrices as values of core expressions: `det([[1, 2], [3, 4]])`, `solve(A, b)`, `exp(A)` |
 | `utils/simd.hpp` | (shared) the per-ISA pack type and operations: AVX, NEON or scalar |
 | `utils/benchmark.hpp` | (shared) `measure` (min, median, mean of repeated runs) and `do_not_optimize` |
@@ -93,6 +95,27 @@ Exact solving is a different path: `solve::solve` (the [solve](solve.md) module)
   3. Deflation: a negligible subdiagonal entry (|h_{k,k−1}| ≤ ε(|h_{k−1,k−1}| + |h_kk|)) splits the matrix. A 1 × 1 block at the bottom is a real eigenvalue, and a 2 × 2 block gives a pair from the quadratic formula. Of its two real roots, the one of larger magnitude is computed first and the other from the determinant, to avoid cancellation.
   4. Exceptional shifts every 10 steps without deflation break the rare cycles of the standard shifts (a cyclic permutation matrix is the classic case; `test_eigen` has one). The iteration budget is LAPACK's 30 · max(10, n) steps in all: a stress test over 3000 random, sparse, integer and Jordan-block matrices found that a cap of 30 steps per eigenvalue was too strict for defective eigenvalues, which converge only linearly.
 - **Jacobi** (`symmetric_eigen`) applies plane rotations Jᵀ A J, each chosen to zero one off-diagonal pair. The angle is the smaller root (|θ| ≤ π/4), so each rotation disturbs A as little as possible. The off-diagonal mass falls by 2a_pq² per rotation, so the sweeps converge, quadratically at the end. The product of the rotations is the orthogonal V. It is slower than tridiagonal QR: each rotation updates two columns of a row-major matrix, so 1 s at n = 400. But it is simple and accurate even for tiny eigenvalues.
+
+## The SVD and the four subspaces
+
+- **One-sided Jacobi** (Hestenes): rotate pairs of columns of A until all are orthogonal.
+  - **The rotation:** for columns p and q with Gram entries α = |a_p|², β = |a_q|² and γ = a_p·a_q, the rotation by the smaller angle with tan θ = t, where t solves t² + 2ζt − 1 = 0 and ζ = (β − α)/2γ, makes them orthogonal.
+  - **The result:** once every pair is orthogonal to rounding, the column norms are the singular values, the normalised columns the left singular vectors, and the accumulated rotations V.
+  - **Which matrix:** for m < n it runs on Aᵀ and swaps U and V.
+  - **Why this method:** it is the column form of the Jacobi eigenvalue method on AᵀA, without forming AᵀA, whose condition number is squared. So small singular values keep their relative accuracy.
+- **Completing U:** Jacobi gives only the r columns of U with σ > 0. Modified Gram–Schmidt against e₁, e₂, …, run twice for orthogonality to rounding, fills the other m − r. They are a basis of the left null space, which the four subspaces need.
+- **Numerical rank:** the σ above max(m, n)·ε·σ₁, rounding's size in A.
+- **The fundamental theorem of linear algebra** (`subspaces.hpp`), in Strang's three parts:
+  - **Dimensions:** r, r, n − r and m − r for C(A), C(Aᵀ), N(A) and N(Aᵀ).
+  - **Orthogonality:** N(A) ⊥ C(Aᵀ) and N(Aᵀ) ⊥ C(A).
+  - **Orthonormal bases from the SVD.**
+- **Exact bases:** `fundamental_subspaces` reads them off the reduced row echelon form, computed by Gauss–Jordan with exact pivots (`BigRational`).
+  - **Column space:** A's pivot columns.
+  - **Row space:** the nonzero rows of R.
+  - **Null space:** the special solutions, one per free column.
+  - **Left null space:** the special solutions of Aᵀ.
+
+  `test_subspaces` checks every part of the theorem on random integer matrices of each rank, and checks the SVD's reconstruction and orthogonality on random low-rank matrices.
 
 ## Matrix functions
 

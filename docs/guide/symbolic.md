@@ -106,6 +106,12 @@ evaluate_value(*parser.parse("{t in {1, 2, 3, 4} | t > 2}")).toString(); // "{3,
   linalg::evaluate_linear(*parse::Parser(linalg::signature()).parse("exp([[0, 1], [0, 0]])")).toString();   // "[[1, 1], [0, 1]]"
   linalg::eigenvalues(linalg::Matrix<double>{{0, -1}, {1, 0}});                                              // i, -i
   ```
+  **The fundamental theorem of linear algebra** (`linalg/subspaces.hpp`):
+  - `fundamental_subspaces(A)` gives exact bases of the four subspaces, for `BigRational` entries: the column space, row space, null space and left null space. Their dimensions are r, r, n − r and m − r (rank–nullity), and the null spaces are orthogonal to the row and column spaces.
+  - `orthonormal_subspaces(A)` gives orthonormal bases from the SVD (`linalg/svd.hpp`: `svd`, `rank`, `pseudo_inverse`).
+  ```cpp
+  linalg::svd(linalg::Matrix<double>{{1, 2}, {2, 4}}).rank();   // 1: one nonzero singular value, 5
+  ```
 - **Complex numbers:** `evaluate_complex` takes principal values, as `std::complex` does: sqrt(-4) = 2i, log(-1) = πi. `simplify` knows i² = -1 and the other powers of i. Over the reals `i` has no value, so `evaluate_real` throws for it.
 - **Errors:** a bad domain (`1/0`, `log(-1)`) throws `std::invalid_argument`. An unbound variable, or an operator the interpretation doesn't define, throws `std::out_of_range`.
 

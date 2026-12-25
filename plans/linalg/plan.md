@@ -40,10 +40,12 @@ How it is built: [docs/architecture/linalg.md](../../docs/architecture/linalg.md
 - [x] **9. Benchmark discipline.** `utils/benchmark.hpp` ([utils](../utils/plan.md) item 3): warm-up, min and median, `do_not_optimize`; every linalg benchmark uses it, and the results are recorded with machine, compiler and flags.
 - [x] **10. Matrix exponential and logarithm** (`matrix_functions.hpp`): `expm` by scaling and squaring with [6/6] Padé, `sqrtm` by Denman–Beavers, `logm` by inverse scaling and squaring with Gauss–Legendre (= Padé). For linear ODEs x' = Ax ([diffeq](../diffeq/plan.md) item 9) and matrix Lie groups ([abstract_algebra](../abstract_algebra/plan.md)).
 
+- [x] **11. The fundamental theorem of linear algebra** (#31): `svd` by one-sided Jacobi with `rank` and `pseudo_inverse` (`svd.hpp`); `row_echelon`, `fundamental_subspaces` (exact bases of the four subspaces, rank–nullity) and `orthonormal_subspaces` (from the SVD) in `subspaces.hpp`. The solver's linear systems say how many unknowns are free, by rank–nullity.
+
 ## Later
 
 Not scheduled; each is a natural next step from what exists.
-- **SVD** (Golub–Kahan bidiagonalisation, then implicit QR): numerical rank, pseudo-inverse, condition numbers, least squares for rank-deficient A.
+- **SVD, faster:** Golub–Kahan bidiagonalisation with implicit QR, for large matrices (the one-sided Jacobi `svd` is O(n³) per sweep); condition numbers.
 - **QR with column pivoting**, to count the rank (QR now only tests for full rank).
 - **Eigenvectors of general matrices:** accumulate the Schur vectors in the QR algorithm, then back-substitute; and balancing before the Hessenberg reduction, for badly scaled matrices.
 - **Symmetric tridiagonal QR** in place of Jacobi for large symmetric matrices (Jacobi takes 1 s at n = 400).

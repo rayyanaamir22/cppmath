@@ -9,6 +9,7 @@
 #include "cppmath/core/Steps.hpp"
 #include "cppmath/calculus/diff.hpp"
 #include "cppmath/calculus/limit.hpp"
+#include "cppmath/calculus/line_integral.hpp"
 #include "cppmath/calculus/multivariable.hpp"
 #include "cppmath/calculus/taylor.hpp"
 #include "cppmath/calculus/integrate.hpp"
@@ -121,6 +122,13 @@ TEST_CASE("the guide's snippets") {
         CHECK_FALSE(gauss.exact);
         CHECK(gauss.numeric == doctest::Approx(0.746824132812427));
         CHECK(pretty(*calculus::laplacian(*parser.parse("x^2 - y^2"), {"x", "y"})) == "0");
+        calculus::ExpressionVector G;
+        G.push_back(parser.parse("2*x*y"));
+        G.push_back(parser.parse("x^2 + 3*y^2"));
+        calculus::Curve C{{}, "t", parser.parse("0"), parser.parse("1")};
+        C.point.push_back(parser.parse("t^2"));
+        C.point.push_back(parser.parse("2*t^3"));
+        CHECK(pretty(*calculus::line_integral(G, {"x", "y"}, C).value) == "10");
         CHECK(pretty(*calculus::taylor(*parser.parse("exp(x)"), "x", *parser.parse("0"), 3)) == "1 + x + x ^ 2 / 2 + x ^ 3 / 6");
         CHECK(pretty(*calculus::taylor(*parser.parse("log(x)"), "x", *parser.parse("1"), 2)) == "x - 1 - (x - 1) ^ 2 / 2");
         const auto r = calculus::limit(*parser.parse("sin(x)/x"), "x", *parser.parse("0"));

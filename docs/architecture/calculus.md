@@ -46,6 +46,15 @@ The functions in `multivariable.hpp` are thin loops over `differentiate`:
 
 They return expressions rather than numbers (`ExpressionVector`, and `ExpressionMatrix` as rows of expressions), so a Jacobian can be printed, simplified or differentiated again. `evaluate` produces the `linalg::Vector` or `linalg::Matrix<double>` at a point that numerical code needs: Newton's method for systems (`example_calculus` runs it), and implicit ODE solvers.
 
+**Line integrals** (`line_integral.hpp`) substitute the curve into the field.
+- **The work integral:** F(r(t))·r′(t) is built as an expression, so `definite_integral` gives it exactly where it can, and numerically otherwise.
+- **Potentials:** `potential` first checks that F is conservative, by symmetry of the Jacobian (curl F = 0 in ℝ³). Then it builds f one variable at a time: f = ∫F₁ dx₁, then for each x_k it integrates in x_k what F_k − ∂f/∂x_k still lacks.
+  - **Zero tests:** a test for zero is literal after simplifying, or numerical at 12 sample points, because `simplify` doesn't prove every cancellation.
+  - **The check:** f is kept only if ∇f = F at the samples.
+- **The gradient theorem** gives f(r(b)) − f(r(a)), but only when it agrees with quadrature of the parametrisation.
+  - **Why the check:** a curl-free field with a hole, such as the vortex (−y, x)/(x² + y²), has a local potential (an angle) that jumps along a curve around the hole. Its circulation is 2π, not the 0 the theorem would give. The theorem's hypothesis, f continuously differentiable on an open set containing C, fails there. The check detects that, and the parametrised integral is used instead.
+- **Green's theorem** on a rectangle is the `double_integral` of ∂Q/∂x − ∂P/∂y. `test_line_integral` compares it with the sum of the four sides' line integrals.
+
 **Why expressions, not a linalg matrix expression.** The linalg interpretation's matrix literal holds real entries, evaluated at once, so it can't hold symbolic entries like `2 * x`. A row-of-expressions container keeps them symbolic and needs no new sort.
 
 ## Taylor polynomials

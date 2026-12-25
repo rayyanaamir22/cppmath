@@ -13,8 +13,13 @@ namespace abstract_algebra {
  * @tparam Derived       the concrete element type (e.g. FiniteFieldElement).
  * @tparam StructureType the structure it lives in (e.g. FiniteField).
  *
- * The parent is shared, not owned exclusively. The example structures hand out
- * elements whose parent is a *copy* of the structure (`make_shared(*this)`), not the original.
+ * There is no common accessor for what an element holds: each concrete type exposes its own (a residue for F_p and
+ * Z/nZ, a permutation for S₃, coordinates for vectors), and generic code goes through `equals()` and the structure's
+ * operations.
+ *
+ * Ownership: the parent is shared. The example structures hand out elements that point to the structure itself, so
+ * structures are created with `std::make_shared` (they derive from `std::enable_shared_from_this`), and an element
+ * keeps its structure alive.
  */
 template<typename Derived, typename StructureType>
 class AlgebraicElement {
@@ -29,13 +34,6 @@ public:
     virtual std::shared_ptr<const StructureType> parent_structure() const { return parent_structure_; }
     /** @brief Element equality, as defined by the concrete type. */
     virtual bool equals(const Derived& other) const = 0;
-    /**
-     * @brief Integer representative of the element.
-     *
-     * Meaningful only for integer-backed elements (Z/nZ, finite fields). Types
-     * without one (permutations, vectors, Lie elements) return 0.
-     */
-    virtual int value() const = 0;
     /** @brief The structure's primary operation: `*this op other` in `structure`. */
     virtual Derived operate(const Derived& other, const StructureType& structure) const = 0;
 };

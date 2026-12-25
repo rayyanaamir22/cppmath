@@ -35,10 +35,11 @@ public:
 /**
  * @brief Example: the symmetric group S_3 of all 6 permutations of {0, 1, 2} under composition.
  *
- * Non-abelian. `identity()` and `elements()` return elements whose parent is a
- * fresh copy of this group.
+ * Non-abelian. Its elements share ownership of the group itself, so create it with
+ * `std::make_shared<SymmetricGroup3>()`; `identity()` and `elements()` throw std::logic_error otherwise.
  */
-class SymmetricGroup3 : public FiniteGroup<SymmetricGroup3, SymmetricGroup3Element> {
+class SymmetricGroup3 : public FiniteGroup<SymmetricGroup3, SymmetricGroup3Element>,
+                        public std::enable_shared_from_this<SymmetricGroup3> {
     PermutationComposition op_;
 public:
     /// The group S_3, named "S_3" (order 6).
@@ -49,6 +50,8 @@ public:
     bool contains(const SymmetricGroup3Element& element) const override;
     /** @brief All 6 permutations, in lexicographic order. */
     std::vector<SymmetricGroup3Element> elements() const override;
+    /** @brief This group as a shared pointer, for elements to point to. @throws std::logic_error if it isn't held by one. */
+    std::shared_ptr<const SymmetricGroup3> self() const;
 };
 
 /**
@@ -70,7 +73,6 @@ public:
     /** @brief Composition `*this * other`, i.e. apply other first, via the group's operation. */
     SymmetricGroup3Element operate(const SymmetricGroup3Element& other, const SymmetricGroup3& group) const override;
     bool equals(const SymmetricGroup3Element& other) const override;
-    int value() const override { return 0; } // Not meaningful for permutations, but required by interface
 };
 
 } // namespace example

@@ -4,16 +4,18 @@
 #include "doctest.h"
 #include <memory>
 #include <stdexcept>
-#include "cppmath/abstract_algebra/field/Field.hpp"   // first: Field.hpp and FieldElement.hpp include each other
+#include "cppmath/abstract_algebra/field/FiniteField.hpp"
 #include "cppmath/abstract_algebra/group/SymmetricGroup3.hpp"
 #include "cppmath/abstract_algebra/lie/Heisenberg.hpp"
-#include "cppmath/abstract_algebra/ring/Ring.hpp"
-#include "cppmath/abstract_algebra/vector/VectorSpace.hpp"
+#include "cppmath/abstract_algebra/ring/IntegerMod4.hpp"
+#include "cppmath/abstract_algebra/vector/NumericVectorSpace.hpp"
+#include "cppmath/abstract_algebra/vector/R2VectorSpace.hpp"
 
 using namespace cppmath::abstract_algebra::example;
 
 TEST_CASE("Group: identity() is the identity of the group operation") {
-    SymmetricGroup3 g;
+    const auto group = std::make_shared<SymmetricGroup3>();
+    const SymmetricGroup3& g = *group;
     CHECK(g.operation().has_identity(g));
     CHECK(g.identity().permutation() == std::vector<int>{0, 1, 2});
     CHECK(g.operation().identity(g).equals(g.identity()));
@@ -28,35 +30,56 @@ TEST_CASE("Group: identity() is the identity of the group operation") {
 }
 
 TEST_CASE("Ring: identity() is 0 (addition), one() is 1 (multiplication)") {
-    IntegerMod4 r;
-    CHECK(r.identity().int_value() == 0);
-    CHECK(r.one().int_value() == 1);
+    const auto self = std::make_shared<IntegerMod4>();
+    const IntegerMod4& r = *self;
+    CHECK(r.identity().residue() == 0);
+    CHECK(r.one().residue() == 1);
     CHECK(r.addition_op().has_identity(r));
     CHECK(r.multiplication_op().has_identity(r));
-    CHECK(r.addition_op().identity(r).int_value() == 0);
-    CHECK(r.multiplication_op().identity(r).int_value() == 1);
+    CHECK(r.addition_op().identity(r).residue() == 0);
+    CHECK(r.multiplication_op().identity(r).residue() == 1);
 
-    auto self = std::make_shared<IntegerMod4>();
     for (const auto& a : r.elements()) {
         CHECK(a.add(r.identity(), *self).equals(a));
         CHECK(a.multiply(r.one(), *self).equals(a));
-        CHECK(a.multiply(r.identity(), *self).int_value() == 0);   // 0 absorbs
+        CHECK(a.multiply(r.identity(), *self).residue() == 0);   // 0 absorbs
     }
 }
 
 TEST_CASE("Ring: values are reduced into 0..3, including negatives") {
     auto r = std::make_shared<IntegerMod4>();
-    CHECK(IntegerMod4Element(r, 5).int_value() == 1);
-    CHECK(IntegerMod4Element(r, -1).int_value() == 3);
-    CHECK(IntegerMod4Element(r, -4).int_value() == 0);
+    CHECK(IntegerMod4Element(r, 5).residue() == 1);
+    CHECK(IntegerMod4Element(r, -1).residue() == 3);
+    CHECK(IntegerMod4Element(r, -4).residue() == 0);
     CHECK(r->contains(IntegerMod4Element(r, -7)));   // 1
 }
 
 TEST_CASE("Field: identity() is 0, one() is 1") {
-    FiniteField f(7);
-    CHECK(f.identity().int_value() == 0);
-    CHECK(f.one().int_value() == 1);
-    CHECK(f.multiplication_op().identity(f).int_value() == 1);
+    const auto field = std::make_shared<FiniteField>(7);
+    const FiniteField& f = *field;
+    CHECK(f.identity().residue() == 0);
+    CHECK(f.one().residue() == 1);
+    CHECK(f.multiplication_op().identity(f).residue() == 1);
+}
+
+TEST_CASE("elements point to their structure itself, which must be held by a shared_ptr") {
+    const auto field = std::make_shared<FiniteField>(7);
+    const auto a = field->element(3);
+    CHECK(a.parent_structure() == field);                      // the same object, not a copy
+    CHECK(field->elements().front().parent_structure() == field);
+    const auto group = std::make_shared<SymmetricGroup3>();
+    CHECK(group->identity().parent_structure() == group);
+    const auto ring = std::make_shared<IntegerMod4>();
+    CHECK(ring->one().parent_structure() == ring);
+    // an element keeps its structure alive
+    FiniteFieldElement kept = std::make_shared<FiniteField>(5)->element(2);
+    CHECK(kept.parent_structure()->modulus() == 5);
+    // a structure on the stack still has its operations, but can't hand out elements
+    FiniteField on_stack(11);
+    CHECK(on_stack.modulus() == 11);
+    CHECK_THROWS_AS(on_stack.elements(), std::logic_error);
+    SymmetricGroup3 s3;
+    CHECK_THROWS_AS(s3.identity(), std::logic_error);
 }
 
 TEST_CASE("FiniteField only accepts prime moduli") {
@@ -66,31 +89,32 @@ TEST_CASE("FiniteField only accepts prime moduli") {
 
 TEST_CASE("FiniteFieldElement: reduction, null parent, inverses") {
     auto f = std::make_shared<FiniteField>(7);
-    CHECK(FiniteFieldElement(f, 10).int_value() == 3);
-    CHECK(FiniteFieldElement(f, -1).int_value() == 6);
-    CHECK(FiniteFieldElement(f, -8).int_value() == 6);
+    CHECK(FiniteFieldElement(f, 10).residue() == 3);
+    CHECK(FiniteFieldElement(f, -1).residue() == 6);
+    CHECK(FiniteFieldElement(f, -8).residue() == 6);
     CHECK(f->contains(FiniteFieldElement(f, -3)));
 
     CHECK_THROWS_AS(FiniteFieldElement(nullptr, 1), std::invalid_argument);
 
     for (int v = 1; v < 7; ++v) {
         FiniteFieldElement a(f, v);
-        CHECK(a.multiply(a.inverse(*f), *f).int_value() == 1);
+        CHECK(a.multiply(a.inverse(*f), *f).residue() == 1);
     }
     CHECK_THROWS_AS(FiniteFieldElement(f, 0).inverse(*f), std::invalid_argument);
 }
 
 TEST_CASE("VectorSpace: identity() is the zero vector") {
-    R2VectorSpace r2;
+    const auto self = std::make_shared<R2VectorSpace>();
+    const R2VectorSpace& r2 = *self;
     CHECK(r2.identity().x() == 0.0);
     CHECK(r2.identity().y() == 0.0);
     CHECK(r2.addition_op().has_identity(r2));
 
-    auto self = std::make_shared<R2VectorSpace>();
     R2Vector v(self, 3, -2);
     CHECK(v.add(r2.identity(), r2).equals(v));
 
-    NumericVectorSpace rn(4);
+    const auto space = std::make_shared<NumericVectorSpace>(4);
+    const NumericVectorSpace& rn = *space;
     auto z = rn.identity();
     REQUIRE(z.data().size() == 4);
     for (double c : z.data()) CHECK(c == 0.0);

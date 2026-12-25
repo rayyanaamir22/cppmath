@@ -1,4 +1,5 @@
-#include "cppmath/abstract_algebra/vector/VectorSpace.hpp"
+#include "cppmath/abstract_algebra/vector/NumericVectorSpace.hpp"
+#include "cppmath/abstract_algebra/vector/R2VectorSpace.hpp"
 #include <iostream>
 #include <memory>
 #include <vector>

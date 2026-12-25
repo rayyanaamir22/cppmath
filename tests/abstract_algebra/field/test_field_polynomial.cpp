@@ -62,7 +62,7 @@ TEST_CASE("polynomials over F_p: arithmetic that only holds in F_p") {
     CHECK(P::monomial(f.one(), 5, f).derivative().is_zero());
     CHECK(poly(f, {3, 10}).degree() == 0);                                   // 10 = 0
     CHECK(poly(f, {7}) == poly(f, {2}));
-    P all = P::from_roots(FiniteField(5).elements(), f);                     // every element: x^5 - x
+    P all = P::from_roots(std::make_shared<FiniteField>(5)->elements(), f);                     // every element: x^5 - x
     CHECK(all == P::monomial(f.one(), 5, f) - P::x(f));
 
     std::vector<std::pair<E, E>> points;
@@ -93,9 +93,9 @@ TEST_CASE("large moduli don't overflow") {
     const int p = 2147483647;                                                // 2^31 - 1, a prime
     auto f = ring(p);
     const E a = f.integer(p - 1), b = f.integer(p - 2);                      // -1 and -2
-    CHECK(f.mul(a, b).int_value() == 2);
-    CHECK(f.add(a, b).int_value() == p - 3);
-    CHECK(f.mul(b, f.div(f.one(), b)).int_value() == 1);
+    CHECK(f.mul(a, b).residue() == 2);
+    CHECK(f.add(a, b).residue() == p - 3);
+    CHECK(f.mul(b, f.div(f.one(), b)).residue() == 1);
     CHECK(P::from_roots({a, b}, f) == poly(f, {2, 3, 1}));
 }
 

@@ -63,7 +63,7 @@ example_ode: $(call obj,examples/diffeq/ode.cpp $(DIFFEQ_SRC))
 example_pde: $(call obj,examples/diffeq/pde.cpp $(DIFFEQ_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_field: $(call obj,examples/abstract_algebra/field/field.cpp src/abstract_algebra/field/Field.cpp)
+example_field: $(call obj,examples/abstract_algebra/field/field.cpp src/abstract_algebra/field/FiniteField.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 example_group: $(call obj,examples/abstract_algebra/group/group.cpp src/abstract_algebra/group/SymmetricGroup3.cpp)
@@ -78,10 +78,10 @@ example_rotation: $(call obj,examples/abstract_algebra/lie/rotation.cpp $(LIE_SR
 example_lie: $(call obj,examples/abstract_algebra/lie/lie.cpp src/abstract_algebra/lie/Heisenberg.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_ring: $(call obj,examples/abstract_algebra/ring/ring.cpp src/abstract_algebra/ring/Ring.cpp)
+example_ring: $(call obj,examples/abstract_algebra/ring/ring.cpp src/abstract_algebra/ring/IntegerMod4.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_vector_space: $(call obj,examples/abstract_algebra/vector/vector_space.cpp src/abstract_algebra/vector/VectorSpace.cpp)
+example_vector_space: $(call obj,examples/abstract_algebra/vector/vector_space.cpp src/abstract_algebra/vector/R2VectorSpace.cpp src/abstract_algebra/vector/NumericVectorSpace.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 example_quaternion: $(call obj,examples/abstract_algebra/quaternion/quaternion.cpp $(QUATERNION_SRC) src/linalg/vector.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
@@ -90,7 +90,7 @@ example_quaternion: $(call obj,examples/abstract_algebra/quaternion/quaternion.c
 example_gimbal_lock: $(call obj,examples/abstract_algebra/quaternion/gimbal_lock.cpp $(QUATERNION_SRC) $(GEOMETRY_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_core: $(call obj,examples/core/core.cpp src/abstract_algebra/field/Field.cpp src/abstract_algebra/field/FieldInterpretation.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC))
+example_core: $(call obj,examples/core/core.cpp src/abstract_algebra/field/FiniteField.cpp src/abstract_algebra/field/FieldInterpretation.cpp src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 example_graph: $(call obj,examples/graph/graph.cpp src/graph/graph.cpp)
@@ -213,16 +213,16 @@ test_factorization: $(call obj,tests/number_theory/test_factorization.cpp $(BIG_
 test_modular: $(call obj,tests/number_theory/test_modular.cpp $(NUMBER_THEORY_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_finite_field: $(call obj,tests/abstract_algebra/field/test_finite_field.cpp src/abstract_algebra/field/Field.cpp)
+test_finite_field: $(call obj,tests/abstract_algebra/field/test_finite_field.cpp src/abstract_algebra/field/FiniteField.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_signature: $(call obj,tests/core/test_signature.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_field_interpretation: $(call obj,tests/abstract_algebra/field/test_field_interpretation.cpp src/abstract_algebra/field/Field.cpp src/abstract_algebra/field/FieldInterpretation.cpp $(CORE_SRC) $(SETS_SRC))
+test_field_interpretation: $(call obj,tests/abstract_algebra/field/test_field_interpretation.cpp src/abstract_algebra/field/FiniteField.cpp src/abstract_algebra/field/FieldInterpretation.cpp $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_structures: $(call obj,tests/abstract_algebra/test_structures.cpp src/abstract_algebra/field/Field.cpp src/abstract_algebra/group/SymmetricGroup3.cpp src/abstract_algebra/lie/Heisenberg.cpp src/abstract_algebra/ring/Ring.cpp src/abstract_algebra/vector/VectorSpace.cpp)
+test_structures: $(call obj,tests/abstract_algebra/test_structures.cpp src/abstract_algebra/field/FiniteField.cpp src/abstract_algebra/group/SymmetricGroup3.cpp src/abstract_algebra/lie/Heisenberg.cpp src/abstract_algebra/ring/IntegerMod4.cpp src/abstract_algebra/vector/R2VectorSpace.cpp src/abstract_algebra/vector/NumericVectorSpace.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_sets: $(call obj,tests/sets/test_sets.cpp $(SETS_SRC))
@@ -300,7 +300,7 @@ test_roots: $(call obj,tests/algebra/test_roots.cpp $(ALGEBRA_SRC) $(CORE_SRC) $
 test_irreducible: $(call obj,tests/algebra/test_irreducible.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_field_polynomial: $(call obj,tests/abstract_algebra/field/test_field_polynomial.cpp src/abstract_algebra/field/Field.cpp)
+test_field_polynomial: $(call obj,tests/abstract_algebra/field/test_field_polynomial.cpp src/abstract_algebra/field/FiniteField.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_polynomial: $(call obj,tests/algebra/test_polynomial.cpp $(ALGEBRA_SRC) src/calculus/diff.cpp $(CORE_SRC) $(SETS_SRC))

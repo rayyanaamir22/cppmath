@@ -21,7 +21,7 @@ core::Interpretation<FiniteFieldElement> finite_field_interpretation(std::shared
     });
 
     // Every operation goes through the element methods, which use the field's own operations.
-    auto negate = [field](const E& a) { return E(field, -a.int_value()); };
+    auto negate = [field](const E& a) { return E(field, -a.residue()); };
 
     interp.define("add", [field](const Args& a) { return a[0].add(a[1], *field); });
     interp.define("sub", [field, negate](const Args& a) { return a[0].add(negate(a[1]), *field); });

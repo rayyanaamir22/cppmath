@@ -25,7 +25,7 @@ bool PermutationComposition::is_associative(const SymmetricGroup3&) const { retu
 bool PermutationComposition::is_commutative(const SymmetricGroup3&) const { return false; }
 bool PermutationComposition::has_identity(const SymmetricGroup3&) const { return true; }
 SymmetricGroup3Element PermutationComposition::identity(const SymmetricGroup3& group) const {
-    return SymmetricGroup3Element(std::make_shared<SymmetricGroup3>(group), {0, 1, 2});
+    return SymmetricGroup3Element(group.self(), {0, 1, 2});
 }
 
 // --- SymmetricGroup3 ---
@@ -46,16 +46,24 @@ bool SymmetricGroup3::contains(const SymmetricGroup3Element& element) const {
 std::vector<SymmetricGroup3Element> SymmetricGroup3::elements() const {
     std::vector<SymmetricGroup3Element> elems;
     std::vector<int> perm = {0, 1, 2};
-    auto self = std::make_shared<SymmetricGroup3>(*this);
+    const auto me = self();
     do {
-        elems.emplace_back(self, perm);
+        elems.emplace_back(me, perm);
     } while (std::next_permutation(perm.begin(), perm.end()));
     return elems;
 }
 
+std::shared_ptr<const SymmetricGroup3> SymmetricGroup3::self() const {
+    try {
+        return shared_from_this();
+    } catch (const std::bad_weak_ptr&) {   // not owned by a shared_ptr: elements would have nothing to point to
+        throw std::logic_error("SymmetricGroup3: create it with std::make_shared<SymmetricGroup3>() to take elements from it");
+    }
+}
+
 // --- SymmetricGroup3Element ---
 SymmetricGroup3Element::SymmetricGroup3Element(std::shared_ptr<const SymmetricGroup3> parent, const std::vector<int>& perm)
-    : GroupElement(parent, 0), perm_(perm) {}
+    : GroupElement(parent), perm_(perm) {}
 
 const std::vector<int>& SymmetricGroup3Element::permutation() const { return perm_; }
 

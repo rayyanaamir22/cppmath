@@ -21,7 +21,8 @@ double uniform(double lo, double hi) { return std::uniform_real_distribution<dou
 }
 
 TEST_CASE("finite groups: S3 (GroupElement objects) and Q8 (plain values)") {
-    SymmetricGroup3 s3;
+    const auto group = std::make_shared<SymmetricGroup3>();
+    const SymmetricGroup3& s3 = *group;
     const auto all = s3.elements();
     CHECK(check_group_axioms(s3, all));
     CHECK(s3.center().size() == 1);                       // only the identity
@@ -95,7 +96,8 @@ TEST_CASE("generic algorithms agree across representations") {
 }
 
 TEST_CASE("homomorphisms and kernels of finite groups") {
-    SymmetricGroup3 s3;
+    const auto group = std::make_shared<SymmetricGroup3>();
+    const SymmetricGroup3& s3 = *group;
     QuaternionGroup q8;
     // the sign of a permutation, into {1, -1} inside Q₈
     const auto sign = [](const SymmetricGroup3Element& p) {

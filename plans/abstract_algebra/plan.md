@@ -1,6 +1,6 @@
 # abstract_algebra plan
 
-_Last updated 2026-12-07 · status: **active**_
+_Last updated 2026-12-24 · status: **active**_
 
 Models algebraic structures the way the coursework defines them. A structure is a carrier set together with operations: groups, rings, fields, vector spaces and Lie algebras, each with its element type. It is the "faithful mathematics" pillar of cppmath, and the place where concrete carriers for core's interpretations come from (F_p today).
 
@@ -13,8 +13,9 @@ How it is built (CRTP hierarchy, operations as objects): [docs/architecture/abst
 - **Quaternions** (`quaternion/`): the value type `Quaternion` (Hamilton product, inverse, rotations, `slerp`), the division ring `Quaternions` (ℍ) and the group `UnitQuaternions`. Their elements are plain `Quaternion` values, not `AlgebraicElement` subclasses (see the element-representation decision).
 - **Lie theory** (`lie/`): `LieAlgebra` and `LieGroup`, with so(2), SO(2), so(3), SO(3), su(2), SU(2) (`UnitQuaternions`), and the Heisenberg algebra and group; `check_lie_axioms`, `body_velocity`, `integrate`, `bch`, `ad_matrix`, `killing_form`, `adjoint_matrix`, `differential`; the double cover SU(2) → SO(3). Group algorithms for any group in `group/GroupAlgorithms.hpp`.
 - **Example types** (namespace `example`): `SymmetricGroup3`, `QuaternionGroup` (Q₈), `IntegerMod4`, `FiniteField` (prime moduli only), `R2VectorSpace`, `NumericVectorSpace`, `HeisenbergAlgebra`, `HeisenbergGroup`.
+- **Abelian groups** (`group/AbelianGroup.hpp`): the fundamental theorem of finitely generated abelian groups (#31). It provides `smith_normal_form` over ℤ, `FinitelyGeneratedAbelianGroup` (free rank, invariant factors, elementary divisors; `==` is isomorphism) from cyclic orders or a presentation, `structure_of` a finite abelian group, `abelian_groups_of_order`, and `example::CyclicProduct`.
 - **Core interop:** `finite_field_interpretation` in `field/FieldInterpretation.hpp` evaluates core expressions in F_p.
-- **Tests:** `test_finite_field`, `test_structures`, `test_group`, `test_lie`, `test_field_interpretation`, `test_field_polynomial`, `test_quaternion`. Examples: `example_field`, `example_group`, `example_ring`, `example_vector_space`, `example_lie` (Heisenberg algebra and group), `example_rotation` (so(3), exp, integrating through gimbal lock), `example_adjoint` (BCH, Killing forms, the double cover), `example_quaternion` (the algebra) and `example_gimbal_lock` (rotations against Euler angles).
+- **Tests:** `test_finite_field`, `test_structures`, `test_group`, `test_lie`, `test_field_interpretation`, `test_field_polynomial`, `test_quaternion`, `test_abelian`. Examples: `example_field`, `example_group`, `example_ring`, `example_vector_space`, `example_lie` (Heisenberg algebra and group), `example_rotation` (so(3), exp, integrating through gimbal lock), `example_adjoint` (BCH, Killing forms, the double cover), `example_quaternion` (the algebra) and `example_gimbal_lock` (rotations against Euler angles).
 
 **Known issues**
 - `field/Field.hpp` and `field/FieldElement.hpp` include each other. It compiles only because of include guards and include order.

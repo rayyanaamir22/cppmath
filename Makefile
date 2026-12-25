@@ -27,6 +27,7 @@ TESTS = test_matrix test_decomposition test_simd test_matmul test_lazy test_eige
 CORE_SRC = $(wildcard src/core/*.cpp) $(wildcard src/core/parse/*.cpp)
 SETS_SRC = src/sets/IntervalSet.cpp src/sets/FiniteSet.cpp src/sets/UnionSet.cpp src/sets/IntersectionSet.cpp src/sets/EmptySet.cpp src/sets/UniversalSet.cpp src/sets/PredicateSet.cpp src/sets/normal_form.cpp
 QUATERNION_SRC = src/abstract_algebra/quaternion/Quaternion.cpp
+TESTS += test_abelian
 LIE_SRC = src/abstract_algebra/lie/Rotation.cpp src/abstract_algebra/lie/Heisenberg.cpp src/abstract_algebra/lie/DoubleCover.cpp $(QUATERNION_SRC) $(GEOMETRY_SRC)
 GEOMETRY_SRC = src/geometry/rotation.cpp src/linalg/vector.cpp
 ALGEBRA_SRC = src/algebra/polynomial.cpp src/algebra/roots.cpp src/algebra/expression.cpp src/algebra/factor_rational.cpp $(BIG_NUMBER_SRC)
@@ -241,6 +242,9 @@ test_quaternion: $(call obj,tests/abstract_algebra/test_quaternion.cpp $(QUATERN
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_group: $(call obj,tests/abstract_algebra/test_group.cpp src/abstract_algebra/group/SymmetricGroup3.cpp $(LIE_SRC))
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_abelian: $(call obj,tests/abstract_algebra/test_abelian.cpp src/abstract_algebra/group/AbelianGroup.cpp $(QUATERNION_SRC) src/linalg/vector.cpp src/number_theory/big_integer.cpp $(NUMBER_THEORY_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_lie: $(call obj,tests/abstract_algebra/test_lie.cpp $(LIE_SRC))

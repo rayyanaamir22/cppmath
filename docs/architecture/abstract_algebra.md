@@ -45,6 +45,22 @@ A finite group of plain values is fine too: `example::QuaternionGroup` (Q₈) is
 - **Generic algorithms** in `group/GroupAlgorithms.hpp` use only that, so they work on any group: `power`, `commutator`, `conjugate`, and `check_group_axioms`, which the tests run on every group.
 - **`FiniteGroup`** adds what needs the whole element list: `element_order`, `center` and `conjugacy_classes`. That is where Sₙ, cosets, quotients, group actions and Sylow theory will go.
 
+## Finitely generated abelian groups
+
+`group/AbelianGroup.hpp` proves the fundamental theorem by running it.
+- **The model:** a group with n generators and a matrix of relations (row i says Σ a_ij g_j = 0) is ℤⁿ modulo the rows' span. Unimodular row and column operations over ℤ (swap, negate, add an integer multiple) change the presentation, but not the group.
+- **Smith normal form:** `smith_normal_form` takes the matrix to diag(d₁, …, d_s, 0, …) with d₁ | d₂ | ⋯. Then the group is ⨁ ℤ/d_i ⊕ ℤ^(n − s); d_i = 1 is the trivial group and drops out.
+  - **The loop:** take an entry of least size as pivot, and divide its row and column by it with remainder. A nonzero remainder is a smaller pivot, so the loop ends.
+  - **Divisibility:** once the pivot's row and column are clear, an entry the pivot doesn't divide is added into its row and the loop runs again, which forces d_i | d_{i+1}.
+  - **Uniqueness:** d₁⋯d_k is the gcd of the k × k minors, which is how `test_abelian` checks it.
+- **`FinitelyGeneratedAbelianGroup`** stores only the isomorphism invariants: the free rank and the invariant factors.
+  - **Isomorphism:** two groups are isomorphic exactly when these are equal, so `==` is isomorphism.
+  - **Any cyclic orders** are normalised through the Smith form of their diagonal, so ℤ/2 ⊕ ℤ/3 becomes ℤ/6.
+  - **Elementary divisors** split each d_i into prime powers, by the Chinese remainder theorem.
+- **`structure_of(G)`** classifies a concrete finite abelian group: one generator per element, and one relation e_a + e_b − e_{ab} per pair, which is the multiplication table as a presentation.
+- **`abelian_groups_of_order(n)`** lists every isomorphism type, one per choice of a partition of each prime's exponent.
+- **`example::CyclicProduct`**, ℤ/n₁ × ⋯ × ℤ/n_k as a `FiniteGroup` of tuples, is the concrete model the theorem says every finite abelian group is isomorphic to.
+
 ## Lie theory
 
 - **Lie algebras.** A `LieAlgebra` is a real vector space with a bracket. A concrete one gives only its bracket, dimension and coordinates; `add`, `scale`, `zero`, `basis` and `norm` follow from the coordinates.

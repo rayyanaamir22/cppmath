@@ -33,9 +33,9 @@ LIE_SRC = src/abstract_algebra/lie/Rotation.cpp src/abstract_algebra/lie/Heisenb
 GEOMETRY_SRC = src/geometry/rotation.cpp src/linalg/vector.cpp
 ALGEBRA_SRC = src/algebra/polynomial.cpp src/algebra/roots.cpp src/algebra/expression.cpp src/algebra/factor_rational.cpp src/algebra/irreducible.cpp $(BIG_NUMBER_SRC)
 NUMERICS_SRC = src/numerics/root.cpp src/numerics/expression.cpp src/calculus/diff.cpp
-API_SRC = src/api/api.cpp src/api/json.cpp src/calculus/limit.cpp src/calculus/definite.cpp src/calculus/taylor.cpp src/numerics/quadrature.cpp $(DIFFEQ_SRC)
-TESTS += test_line_integral
-DIFFEQ_SRC = src/diffeq/problem.cpp src/diffeq/solution.cpp src/diffeq/solve.cpp src/diffeq/pde.cpp src/diffeq/pde_solution.cpp src/diffeq/pde_solve.cpp src/diffeq/pde_exact.cpp src/numerics/stencil.cpp src/linalg/banded.cpp src/calculus/integrate.cpp src/numerics/ode.cpp src/linalg/vector.cpp $(SOLVE_SRC)
+API_SRC = src/api/api.cpp src/api/json.cpp src/calculus/limit.cpp src/calculus/definite.cpp src/calculus/continuity.cpp src/numerics/root.cpp src/calculus/taylor.cpp src/numerics/quadrature.cpp $(DIFFEQ_SRC)
+TESTS += test_line_integral test_continuity
+DIFFEQ_SRC = src/diffeq/problem.cpp src/diffeq/solution.cpp src/diffeq/solve.cpp src/diffeq/existence.cpp src/calculus/continuity.cpp src/diffeq/pde.cpp src/diffeq/pde_solution.cpp src/diffeq/pde_solve.cpp src/diffeq/pde_exact.cpp src/numerics/stencil.cpp src/linalg/banded.cpp src/calculus/integrate.cpp src/numerics/ode.cpp src/linalg/vector.cpp $(SOLVE_SRC)
 SOLVE_SRC = src/solve/problem.cpp src/solve/solution.cpp src/solve/solve.cpp src/solve/identities.cpp src/solve/rules.cpp $(NUMERICS_SRC) $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
 NUMBER_THEORY_SRC = src/number_theory/prime.cpp src/number_theory/modular.cpp
 BIG_NUMBER_SRC = src/number_theory/big_integer.cpp src/number_theory/big_rational.cpp src/number_theory/factorization.cpp $(NUMBER_THEORY_SRC)
@@ -102,7 +102,7 @@ example_matrix: $(call obj,examples/linalg/matrix.cpp)
 example_eigen: $(call obj,examples/linalg/eigen.cpp src/linalg/eigen.cpp src/linalg/matrix_functions.cpp src/linalg/matmul.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_calculus: $(call obj,examples/calculus/calculus.cpp src/calculus/multivariable.cpp src/calculus/taylor.cpp src/calculus/limit.cpp src/calculus/diff.cpp src/calculus/definite.cpp src/calculus/integrate.cpp src/numerics/quadrature.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
+example_calculus: $(call obj,examples/calculus/calculus.cpp src/calculus/multivariable.cpp src/calculus/taylor.cpp src/calculus/limit.cpp src/calculus/diff.cpp src/calculus/definite.cpp src/calculus/continuity.cpp src/numerics/root.cpp src/calculus/integrate.cpp src/numerics/quadrature.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 example_decomposition: $(call obj,examples/linalg/decomposition.cpp src/linalg/decomposition.cpp src/linalg/vector.cpp)
@@ -159,16 +159,19 @@ test_limit: $(call obj,tests/calculus/test_limit.cpp src/calculus/limit.cpp src/
 test_quadrature: $(call obj,tests/numerics/test_quadrature.cpp src/numerics/quadrature.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_definite: $(call obj,tests/calculus/test_definite.cpp src/calculus/definite.cpp src/calculus/integrate.cpp src/calculus/limit.cpp src/calculus/diff.cpp src/numerics/quadrature.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
+test_definite: $(call obj,tests/calculus/test_definite.cpp src/calculus/definite.cpp src/calculus/continuity.cpp src/numerics/root.cpp src/calculus/integrate.cpp src/calculus/limit.cpp src/calculus/diff.cpp src/numerics/quadrature.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 # The guide's line-integral snippets (an extra prerequisite line: make merges it into test_guide's rule).
 test_guide: $(call obj,src/calculus/line_integral.cpp)
 
-test_line_integral: $(call obj,tests/calculus/test_line_integral.cpp src/calculus/line_integral.cpp src/calculus/multivariable.cpp src/linalg/vector.cpp src/calculus/definite.cpp src/calculus/integrate.cpp src/calculus/limit.cpp src/calculus/diff.cpp src/numerics/quadrature.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
+test_line_integral: $(call obj,tests/calculus/test_line_integral.cpp src/calculus/line_integral.cpp src/calculus/multivariable.cpp src/linalg/vector.cpp src/calculus/definite.cpp src/calculus/continuity.cpp src/numerics/root.cpp src/calculus/integrate.cpp src/calculus/limit.cpp src/calculus/diff.cpp src/numerics/quadrature.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_steps: $(call obj,tests/core/test_steps.cpp src/calculus/limit.cpp src/calculus/definite.cpp src/numerics/quadrature.cpp $(DIFFEQ_SRC))
+test_continuity: $(call obj,tests/calculus/test_continuity.cpp src/calculus/continuity.cpp src/numerics/root.cpp $(CORE_SRC) $(SETS_SRC))
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_steps: $(call obj,tests/core/test_steps.cpp src/calculus/limit.cpp src/calculus/definite.cpp src/calculus/continuity.cpp src/numerics/root.cpp src/numerics/quadrature.cpp $(DIFFEQ_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_api: $(call obj,tests/api/test_api.cpp $(API_SRC))
@@ -276,7 +279,7 @@ test_factor: $(call obj,tests/algebra/test_factor.cpp)
 test_factor_rational: $(call obj,tests/algebra/test_factor_rational.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-test_guide: $(call obj,tests/guide/test_guide.cpp $(DIFFEQ_SRC) src/calculus/multivariable.cpp src/calculus/taylor.cpp src/calculus/limit.cpp src/calculus/definite.cpp src/numerics/quadrature.cpp src/api/api.cpp src/api/json.cpp src/linalg/interpretation.cpp src/linalg/decomposition.cpp src/linalg/matrix_functions.cpp src/linalg/eigen.cpp src/linalg/matmul.cpp src/linalg/svd.cpp)
+test_guide: $(call obj,tests/guide/test_guide.cpp $(DIFFEQ_SRC) src/calculus/multivariable.cpp src/calculus/taylor.cpp src/calculus/limit.cpp src/calculus/definite.cpp src/calculus/continuity.cpp src/numerics/root.cpp src/numerics/quadrature.cpp src/api/api.cpp src/api/json.cpp src/linalg/interpretation.cpp src/linalg/decomposition.cpp src/linalg/matrix_functions.cpp src/linalg/eigen.cpp src/linalg/matmul.cpp src/linalg/svd.cpp)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_solve: $(call obj,tests/solve/test_solve.cpp $(SOLVE_SRC))

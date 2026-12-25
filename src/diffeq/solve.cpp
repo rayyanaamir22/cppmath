@@ -3,6 +3,7 @@
  * @brief Solving ordinary differential equations: classical exact methods, then numerical integration.
  */
 #include "cppmath/diffeq/solve.hpp"
+#include "cppmath/diffeq/existence.hpp"
 #include "internal.hpp"
 #include "cppmath/algebra/expression.hpp"
 #include "cppmath/algebra/factor_rational.hpp"
@@ -918,7 +919,33 @@ std::optional<std::vector<core::ExprPtr>> isolate(const core::Expression& relati
 
 } // namespace detail
 
+namespace {
+OdeSolution solve_ode_unchecked(const Problem& problem, const OdeOptions& options);
+} // namespace
+
 OdeSolution solve_ode(const Problem& problem, const OdeOptions& options) {
+    OdeSolution s = solve_ode_unchecked(problem, options);
+    // A first-order initial value problem: say whether the answer is the only one (Picard–Lindelöf), or may not be.
+    if (problem.ode.order == 1 && problem.conditions.size() == 1 && problem.conditions[0].derivative == 0) {
+        try {
+            const ExistenceReport r = existence_uniqueness(problem);
+            if (options.steps) {
+                const char* title = r.verdict == Verdict::Unique ? "The solution is unique"
+                                    : r.verdict == Verdict::Exists ? "A solution exists, perhaps not the only one"
+                                                                   : "Existence and uniqueness are not guaranteed";
+                options.steps->add(title, "", r.reason);
+            }
+            if (r.verdict == Verdict::Exists)
+                s.notes.push_back("the solution may not be unique: " + r.reason);
+            if (r.verdict == Verdict::Unknown) s.notes.push_back("no existence theorem applies: " + r.reason);
+        } catch (const std::exception&) {   // not solved for y', or conditions not at numbers: nothing to say
+        }
+    }
+    return s;
+}
+
+namespace {
+OdeSolution solve_ode_unchecked(const Problem& problem, const OdeOptions& options) {
     const Ode& ode = problem.ode;
     StepLog* log = options.steps;
     StepLog::Checkpoint start{};
@@ -969,6 +996,7 @@ OdeSolution solve_ode(const Problem& problem, const OdeOptions& options) {
     if (!options.allow_numeric) throw std::invalid_argument("no exact method applies to " + ode.toString());
     return integrate();
 }
+} // namespace
 
 OdeSolution solve_ode(const std::string& text, const OdeOptions& options) {
     return solve_ode(parse_problem(text, options.reading), options);

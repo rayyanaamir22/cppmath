@@ -14,6 +14,7 @@
 #include "cppmath/calculus/taylor.hpp"
 #include "cppmath/calculus/integrate.hpp"
 #include "cppmath/diffeq/pde_solve.hpp"
+#include "cppmath/diffeq/existence.hpp"
 #include "cppmath/diffeq/solve.hpp"
 #include "cppmath/core/Analysis.hpp"
 #include "cppmath/core/Builders.hpp"
@@ -223,6 +224,7 @@ TEST_CASE("the guide's snippets") {
     CHECK(diffeq::solve_ode("y' = -2y; y(0) = 1").toString() == "y = exp(-(2 * x))");
     CHECK(diffeq::solve_ode("y'' + y = sin(x)").toString() == "y = C₁ * cos(x) + C₂ * sin(x) - 1 / 2 * x * cos(x)");
     CHECK(diffeq::solve_ode("y' = y^2").toString() == "y = -(1 / (x + C₁))");
+    CHECK(diffeq::existence_uniqueness(diffeq::parse_problem("y' = sqrt(abs(y)); y(0) = 0")).verdict == diffeq::Verdict::Exists);
     CHECK(diffeq::solve_ode("\\frac{dy}{dx} = 3y \\\\ y(0) = 2").toLatex() == "y = 2e^{3x}");
     CHECK(diffeq::solve_ode("y'' = -sin(y); y(0) = 1; y'(0) = 0").form == diffeq::Form::Numeric);
     CHECK(diffeq::solve_pde("u_t = 2*u_xx; u(x, 0) = sin(pi*x); u(0, t) = 0; u(1, t) = 0").toString() ==

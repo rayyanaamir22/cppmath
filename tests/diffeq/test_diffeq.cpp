@@ -4,6 +4,7 @@
 #include "cppmath/core/Printer.hpp"
 #include "cppmath/core/RealInterpretation.hpp"
 #include "cppmath/core/parse/Parser.hpp"
+#include "cppmath/diffeq/existence.hpp"
 #include "cppmath/diffeq/solve.hpp"
 
 using namespace cppmath;
@@ -152,4 +153,35 @@ TEST_CASE("LaTeX in and out") {
     const auto s = S("\\frac{dy}{dx} = 3y \\\\ y(0) = 2");
     CHECK(s.toString() == "y = 2 * exp(3 * x)");
     CHECK(s.toLatex() == "y = 2e^{3x}");
+}
+
+TEST_CASE("existence and uniqueness: Picard-Lindelöf and Peano") {
+    auto report = [](const char* text) { return diffeq::existence_uniqueness(diffeq::parse_problem(text)); };
+    auto r = report("y' = y^2; y(0) = 1");                  // smooth: unique near 0 (the solution 1/(1 - x) blows up at 1)
+    CHECK(r.verdict == diffeq::Verdict::Unique);
+    CHECK(r.h > 0);
+    CHECK(r.h <= 1);
+    CHECK(r.lipschitz == doctest::Approx(4));                // |∂f/∂y| = 2|y| <= 4 on |y - 1| <= 1
+    CHECK_FALSE(r.linear);
+    r = report("y' = sqrt(abs(y)); y(0) = 0");               // continuous, not Lipschitz at 0: y = 0 and y = x²/4
+    CHECK(r.verdict == diffeq::Verdict::Exists);
+    CHECK(r.reason.find("need not be unique") != std::string::npos);
+    r = report("y' = 1/(x*y); y(0) = 1");                    // undefined at x = 0
+    CHECK(r.verdict == diffeq::Verdict::Unknown);
+    r = report("y' = y/x + x; y(1) = 2");                    // linear: unique wherever 1/x and x are continuous
+    CHECK(r.verdict == diffeq::Verdict::Unique);
+    CHECK(r.linear);
+    CHECK(r.from == doctest::Approx(0).epsilon(1e-9));
+    CHECK(std::isinf(r.to));
+    r = report("y' = -2*y; y(0) = 1");
+    CHECK(std::isinf(r.from));
+    CHECK(std::isinf(r.to));
+    CHECK_THROWS_AS(report("y'' = -y; y(0) = 1; y'(0) = 0"), std::invalid_argument);   // first order only
+    CHECK_THROWS_AS(diffeq::existence_uniqueness(diffeq::parse_problem("y' = y")), std::invalid_argument);   // no condition
+
+    // solve_ode says so when the answer may not be the only one
+    const auto s = diffeq::solve_ode("y' = sqrt(abs(y)); y(0) = 0");
+    bool noted = false;
+    for (const auto& n : s.notes) noted = noted || n.find("may not be unique") != std::string::npos;
+    CHECK(noted);
 }

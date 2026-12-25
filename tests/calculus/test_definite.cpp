@@ -53,8 +53,22 @@ TEST_CASE("no elementary antiderivative: the numerical value") {
 TEST_CASE("divergent integrals and hidden singularities") {
     CHECK_THROWS_WITH_AS(I("1/x", "1", "inf"), doctest::Contains("diverges"), std::domain_error);
     CHECK_THROWS_AS(I("1/x^2", "0", "1"), std::domain_error);
-    // The antiderivative -1/x would give -2 here: the singularity at 0 is inside the interval, and the check catches it.
-    CHECK_THROWS_WITH_AS(I("1/x^2", "-1", "1"), doctest::Contains("would give"), std::domain_error);
+    // The antiderivative -1/x would give -2 here: the singularity at 0 is inside the interval. The continuity check
+    // finds it, the integral is split there, and the piece from -1 to 0 diverges.
+    CHECK_THROWS_WITH_AS(I("1/x^2", "-1", "1"), doctest::Contains("diverges"), std::domain_error);
+    CHECK_THROWS_WITH_AS(I("tan(x)", "0", "3"), doctest::Contains("diverges"), std::domain_error);   // a pole at pi/2
+    CHECK_THROWS_WITH_AS(I("sqrt(x)", "-1", "1"), doctest::Contains("not defined on"), std::domain_error);
+}
+
+TEST_CASE("the fundamental theorem's hypothesis: split where the integrand is not continuous") {
+    auto r = I("1/sqrt(abs(x))", "-1", "1");   // integrable singularity at 0: 2 + 2
+    CHECK(r.numeric == doctest::Approx(4).epsilon(1e-6));
+    CHECK(r.method.find("split") != std::string::npos);
+    r = I("abs(x)/x", "-1", "1");              // a jump: -1 + 1
+    CHECK(r.numeric == doctest::Approx(0).epsilon(1e-9));
+    // a fractional power of a negative number is undefined in this library, so (x - 2)^(1/3) is undefined left of 2
+    CHECK_THROWS_WITH_AS(I("(x - 2)^(1/3)", "1", "3"), doctest::Contains("not defined on"), std::domain_error);
+    CHECK(I("x^2", "0", "1").method == "antiderivative, checked by quadrature");   // continuous: no split
 }
 
 TEST_CASE("double integrals over rectangles") {

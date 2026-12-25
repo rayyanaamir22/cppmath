@@ -62,14 +62,14 @@ Stored identities for solving equations, with **every case** of their parameters
 
 - More identities: `\log_{a} u = \log_{a} v`, `a^{u} = b^{v}` (take logarithms), `\sin u = \sin v`, and quadratics in `e^{u}` (`e^{2x} - 3e^{x} + 2 = 0`, by substituting t = e^{x}).
 - Inverse-function rules for `\arcsin u = b` and friends (b in the principal range).
-- **Complex numbers** (issue #31): the imaginary unit `i` in core with `evaluate_complex`, and complex solutions of polynomial equations (`Domain::Complex`) are done. Euler's formula is done too: `core::rectangular` and `core::euler`, De Moivre's formula, Euler's identity in `simplify`, and steps in the API's simplify. Next: irreducible, prime and coprime polynomials.
+- **Complex numbers** (issue #31): the imaginary unit `i` in core with `evaluate_complex`, and complex solutions of polynomial equations (`Domain::Complex`) are done. Euler's formula is done too: `core::rectangular` and `core::euler`, De Moivre's formula, Euler's identity in `simplify`, and steps in the API's simplify. So are irreducible, prime and coprime polynomials (`algebra/irreducible.hpp`).
 - **More fundamental theorems** (issue #31), each in its own module, the ones the solver can use first:
   - number_theory: the fundamental theorem of arithmetic: done (`number_theory::factorize`, see [number_theory](../number_theory/plan.md) item 6);
-  - linalg: the fundamental theorem of linear algebra (rank–nullity, the four subspaces and their orthogonality, from the SVD);
+  - linalg: the fundamental theorem of linear algebra: done (`linalg/subspaces.hpp` and `svd.hpp`, [linalg](../linalg/plan.md) item 11);
   - calculus: the gradient theorem for line integrals and Green's theorem on rectangles: done (`calculus/line_integral.hpp`, [calculus](../calculus/plan.md) item 12); Stokes' and the divergence theorem need surface integrals;
-  - abstract_algebra: finitely generated abelian groups as products of cyclic groups; later the fundamental theorem of Galois theory (track 3);
-  - diffeq: existence and uniqueness (Picard–Lindelöf), to say when an initial value problem's answer is the only one;
-  - the FTC's hypothesis: checking that f is continuous on [a, b] symbolically rather than by quadrature.
+  - abstract_algebra: finitely generated abelian groups: done (`group/AbelianGroup.hpp`); later the fundamental theorem of Galois theory (track 3);
+  - diffeq: existence and uniqueness: done (`diffeq/existence.hpp`, Picard–Lindelöf and Peano, and `solve_ode` notes when an answer may not be unique);
+  - the FTC's hypothesis: done (`calculus/continuity.hpp`; `definite_integral` splits where the integrand or its antiderivative is not continuous).
 - Solving for a base (`a^{x} = 1` for a): `u^{c} = b` with a symbolic exponent.
 - Conditional rewrite identities for `simplify` (`\sqrt{u^{2}} = |u|`, `\ln(a^{u}) = u \ln a` for a > 0), using the same matcher and tables.
 - Conditions that couple parameters (a = b), which need more than axis-aligned cells.

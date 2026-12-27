@@ -80,6 +80,25 @@ A finite group of plain values is fine too: `example::QuaternionGroup` (Q₈) is
   - **Products** are taken on representatives, which is well defined because gN = Ng.
   - **Classifying it:** it is a `FiniteGroup`, so `structure_of` classifies an abelian quotient: S₃/A₃ is ℤ/2.
 
+## Field extensions
+
+Stage 2 of Galois theory (#43) builds fields from polynomials.
+- **`ring/PolynomialRing.hpp`** has two header-only templates over any coefficient ring that `algebra::Polynomial` accepts (ℚ through `NumberRing<BigRational>`, F_p through `FiniteFieldCoefficients`).
+  - **`PolynomialRing`** is R[x].
+  - **`PolynomialQuotientRing`** is K[x]/(f). An element is represented by its remainder mod f, so the ring is K-linear with basis 1, α, …, αⁿ⁻¹.
+  - **Inverses** come from Bézout's identity, s·a + t·f = 1 (`algebra::extended_gcd`). They exist exactly when gcd(a, f) = 1, so K[x]/(f) is a field exactly when f is irreducible. Otherwise f's factors are zero divisors, and `inverse` throws.
+  - **Elements** are plain `Polynomial` values. A polynomial already carries its coefficient ring, so no parent pointer is needed.
+  - **Finite or not:** a compile-time check, the same `std::void_t` detection the factoring code uses, tells whether the coefficient ring is finite. That decides whether `elements()` can list the ring or must throw.
+- **`field/NumberField`** is ℚ(α) = ℚ[x]/(m), for an irreducible m, with exact `BigRational` coefficients.
+  - **Multiplication by β** is a ℚ-linear map. Its matrix gives `trace` (the trace) and `norm` (the determinant, by exact elimination).
+  - **`minimal_polynomial(β)`** is the first linear dependency among 1, β, β², …, found with `linalg::fundamental_subspaces` (#39).
+  - **`embeddings`** are the complex roots of m, so an element can be evaluated in ℂ. `test_field_extension` checks that the norm is the product of the images.
+  - **Named fields:** `quadratic(d)` is ℚ(√d). `cyclotomic(n)` is ℚ(ζₙ), with Φₙ computed from xⁿ − 1 = ∏_{d|n} Φ_d.
+- **`field/GaloisField`** is GF(pⁿ) = F_p[x]/(f). By default f is the first monic irreducible of degree n, by `algebra::is_irreducible`.
+  - **Frobenius** is a ↦ aᵖ. `galois_group()` is computed, not assumed: Frobenius is applied to the roots α, αᵖ, … of f, giving a `PermutationGroup` of the roots, which comes out cyclic of order n.
+  - **`primitive_element`** generates the cyclic multiplicative group. It is checked with the prime factors of q − 1.
+- **Not yet:** the Galois group of a number field. It needs the roots of m inside ℚ(α), and so factoring over a number field (Trager's algorithm, #43 later).
+
 ## Finitely generated abelian groups
 
 `group/AbelianGroup.hpp` proves the fundamental theorem by running it.

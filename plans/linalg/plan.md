@@ -1,6 +1,6 @@
 # linalg plan
 
-_Last updated 2026-12-07 · status: **active** · roadmap items 1–10 done; next steps under "Later"_
+_Last updated 2026-12-27 · status: **active** · roadmap items 1–11 done; next steps under "Later"_
 
 Numerical linear algebra: vectors, matrices, decompositions and solvers. It is the main **SIMD/performance** module of cppmath, and the reference for how every SIMD path in the library is written and benchmarked (see the SIMD section of [CLAUDE.md](../../CLAUDE.md)).
 
@@ -41,6 +41,16 @@ How it is built: [docs/architecture/linalg.md](../../docs/architecture/linalg.md
 - [x] **10. Matrix exponential and logarithm** (`matrix_functions.hpp`): `expm` by scaling and squaring with [6/6] Padé, `sqrtm` by Denman–Beavers, `logm` by inverse scaling and squaring with Gauss–Legendre (= Padé). For linear ODEs x' = Ax ([diffeq](../diffeq/plan.md) item 9) and matrix Lie groups ([abstract_algebra](../abstract_algebra/plan.md)).
 
 - [x] **11. The fundamental theorem of linear algebra** (#31): `svd` by one-sided Jacobi with `rank` and `pseudo_inverse` (`svd.hpp`); `row_echelon`, `fundamental_subspaces` (exact bases of the four subspaces, rank–nullity) and `orthonormal_subspaces` (from the SVD) in `subspaces.hpp`. The solver's linear systems say how many unknowns are free, by rank–nullity.
+- [ ] **12. Cross products in every dimension that has one.** A cross product on ℝⁿ is a bilinear a × b that is orthogonal to a and b and has |a × b|² = |a|²|b|² − (a·b)². One exists only for n = 0, 1, 3 and 7. These are one less than the dimensions 1, 2, 4 and 8 of ℝ, ℂ, ℍ and 𝕆, by Hurwitz's theorem on normed division algebras. In dimensions 0 and 1 it is identically zero, and ℝ² has none.
+  - **`cross_product` for n = 7.** Use the octonion table: eᵢ × eᵢ₊₁ = eᵢ₊₃, indices mod 7 (the Fano plane). Today the function accepts only n = 3. Also allow n = 0 and 1, which give zero, and keep the `std::invalid_argument` for any other n.
+    - The table is one choice of many. The 7D product is unique only up to rotation, and it is invariant under G₂ ⊂ SO(7).
+    - Check it against the product from [abstract_algebra](../abstract_algebra/plan.md)'s octonions, item 12: a × b = Im(ab) for pure imaginary a and b.
+  - **`perp_dot` in ℝ²:** a₁b₂ − a₂b₁. This scalar is the signed area, which ℝ² has instead of a cross product.
+  - **Tests,** for n = 3 and n = 7:
+    - orthogonality, the magnitude identity, and anticommutativity;
+    - the Jacobi identity holds for n = 3 and fails for n = 7;
+    - the identity a × (b × c) = (a·c)b − (a·b)c holds only for n = 3.
+  - The Lie-bracket side is item 13h of the [abstract_algebra plan](../abstract_algebra/plan.md).
 
 ## Later
 

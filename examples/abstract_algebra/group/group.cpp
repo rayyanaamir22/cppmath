@@ -1,3 +1,4 @@
+#include "cppmath/abstract_algebra/group/PermutationGroup.hpp"
 #include "cppmath/abstract_algebra/group/SymmetricGroup3.hpp"
 #include <iostream>
 #include <memory>
@@ -39,5 +40,20 @@ int main() {
     std::cout << "Inverse of a: "; print_perm(ainv.permutation()); std::cout << std::endl;
     auto aainv = a.operate(ainv, *group);
     std::cout << "a * a^-1: "; print_perm(aainv.permutation()); std::cout << std::endl;
+
+    // Permutation groups in general: S_4's normal subgroups, a quotient, and solvability
+    using cppmath::abstract_algebra::PermutationGroup;
+    using cppmath::abstract_algebra::QuotientGroup;
+    const PermutationGroup s4 = PermutationGroup::symmetric(4);
+    std::cout << "\nS_4 has " << s4.subgroups().size() << " subgroups; the normal ones have orders";
+    for (const auto& n : s4.normal_subgroups()) std::cout << " " << n.order();
+    std::cout << "." << std::endl;
+    std::cout << "Its derived series has orders";
+    for (const auto& g : s4.derived_series()) std::cout << " " << g.order();
+    std::cout << ", down to 1, so S_4 is solvable (and quartics are solvable by radicals)." << std::endl;
+    const QuotientGroup q(s4, s4.normal_subgroups()[1]);
+    std::cout << "S_4 / V_4 has order " << q.order() << (q.is_abelian() ? ", abelian." : ", and is not abelian: it is S_3.") << std::endl;
+    std::cout << "S_5 is " << (PermutationGroup::symmetric(5).is_solvable() ? "" : "not ")
+              << "solvable: A_5 is its own commutator subgroup, so there is no general formula for quintics." << std::endl;
     return 0;
 } 

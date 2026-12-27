@@ -28,7 +28,7 @@ CORE_SRC = $(wildcard src/core/*.cpp) $(wildcard src/core/parse/*.cpp)
 SETS_SRC = src/sets/IntervalSet.cpp src/sets/FiniteSet.cpp src/sets/UnionSet.cpp src/sets/IntersectionSet.cpp src/sets/EmptySet.cpp src/sets/UniversalSet.cpp src/sets/PredicateSet.cpp src/sets/normal_form.cpp
 TESTS += test_subspaces
 QUATERNION_SRC = src/abstract_algebra/quaternion/Quaternion.cpp
-TESTS += test_abelian test_permutation
+TESTS += test_abelian test_permutation test_field_extension
 LIE_SRC = src/abstract_algebra/lie/Rotation.cpp src/abstract_algebra/lie/Heisenberg.cpp src/abstract_algebra/lie/DoubleCover.cpp $(QUATERNION_SRC) $(GEOMETRY_SRC)
 GEOMETRY_SRC = src/geometry/rotation.cpp src/linalg/vector.cpp
 ALGEBRA_SRC = src/algebra/polynomial.cpp src/algebra/roots.cpp src/algebra/expression.cpp src/algebra/factor_rational.cpp src/algebra/irreducible.cpp $(BIG_NUMBER_SRC)
@@ -63,7 +63,7 @@ example_ode: $(call obj,examples/diffeq/ode.cpp $(DIFFEQ_SRC))
 example_pde: $(call obj,examples/diffeq/pde.cpp $(DIFFEQ_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-example_field: $(call obj,examples/abstract_algebra/field/field.cpp src/abstract_algebra/field/FiniteField.cpp)
+example_field: $(call obj,examples/abstract_algebra/field/field.cpp src/abstract_algebra/field/FiniteField.cpp src/abstract_algebra/field/NumberField.cpp src/abstract_algebra/field/GaloisField.cpp src/abstract_algebra/group/Permutation.cpp src/abstract_algebra/group/PermutationGroup.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 example_group: $(call obj,examples/abstract_algebra/group/group.cpp src/abstract_algebra/group/SymmetricGroup3.cpp src/abstract_algebra/group/Permutation.cpp src/abstract_algebra/group/PermutationGroup.cpp)
@@ -265,6 +265,9 @@ test_group: $(call obj,tests/abstract_algebra/test_group.cpp src/abstract_algebr
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_permutation: $(call obj,tests/abstract_algebra/test_permutation.cpp src/abstract_algebra/group/Permutation.cpp src/abstract_algebra/group/PermutationGroup.cpp src/abstract_algebra/group/AbelianGroup.cpp $(QUATERNION_SRC) src/linalg/vector.cpp src/number_theory/big_integer.cpp $(NUMBER_THEORY_SRC))
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+test_field_extension: $(call obj,tests/abstract_algebra/test_field_extension.cpp src/abstract_algebra/field/NumberField.cpp src/abstract_algebra/field/GaloisField.cpp src/abstract_algebra/field/FiniteField.cpp src/abstract_algebra/group/Permutation.cpp src/abstract_algebra/group/PermutationGroup.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_abelian: $(call obj,tests/abstract_algebra/test_abelian.cpp src/abstract_algebra/group/AbelianGroup.cpp $(QUATERNION_SRC) src/linalg/vector.cpp src/number_theory/big_integer.cpp $(NUMBER_THEORY_SRC))

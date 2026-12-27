@@ -29,6 +29,7 @@ SETS_SRC = src/sets/IntervalSet.cpp src/sets/FiniteSet.cpp src/sets/UnionSet.cpp
 TESTS += test_subspaces
 QUATERNION_SRC = src/abstract_algebra/quaternion/Quaternion.cpp
 TESTS += test_abelian test_permutation test_field_extension
+TESTS += test_galois
 LIE_SRC = src/abstract_algebra/lie/Rotation.cpp src/abstract_algebra/lie/Heisenberg.cpp src/abstract_algebra/lie/DoubleCover.cpp $(QUATERNION_SRC) $(GEOMETRY_SRC)
 GEOMETRY_SRC = src/geometry/rotation.cpp src/linalg/vector.cpp
 ALGEBRA_SRC = src/algebra/polynomial.cpp src/algebra/roots.cpp src/algebra/expression.cpp src/algebra/factor_rational.cpp src/algebra/irreducible.cpp $(BIG_NUMBER_SRC)
@@ -43,6 +44,7 @@ TESTS += test_factorization
 
 # Examples: examples/<module>/[<part>/]<name>.cpp builds ./example_<name>, so the binaries sort together.
 EXAMPLES = example_field example_group example_lie example_ring example_adjoint example_rotation example_vector_space example_quaternion example_gimbal_lock example_core example_graph example_calculus example_matrix example_decomposition example_eigen example_ml_pipeline example_vector example_set example_solve example_ode example_pde
+EXAMPLES += example_galois
 
 TESTS += test_irreducible
 
@@ -268,6 +270,14 @@ test_permutation: $(call obj,tests/abstract_algebra/test_permutation.cpp src/abs
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_field_extension: $(call obj,tests/abstract_algebra/test_field_extension.cpp src/abstract_algebra/field/NumberField.cpp src/abstract_algebra/field/GaloisField.cpp src/abstract_algebra/field/FiniteField.cpp src/abstract_algebra/group/Permutation.cpp src/abstract_algebra/group/PermutationGroup.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC))
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+GALOIS_SRC = src/abstract_algebra/galois/GaloisGroup.cpp src/abstract_algebra/galois/SplittingAlgebra.cpp src/abstract_algebra/field/NumberField.cpp src/abstract_algebra/field/FiniteField.cpp src/abstract_algebra/group/Permutation.cpp src/abstract_algebra/group/PermutationGroup.cpp $(ALGEBRA_SRC) $(CORE_SRC) $(SETS_SRC)
+
+test_galois: $(call obj,tests/abstract_algebra/test_galois.cpp $(GALOIS_SRC))
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+example_galois: $(call obj,examples/abstract_algebra/galois/galois.cpp $(GALOIS_SRC))
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 test_abelian: $(call obj,tests/abstract_algebra/test_abelian.cpp src/abstract_algebra/group/AbelianGroup.cpp $(QUATERNION_SRC) src/linalg/vector.cpp src/number_theory/big_integer.cpp $(NUMBER_THEORY_SRC))

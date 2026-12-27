@@ -1,6 +1,6 @@
 # abstract_algebra plan
 
-_Last updated 2026-12-25 · status: **active**_
+_Last updated 2026-12-27 · status: **active**_
 
 Models algebraic structures the way the coursework defines them. A structure is a carrier set together with operations: groups, rings, fields, vector spaces and Lie algebras, each with its element type. It is the "faithful mathematics" pillar of cppmath, and the place where concrete carriers for core's interpretations come from (F_p today).
 
@@ -44,8 +44,21 @@ How it is built (CRTP hierarchy, operations as objects): [docs/architecture/abst
 - [ ] **9. Reconnect `linalg::Vector` and `VectorSpace`:** for example, `Vector` as the element type of a `RealVectorSpace<n>` whose structure supplies the operations. Decided together with linalg.
 - [ ] **10. Category theory (exploratory):** structures as objects and homomorphisms as morphisms. Ties to core's Signature/Interpretation view; see the [core plan](../core/plan.md) item 10.
 - [x] **11. Quaternions:** ℍ as a division ring, unit quaternions as a group and as rotations of ℝ³.
-- [ ] **12. A `DivisionRing` level** *(proposed)*: between `Ring` and `Field`, so ℍ isn't just a `Ring` with an extra `inverse`. Then octonions (not associative) would show where the tower ℝ ⊂ ℂ ⊂ ℍ ⊂ 𝕆 stops being a ring.
-- [ ] **13. Lie theory** (a–f done; g open): Lie groups, and their Lie algebras as the tangent space at the identity. In stages, each with its own tests:
+- [ ] **12. A `DivisionRing` level, and the octonions.** A `DivisionRing` level goes between `Ring` and `Field`, so ℍ isn't just a `Ring` with an extra `inverse`. Then the octonions 𝕆, the 8-dimensional algebra that gives ℝ⁷ its cross product, show where the tower ℝ ⊂ ℂ ⊂ ℍ ⊂ 𝕆 stops being a ring.
+  - **`Octonion`:** a plain value of 8 doubles, like `Quaternion`.
+    - **The Cayley–Dickson construction:** an octonion is a pair of quaternions, with (a, b)(c, d) = (ac − d̄b, da + bc̄).
+    - **Operations:** the conjugate, the norm, and the inverse x̄/|x|².
+    - **The real and imaginary parts:** the imaginary part is ℝ⁷, which carries the 7D cross product of [linalg](../linalg/plan.md) item 12, a × b = Im(ab).
+    - **Structure:** `Octonions`, a structure with two operations that is neither a `Ring` nor a `Field`, because multiplication is not associative.
+  - **Tests:**
+    - associativity fails;
+    - 𝕆 is still *alternative*: x(xy) = (xx)y and (yx)x = y(xx);
+    - the Moufang identities hold;
+    - the norm is multiplicative, |xy| = |x||y|, which is what makes 𝕆 a normed division algebra;
+    - every nonzero x has an inverse;
+    - the quaternions sit inside 𝕆 as the pairs (a, 0).
+  - **Hurwitz's theorem**, in the docs: ℝ, ℂ, ℍ and 𝕆 are the only normed division algebras over ℝ, which is why cross products exist only in dimensions 0, 1, 3 and 7.
+- [ ] **13. Lie theory** (a–f done; g and h open): Lie groups, and their Lie algebras as the tangent space at the identity. In stages, each with its own tests:
   - [x] **a. Lie algebras as vector spaces.** `LieAlgebra`: a vector space (arithmetic from coordinates) with a bracket; `check_lie_axioms` checks bilinearity, antisymmetry and the Jacobi identity on samples. Instances:
     - so(3), the skew-symmetric matrices, ≅ (ℝ³, ×) through the hat map v ↦ v̂ (v̂ w = v × w) and its inverse, vee;
     - su(2), the pure quaternions with [p, q] = pq − qp (twice the cross product, as `example_quaternion` shows);
@@ -61,6 +74,20 @@ How it is built (CRTP hierarchy, operations as objects): [docs/architecture/abst
   - [x] **e. Adjoint representations:** Ad_g(X) = g X g⁻¹ (`LieGroup::adjoint`, exact for each group) and ad_X(Y) = [X, Y], as matrices (`adjoint_matrix`, `ad_matrix`). The Killing form (`killing`, `killing_form`) is negative definite for so(3) (compact) and zero for the Heisenberg algebra (nilpotent).
   - [x] **f. Homomorphisms:** the double cover SU(2) → SO(3) (`double_cover`), with kernel {±1}, and the isomorphism su(2) ≅ so(3) it induces on the algebras (`double_cover_algebra`, v ↦ 2v). Generic `is_homomorphism`, `kernel`, `differential`, `is_lie_algebra_homomorphism`. Ties to item 10.
   - [ ] **g. Matrix Lie groups in general:** GL(n), SL(n), O(n), U(n), with the matrix exponential and logarithm from [linalg](../linalg/plan.md) item 10 (`expm`, `logm`, done).
+  - [ ] **h. The cross product as a bracket.** Which (ℝⁿ, ×) are Lie algebras? Uses [linalg](../linalg/plan.md) item 12 and the octonions of item 12.
+    - **n = 0, 1:** the product is zero, so ℝⁿ is the abelian Lie algebra.
+    - **n = 3:** a Lie algebra isomorphic to so(3), through the hat map; this part is done. On the pure quaternions, [p, q] = pq − qp = 2 p × q.
+    - **n = 7:** *not* a Lie algebra. The product is anticommutative, but the Jacobi identity fails. On the imaginary octonions, [x, y] = xy − yx = 2 x × y, and the commutator of an alternative algebra satisfies only the weaker *Malcev identity*. So (ℝ⁷, ×) is a Malcev algebra.
+    - **Code:**
+      - `LieAlgebra` keeps its meaning (the Jacobi identity holds), so ℝ⁷ is not made a `LieAlgebra`. An `AnticommutativeAlgebra` (a vector space with a bilinear, alternating product) goes underneath it instead.
+      - `check_lie_axioms` reports which axiom fails.
+      - A new `check_malcev_identity`: (xy)(xz) = ((xy)z)x + ((yz)x)x + ((zx)x)y.
+    - **The Lie algebra that ℝ⁷ does have:** the derivations of 𝕆, the D with D(xy) = D(x)y + xD(y), are a Lie algebra under the commutator. That Lie algebra is g₂, of dimension 14. They are the null space of a linear system in D's 49 entries on Im 𝕆, which `linalg::fundamental_subspaces` can solve exactly. g₂ is the Lie algebra of G₂ = Aut(𝕆), the group that preserves the 7D cross product.
+    - **Tests:**
+      - the Jacobi identity holds for n = 3 and fails for n = 7 on a sample;
+      - the Malcev identity holds for both;
+      - dim Der(𝕆) = 14, and the derivations close under the commutator;
+      - the Killing form of g₂ is negative definite, since g₂ is compact.
 
 ## Performance
 

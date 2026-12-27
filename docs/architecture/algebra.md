@@ -8,6 +8,7 @@ Concrete one-variable polynomials and their conversion to and from [core](core.m
 | `algebra/roots.hpp` | `square_free_factors`, `complex_roots`, `real_roots_with_multiplicity` |
 | `algebra/factor.hpp` | `factor`, `distinct_degree_factors`, `is_irreducible` over finite fields |
 | `algebra/factor_rational.hpp` | `factor_rational`, `is_irreducible_rational` over ℚ |
+| `algebra/resultant.hpp` | `resultant`, `discriminant` over an exact field (header-only) |
 | `algebra/expression.hpp` | `from_expression`, `to_expression`, `collect` |
 
 ## Representation

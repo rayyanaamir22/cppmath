@@ -97,7 +97,42 @@ Stage 2 of Galois theory (#43) builds fields from polynomials.
 - **`field/GaloisField`** is GF(pⁿ) = F_p[x]/(f). By default f is the first monic irreducible of degree n, by `algebra::is_irreducible`.
   - **Frobenius** is a ↦ aᵖ. `galois_group()` is computed, not assumed: Frobenius is applied to the roots α, αᵖ, … of f, giving a `PermutationGroup` of the roots, which comes out cyclic of order n.
   - **`primitive_element`** generates the cyclic multiplicative group. It is checked with the prime factors of q − 1.
-- **Not yet:** the Galois group of a number field. It needs the roots of m inside ℚ(α), and so factoring over a number field (Trager's algorithm, #43 later).
+- **Not yet:** the Galois group of a number field as automorphisms of ℚ(α). It needs the roots of m inside ℚ(α), and so factoring over a number field (Trager's algorithm, #43 later). The group as a permutation group of the roots is computed another way, below.
+
+## Galois groups over ℚ
+
+Stage 3 of Galois theory (#43) is in `galois/`. `galois_group(f)` returns a `GaloisGroup`, which holds:
+- the name;
+- the order;
+- a representative `PermutationGroup`, up to how the roots are numbered;
+- whether it is solvable;
+- the discriminant;
+- the reasons, one sentence per step;
+- the Frobenius cycle types.
+
+The polynomial is first made monic with integer coefficients by x ↦ x/d, which changes neither the splitting field nor G.
+
+- **The discriminant** decides whether G ⊆ Aₙ (`algebra::resultant` and `algebra::discriminant`, in `algebra/resultant.hpp`).
+- **Resolvents.** For θ a polynomial in the roots, R_θ(y) = ∏ (y − σθ), over the orbit of θ under Sₙ. When R_θ is square-free, its irreducible factors over ℚ match G's orbits on that orbit. So a rational root means G lies in the stabiliser of θ.
+  - **Degree 4:** the resolvent cubic, in closed form. When it has one rational root, the Kappe–Warren test separates C₄ from D₄.
+  - **Degree 5:**
+    - the sextic resolvent of the F₂₀-invariant (Σ xᵢx_{i+1} − Σ xᵢx_{i+2})² separates F₂₀, D₅ and C₅ from A₅ and S₅;
+    - the resolvent of x₀ + 2x₁ separates C₅ from D₅. It is built from resultants: res(f(x), f((y − x)/2)) at 21 values of y, interpolated.
+- **`SplittingAlgebra`** is ℚ[x₀, …, x_{n−1}] modulo the Cauchy modules, the divided differences of f. In it, x_i behaves like the i-th root without anyone choosing which root that is.
+  - It has dimension n!, and every element has one reduced form.
+  - Its defining relations form a Gröbner basis, because the leading terms x_k^(n−k) are pairwise coprime.
+  - A symmetric polynomial reduces to the rational number Newton's theorem gives, so a resolvent comes out with exact coefficients and no numerical roots.
+  - The orbit is taken over polynomials, not in the algebra, so the resolvent has the generic degree. A repeated root shows that f is special for that θ. f is then replaced by the minimal polynomial of α² + cα (a Tschirnhaus transformation, through `NumberField`), which has the same splitting field.
+  - **Cost:** the degree-5 resolvent takes about 0.3 s at `-O2`, mostly in `BigRational` arithmetic.
+- **Degree 6 and above:** `frobenius_cycle_types` factors f mod p for primes p that don't divide the discriminant.
+  - By Dedekind's theorem, each factorisation pattern is the cycle type of an element of G. A suitable power of that element is a p-cycle or a transposition.
+  - **Jordan's theorems** turn those elements into proofs:
+    - G is primitive if n is prime, or if G has a q-cycle for a prime q > n/2;
+    - a primitive group with a transposition is Sₙ;
+    - a primitive group with a q-cycle for a prime q ≤ n − 3 contains Aₙ.
+  - Otherwise the answer is labelled unproven, with an estimate of |G| from how often f splits completely (with frequency 1/|G|, by Chebotarev).
+  - The tests check that Trinks' x⁷ − 7x + 3, whose group is PSL(2, 7) of order 168, is not mistaken for A₇.
+- **Tests:** `test_galois` checks a classical example of every transitive group up to degree 5, and that every cycle type seen mod p belongs to the group found.
 
 ## Finitely generated abelian groups
 

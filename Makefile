@@ -47,12 +47,34 @@ EXAMPLES = example_field example_group example_lie example_ring example_adjoint 
 EXAMPLES += example_galois
 
 TESTS += test_irreducible
+TESTS += test_library
 
 all: $(TESTS) $(EXAMPLES)
 
 $(BUILD)/%.o: %.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
+
+# The library, for use in other projects: every source, optimised, in $(BUILD)/libcppmath.a. Its objects are separate
+# from the tests' unoptimised ones. For AVX on x86-64: make lib EXTRA="-mavx -mfma", and compile your code with the
+# same flags, since some headers choose their SIMD type by them.
+LIB = $(BUILD)/libcppmath.a
+LIB_CXXFLAGS = -std=c++17 -Iinclude -O2 $(EXTRA)
+LIB_OBJ = $(patsubst %.cpp,$(BUILD)/lib/%.o,$(shell find src -name '*.cpp' | sort))
+
+lib: $(LIB)
+
+# Archived from scratch, and with q rather than r, because different modules have files of the same name (solve.cpp).
+$(LIB): $(LIB_OBJ)
+	rm -f $@
+	ar -qcs $@ $^
+
+$(BUILD)/lib/%.o: %.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(LIB_CXXFLAGS) -MMD -MP -c -o $@ $<
+
+test_library: $(call obj,tests/utils/test_library.cpp) $(LIB)
+	$(CXX) $(CXXFLAGS) -pthread -o $@ $^
 
 -include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
 

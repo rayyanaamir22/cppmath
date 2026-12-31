@@ -20,6 +20,7 @@ git submodule update --init --recursive   # doctest lives in include/doctest (su
 make -j8 test          # build + run every target in $(TESTS); fails if any suite does
 make test_prime        # build a single test binary, then ./test_prime
 make all               # tests + examples
+make lib               # build/libcppmath.a: every src/**/*.cpp at -O2, found automatically
 make benchmarks        # build benchmarks/*/*.cpp with -O3 (+ -mavx on x86_64)
 make run-benchmarks
 make check-docs        # doc comments match their signatures (clang -Wdocumentation)
@@ -103,6 +104,10 @@ New SIMD code goes through the shared helper [include/cppmath/utils/simd.hpp](in
 - Tests use **doctest**: `#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN`, `#include "doctest.h"`, `TEST_CASE` / `SUBCASE` / `CHECK`. Compare floats with `doctest::Approx`.
 - **Locally, run only the tests a change touches** (`make test_solve && ./test_solve`). The full suite runs in GitHub Actions ([ci.yml](.github/workflows/ci.yml)) on every push to any branch: tests, examples and benchmarks on Linux (GCC) and macOS (Clang, NEON), the tests under ASan and UBSan, and the doc-comment check. Push the branch, then fix what breaks before the pull request is final: `gh run watch`, `gh run view --log-failed`.
 - On macOS `make` is Apple's GNU Make 3.81 and `g++` is clang. If a build tool goes missing, check `which make g++`.
+
+## Releases
+
+The version is in [version.hpp](include/cppmath/version.hpp) and the notes in [CHANGELOG.md](CHANGELOG.md). A release PR updates both; after it merges and CI passes on `main`, tag that commit `vX.Y.Z`. `test_library` links only `libcppmath.a`, as a user's program would, and checks the program in the README.
 
 ## Git
 

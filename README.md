@@ -6,7 +6,13 @@ A math library in C++, supporting numerous concepts I've learned as a math major
 
 Alongside the math, it's a playground for low-level acceleration in C++: SIMD intrinsics, cache-friendly layouts, and templates, each benchmarked against a plain scalar version.
 
-**What's in it:** abstract algebra (groups, rings, fields, vector spaces, Lie algebras), set theory, a symbolic expression core, linear algebra, numerics, number theory, combinatorics, and graph theory. See [PLAN.md](PLAN.md) for the project's goals and module status, and [plans/](plans/) for each module's roadmap.
+**What's in it:**
+- **A symbolic engine:** parse text or LaTeX, simplify, differentiate, integrate, take limits, and solve equations and differential equations, with step-by-step working.
+- **Algebra:** polynomials and factoring, groups, rings, fields, Galois groups, quaternions, Lie groups and Lie algebras.
+- **Numerics:** linear algebra with SIMD, root finding, quadrature and ODE integrators.
+- **And more:** number theory, sets, and small modules for combinatorics, graphs, rotations and category theory.
+
+[CHANGELOG.md](CHANGELOG.md) lists what each release has and its known limits. [PLAN.md](PLAN.md) has the project's goals and module status, and [plans/](plans/) each module's roadmap.
 
 ## Getting started
 
@@ -24,6 +30,7 @@ git submodule update --init --recursive
 make test             # build and run all tests
 make test_matrix      # build a single test, then ./test_matrix
 make all              # tests + examples (./example_group, ./example_set, ...)
+make lib              # the optimised library, build/libcppmath.a
 make run-benchmarks   # -O3 benchmarks, SIMD vs scalar
 make clean
 ```
@@ -34,6 +41,43 @@ Without the Makefile:
 g++ -std=c++17 -Iinclude -Iinclude/doctest/doctest -o test_graph tests/graph/test_graph.cpp src/graph/graph.cpp
 ./test_graph
 ```
+
+## Use it in your project
+
+Build the library once (C++17; GCC or Clang):
+
+```sh
+make -j8 lib          # build/libcppmath.a
+```
+
+Then include what you need:
+
+```cpp
+// main.cpp
+#include "cppmath/calculus/diff.hpp"
+#include "cppmath/core/Printer.hpp"
+#include "cppmath/core/Simplify.hpp"
+#include "cppmath/core/parse/Parser.hpp"
+#include "cppmath/solve/solve.hpp"
+#include <iostream>
+
+int main() {
+    using namespace cppmath;
+    std::cout << solve::solve("x^2 - x - 1 = 0").toString() << "\n";      // x = (1 - sqrt(5)) / 2 or x = (1 + sqrt(5)) / 2
+
+    core::parse::Parser parser;
+    auto f = parser.parse("x^2 * sin(x)");
+    std::cout << core::pretty(*core::simplify(*calculus::differentiate(*f, "x"))) << "\n";   // 2 * x * sin(x) + x ^ 2 * cos(x)
+}
+```
+
+and link against it, with `cppmath` the path to this repo:
+
+```sh
+g++ -std=c++17 -Icppmath/include main.cpp cppmath/build/libcppmath.a -pthread -o main
+```
+
+For AVX on x86-64, build the library with `make lib EXTRA="-mavx -mfma"` and compile your code with the same two flags.
 
 ## Using the symbolic engine
 
@@ -62,6 +106,8 @@ make example_pde
 - [docs/architecture/core.md](docs/architecture/core.md): how the symbolic core is built
 - [docs/architecture/algebra.md](docs/architecture/algebra.md): polynomials
 - [docs/architecture/calculus.md](docs/architecture/calculus.md): derivatives, Taylor polynomials, limits, integrals
+- [docs/architecture/solve.md](docs/architecture/solve.md): the equation solver
+- [docs/architecture/diffeq.md](docs/architecture/diffeq.md): differential equations
 - [docs/architecture/numerics.md](docs/architecture/numerics.md): root finding, quadrature, ODE integrators
 - [docs/architecture/api.md](docs/architecture/api.md): step-by-step answers and the JSON entry point for UIs
 - [docs/architecture/linalg.md](docs/architecture/linalg.md): matrices and their decompositions
@@ -69,3 +115,7 @@ make example_pde
 - [docs/architecture/abstract_algebra.md](docs/architecture/abstract_algebra.md): algebraic structure class hierarchy
 - [docs/architecture/sets.md](docs/architecture/sets.md): set class hierarchy
 - [benchmarks/benchmarks.md](benchmarks/benchmarks.md): benchmark notes
+
+## License
+
+[MIT](LICENSE)

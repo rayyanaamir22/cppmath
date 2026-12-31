@@ -22,7 +22,7 @@ _Last reviewed: 2026-12-05._
 | `core` | symbolic expressions: AST, parser, printer, interpretations, substitution, simplify | active | [plan](plans/core/plan.md) | [architecture](docs/architecture/core.md) |
 | `calculus` | derivatives in one and several variables, antiderivatives, Taylor polynomials, limits | active | [plan](plans/calculus/plan.md) | [architecture](docs/architecture/calculus.md) |
 | `sets` | subsets of ℝ: intervals, finite sets, unions, intersections | active | [plan](plans/sets/plan.md) | [architecture](docs/architecture/sets.md) |
-| `abstract_algebra` | groups, rings, fields, vector spaces, Lie algebras, quaternions | active | [plan](plans/abstract_algebra/plan.md) | [architecture](docs/architecture/abstract_algebra.md) |
+| `abstract_algebra` | groups, rings, fields, Galois groups, vector spaces, Lie algebras, quaternions | active | [plan](plans/abstract_algebra/plan.md) | [architecture](docs/architecture/abstract_algebra.md) |
 | `linalg` | vectors, matrices, decompositions, eigenvalues, matrix functions, fast multiply; the SIMD reference module | active | [plan](plans/linalg/plan.md) | [architecture](docs/architecture/linalg.md) |
 | `algebra` | concrete polynomials: arithmetic, roots, expression conversion | active | [plan](plans/algebra/plan.md) | [architecture](docs/architecture/algebra.md) |
 | `number_theory` | primes, gcd, modular arithmetic, big integers | active | [plan](plans/number_theory/plan.md) | n/a |
